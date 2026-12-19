@@ -30,10 +30,11 @@ class EmptyMetricTest {
         )
     )
 
+    // Desnivel restante 0 es real (pasada la última subida); la distancia 0 no (issue #54, abajo).
     @Test fun zeroWithKeyIsNotEmpty() = assertFalse(
         isEmptyMetric(
-            streaming(DataType.Type.DISTANCE_TO_DESTINATION, mapOf(DataType.Field.DISTANCE_TO_DESTINATION to 0.0)),
-            KarooAction.DISTANCE_REMAIN
+            streaming(DataType.Type.ELEVATION_REMAINING, mapOf(DataType.Field.ASCENT_REMAINING to 0.0)),
+            KarooAction.ELEV_REMAIN
         )
     )
 
@@ -98,4 +99,11 @@ class EmptyMetricTest {
     @Test fun oldTripleSettingsDecodeHideEmptyFalse() = assertFalse(
         jsonWithUnknownKeys.decodeFromString<TripleFieldSettings>("""{"index":1,"ishorizontal":true}""").hideEmpty
     )
+
+    // Issue #54: sin ruta el Karoo manda la distancia/tiempo restante con valor 0, no sin clave.
+    @Test fun zeroDistanceRemainingWithoutRouteIsEmpty() {
+        val zero = StreamState.Streaming(DataPoint(DataType.Type.DISTANCE_TO_DESTINATION,
+            mapOf(DataType.Field.DISTANCE_TO_DESTINATION to 0.0)))
+        assertTrue(isEmptyMetric(zero, KarooAction.DISTANCE_REMAIN))
+    }
 }

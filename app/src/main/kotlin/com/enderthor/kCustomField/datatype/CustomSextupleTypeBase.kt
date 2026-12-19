@@ -454,7 +454,8 @@ abstract class CustomSextupleTypeBase(
                                             thirdFieldState = thirdFieldState as? StreamState,
                                             fourthFieldState = fourthFieldState as? StreamState,
                                             fifthFieldState = fifthFieldState as? StreamState,
-                                            sixthFieldState = sixthFieldState as? StreamState
+                                            sixthFieldState = sixthFieldState as? StreamState,
+                                            distanceWithDecimals = generalSettings.distanceWithDecimals
                                         )
                                     }.remoteViews
                                     pacer.awaitSlot()
