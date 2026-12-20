@@ -136,5 +136,9 @@
     <string name="custom_climb_description1">Karoo Climb One</string>
     <string name="custom_bell">Timbre</string>
     <string name="custom_bell_description1">Sonido Timbre</string>
+    <string name="carousel_one">Carrusel 1</string>
+    <string name="carousel_two">Carrusel 2</string>
+    <string name="carousel_description">Muestra tus campos KDouble de uno en uno; toca derecha/izquierda para cambiar</string>
+    <string name="carousel_empty">Configura el carrusel en KDouble</string>
 
 </resources>

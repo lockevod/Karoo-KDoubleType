@@ -106,4 +106,16 @@
         graphical="true"
         icon="@drawable/ic_field"
         typeId="custom-bell" />
+    <DataType
+        description="@string/carousel_description"
+        displayName="@string/carousel_one"
+        graphical="true"
+        icon="@drawable/ic_field"
+        typeId="carousel-one" />
+    <DataType
+        description="@string/carousel_description"
+        displayName="@string/carousel_two"
+        graphical="true"
+        icon="@drawable/ic_field"
+        typeId="carousel-two" />
 </ExtensionInfo>

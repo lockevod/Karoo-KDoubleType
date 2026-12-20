@@ -150,5 +150,9 @@
     <string name="custom_climb_description1">Karoo Climb One</string>
     <string name="custom_bell">Bell</string>
     <string name="custom_bell_description1">Bell Sound</string>
+    <string name="carousel_one">Carousel 1</string>
+    <string name="carousel_two">Carousel 2</string>
+    <string name="carousel_description">Shows your KDouble fields one at a time; tap right/left to change</string>
+    <string name="carousel_empty">Set up the carousel in KDouble</string>
 
 </resources>

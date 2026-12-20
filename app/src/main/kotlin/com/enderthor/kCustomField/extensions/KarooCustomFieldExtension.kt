@@ -9,15 +9,18 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
 
 import io.hammerhead.karooext.KarooSystemService
+import io.hammerhead.karooext.extension.DataTypeImpl
 import io.hammerhead.karooext.extension.KarooExtension
 
 import com.enderthor.kCustomField.BuildConfig
 import com.enderthor.kCustomField.datatype.BellActionDataType
+import com.enderthor.kCustomField.datatype.CustomCarouselType
 import com.enderthor.kCustomField.datatype.CustomClimbType
 import com.enderthor.kCustomField.datatype.CustomDoubleType
 import com.enderthor.kCustomField.datatype.CustomSextupleType
 import com.enderthor.kCustomField.datatype.CustomTripleType
 import com.enderthor.kCustomField.datatype.CustomRollingType
+import com.enderthor.kCustomField.datatype.SinkView
 
 
 import timber.log.Timber
@@ -45,7 +48,7 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
     }
 
 
-    override val types by lazy {
+    override val types: List<DataTypeImpl> by lazy {
         listOf(
             CustomDoubleType(karooSystem, "custom-one", 0) ,
             CustomDoubleType(karooSystem, "custom-two", 1) ,
@@ -63,7 +66,10 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
             CustomRollingType(karooSystem,  "rolling-two", 1),
             CustomRollingType(karooSystem,  "rolling-three", 2),
             CustomClimbType(karooSystem,  "climb-one", 0),
-            BellActionDataType( "custom-bell")
+            BellActionDataType( "custom-bell"),
+            // Children are looked up lazily (on view start), so referencing `types` here is safe.
+            CustomCarouselType(0, "carousel-one") { id -> types.firstOrNull { it.typeId == id } as? SinkView },
+            CustomCarouselType(1, "carousel-two") { id -> types.firstOrNull { it.typeId == id } as? SinkView },
         )
     }
 
