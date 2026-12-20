@@ -38,15 +38,16 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
         if (widthPx <= 0 || heightPx <= 0) {
             return placeholder ?: Bitmap.createBitmap(1, 1, Bitmap.Config.RGB_565).also { placeholder = it }
         }
-        current = 1 - current
-        var bmp = bitmaps[current]
+        // Draw into the back buffer; it becomes current only once the draw succeeded.
+        val idx = 1 - current
+        var bmp = bitmaps[idx]
         if (bmp == null || bmp.width != widthPx || bmp.height != heightPx) {
             // never recycle: a pending RemoteViews may still parcel the old bitmap; GC frees it
             bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.RGB_565)
-            bitmaps[current] = bmp
-            canvases[current] = Canvas(bmp)
+            bitmaps[idx] = bmp
+            canvases[idx] = Canvas(bmp)
         }
-        val c = canvases[current]!!
+        val c = canvases[idx]!!
         // colours resolved once per frame, never per block
         for (z in Zone.entries) zoneColors[z.ordinal] = ContextCompat.getColor(context, z.colorResource)
         val fallback = ContextCompat.getColor(context, R.color.zone7)
@@ -55,7 +56,7 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
         val span = window.toM - window.fromM
         val h = heightPx.toFloat()
         val w = widthPx.toFloat()
-        if (span <= 0 || window.blocks.isEmpty()) return bmp
+        if (span <= 0 || window.blocks.isEmpty()) { current = idx; return bmp }
 
         var minE = Double.MAX_VALUE
         var maxE = -Double.MAX_VALUE
@@ -114,6 +115,7 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
         stroke.color = Color.BLACK; stroke.alpha = alpha; stroke.strokeWidth = r * 0.4f
         c.drawCircle(mx, my, r, stroke)
         stroke.alpha = 255
+        current = idx
         return bmp
     }
 

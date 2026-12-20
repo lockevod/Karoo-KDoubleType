@@ -58,8 +58,11 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.retryWhen
@@ -119,6 +122,7 @@ private val NUMBER_FIELDS = listOf(
 // Bitmaps travel by Binder in every updateView: cap the pixels (~240 KB in RGB_565), the Image scales it up.
 private const val MAX_BITMAP_PIXELS = 120_000.0
 private const val SMALL_SLOT_PX = 140
+private const val NAV_FALLBACK_MS = 5000L
 
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 class CustomClimbProfileType(
@@ -217,19 +221,26 @@ class CustomClimbProfileType(
             var climbsIn: List<NavigationState.Climb>? = null
             var climbs: List<ClimbSpan> = emptyList()
             var ready: ReadyRoute? = null
-            return karooSystem.streamNavigationState()
-                .retryWhen { cause, attempt ->
-                    Timber.w("CLIMBPROFILE navigation stream ended ($cause), retry $attempt")
-                    retryOrStop(cause, attempt)
-                }
-                .map { s ->
+            var gotEvent = false
+            return merge(
+                karooSystem.streamNavigationState()
+                    .retryWhen { cause, attempt ->
+                        Timber.w("CLIMBPROFILE navigation stream ended ($cause), retry $attempt")
+                        retryOrStop(cause, attempt)
+                    },
+                // null = no navigation event within NAV_FALLBACK_MS: the Karoo may only send on change, so assume no route.
+                flow<NavigationState?> { delay(NAV_FALLBACK_MS); emit(null) },
+            )
+                .mapNotNull { s ->
+                    if (s == null) return@mapNotNull if (gotEvent) null else NoRoute
+                    gotEvent = true
                     if (s !is NavigationState.NavigatingRoute) {
                         key = null; points = emptyList(); blocks = emptyList(); climbsIn = null; ready = null
-                        return@map NoRoute
+                        return@mapNotNull NoRoute
                     }
                     // Early emits lack the elevation: "not computed yet", not "flat".
                     val poly = s.routeElevationPolyline
-                    if (poly.isNullOrEmpty()) return@map LoadingRoute
+                    if (poly.isNullOrEmpty()) return@mapNotNull LoadingRoute
                     val k = RouteKey(poly, s.reversed, s.routeDistance, blockMeters)
                     if (k != key) {
                         try {
@@ -245,7 +256,7 @@ class CustomClimbProfileType(
                         routeGen++
                         Timber.d("CLIMBPROFILE route decoded: ${points.size} points, ${blocks.size} blocks, reversed=${s.reversed}")
                     }
-                    if (blocks.isEmpty()) return@map LoadingRoute
+                    if (blocks.isEmpty()) return@mapNotNull LoadingRoute
                     if (s.climbs != climbsIn) {
                         climbsIn = s.climbs
                         val spans = s.climbs.map { ClimbSpan(it.startDistance, it.length) }
