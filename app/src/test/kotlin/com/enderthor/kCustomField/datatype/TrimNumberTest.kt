@@ -20,4 +20,18 @@ class TrimNumberTest {
         assertEquals("47/53", trimNumberTo3Chars("47/53"))
         assertEquals("12.3k", trimNumberTo3Chars("12.3k"))
     }
+
+    // Sextuple / columna del triple: distancia con decimal activado conserva "12.3"; velocidad no.
+    @Test
+    fun `distance cells keep one decimal up to 4 chars`() {
+        assertEquals("12.3", trimCell("12.3", KarooAction.DISTANCE, isInt = false))
+        assertEquals("123", trimCell("123.4", KarooAction.DISTANCE, isInt = false))
+        assertEquals("12", trimCell("12", KarooAction.DISTANCE, isInt = true))
+        assertEquals("25", trimCell("25.4", KarooAction.SPEED, isInt = false))
+    }
+
+    @Test
+    fun `labels are never cut`() {
+        assertEquals("PEDAL", fitNumberToChars("PEDAL", 4))
+    }
 }

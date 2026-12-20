@@ -212,6 +212,8 @@ fun fitNumberToChars(value: String, maxChars: Int, thousandsSuffix: Char = 'k'):
     // Gaps de KGhost en formato "M:SS": NUNCA recortar por la derecha (un take() daría
     // "10:00" → "10:0", segundos perdidos y parece "10.0"). Mejor desbordar que mentir.
     if (':' in value) return value
+    // Etiquetas (FA "PEDAL"): recortarlas da "PEDA"; mejor desbordar.
+    if (value.none { it.isDigit() }) return value
     if (value.length <= maxChars) return value
     val negative = value.startsWith('-')
     val body = if (negative) value.drop(1) else value
@@ -236,12 +238,12 @@ fun fitNumberToChars(value: String, maxChars: Int, thousandsSuffix: Char = 'k'):
     return value.take(maxChars)
 }
 
-fun trimNumberTo3Chars(x: String): String {
+fun trimNumberTo3Chars(x: String, maxChars: Int = 3): String {
     val hasDecimal = x.contains('.')
     // Los valores compactados ("12.3k"/"12.5L") no se recortan: quitarles la cola cambia el número.
     if (!hasDecimal || x.endsWith('k') || x.endsWith('L')) return x
 
-    val limit = if (x.startsWith('-')) 4 else 3
+    val limit = if (x.startsWith('-')) maxChars + 1 else maxChars
     // Si la parte entera ya ocupa el hueco, se quita el decimal entero: take(3) de "1234.5"
     // daba "123", un valor 10x menor.
     val intPart = x.substringBefore('.')
@@ -727,6 +729,11 @@ fun checkRealZone(action: KarooAction, iszone: Boolean, dNumber: Double, secondV
         else true
 }
 
+// Celdas pequeñas (sextuple, columna del triple): una distancia con decimal activado conserva
+// "12.3" (4 chars); el resto sigue a 3 ("25.4" km/h → "25").
+fun trimCell(number: String, kaction: KarooAction, isInt: Boolean): String =
+    trimNumberTo3Chars(number, if (!isInt && kaction.convert == "distance") 4 else 3)
+
 @OptIn(ExperimentalGlancePreviewApi::class)
 @Preview(widthDp = 200, heightDp = 150)
 @Composable
@@ -859,7 +866,7 @@ fun SextupleScreenSelector(
     iconColorFirst: ColorProvider, iconColorSecond: ColorProvider, iconColorThird: ColorProvider, iconColorFourth: ColorProvider, iconColorFifth: ColorProvider, iconColorSixth: ColorProvider,
     zoneColorFirst: ColorProvider, zoneColorSecond: ColorProvider, zoneColorThird: ColorProvider, zoneColorFourth: ColorProvider, zoneColorFifth: ColorProvider, zoneColorSixth: ColorProvider, fieldSize: FieldSize,
     isKaroo3: Boolean, layout: FieldPosition, text: String, windDirection: Int, baseBitmap: Bitmap, isdivider:Boolean,  firstNumberSecond:Double = 0.0, secondNumberSecond:Double = 0.0, thirdNumberSecond:Double = 0.0, fourthNumberSecond:Double = 0.0, fifthNumberSecond:Double = 0.0, sixthNumberSecond:Double = 0.0, isClimb: Boolean = false,isClimbField: Boolean = false,
-    firstFieldState: StreamState? = null, secondFieldState: StreamState? = null, thirdFieldState: StreamState? = null, fourthFieldState: StreamState? = null, fifthFieldState: StreamState? = null, sixthFieldState: StreamState? = null){
+    firstFieldState: StreamState? = null, secondFieldState: StreamState? = null, thirdFieldState: StreamState? = null, fourthFieldState: StreamState? = null, fifthFieldState: StreamState? = null, sixthFieldState: StreamState? = null, distanceWithDecimals: Boolean = false){
 
 
     val firstIcon= firstField.kaction.icon
@@ -881,12 +888,12 @@ fun SextupleScreenSelector(
     val ispowerFourth= fourthField.kaction.powerField
     val ispowerFifth= fifthField.kaction.powerField
     val ispowerSixth= sixthField.kaction.powerField
-    val isFirstInt= (!(firstField.kaction.convert == "speed" || firstField.kaction.zone == "slopeZones" || firstField.kaction.label == "IF")) || (ispowerFirst) || (isClimb)
-    val isSecondInt= !(secondField.kaction.convert == "speed" || secondField.kaction.zone == "slopeZones" || secondField.kaction.label == "IF")  || (ispowerSecond) || (isClimb)
-    val isThirdInt= !(thirdField.kaction.convert == "speed" || thirdField.kaction.zone == "slopeZones" || thirdField.kaction.label == "IF")  || (ispowerThird) || (isClimb)
-    val isFourthInt= !(fourthField.kaction.convert == "speed" || fourthField.kaction.zone == "slopeZones" || fourthField.kaction.label == "IF")  || (ispowerFourth) || (isClimb)
-    val isFifthInt= !(fifthField.kaction.convert == "speed" || fifthField.kaction.zone == "slopeZones" || fifthField.kaction.label == "IF")  || (ispowerFifth) || (isClimb)
-    val isSixthInt= !(sixthField.kaction.convert == "speed" || sixthField.kaction.zone == "slopeZones" || sixthField.kaction.label == "IF")  || (ispowerSixth) || (isClimb)
+    val isFirstInt= isIntField(firstField.kaction, ispowerFirst, isClimb, distanceWithDecimals)
+    val isSecondInt= isIntField(secondField.kaction, ispowerSecond, isClimb, distanceWithDecimals)
+    val isThirdInt= isIntField(thirdField.kaction, ispowerThird, isClimb, distanceWithDecimals)
+    val isFourthInt= isIntField(fourthField.kaction, ispowerFourth, isClimb, distanceWithDecimals)
+    val isFifthInt= isIntField(fifthField.kaction, ispowerFifth, isClimb, distanceWithDecimals)
+    val isSixthInt= isIntField(sixthField.kaction, ispowerSixth, isClimb, distanceWithDecimals)
     val firstCivil=firstField.kaction.action==KarooAction.CIVIL_DUSK.action ||  firstField.kaction.action==KarooAction.CIVIL_DAWN.action
     val secondCivil=secondField.kaction.action==KarooAction.CIVIL_DUSK.action ||  secondField.kaction.action==KarooAction.CIVIL_DAWN.action
     val thirdCivil=thirdField.kaction.action==KarooAction.CIVIL_DUSK.action ||  thirdField.kaction.action==KarooAction.CIVIL_DAWN.action
@@ -959,14 +966,21 @@ fun SextupleScreenSelector(
 
 
     // Timber.w("newLeft: $newLeft  iconColorLeft: $iconColorLeft  zoneColorLeft: $zoneColorLeft  iszoneLeft: $iszoneLeft")
+    // Recorte por celda aquí (sabe qué celda es distancia con decimal); las pantallas no recortan.
+    val cellFirst = trimCell(newFirst, firstField.kaction, isFirstInt)
+    val cellSecond = trimCell(newSecond, secondField.kaction, isSecondInt)
+    val cellThird = trimCell(newThird, thirdField.kaction, isThirdInt)
+    val cellFourth = trimCell(newFourth, fourthField.kaction, isFourthInt)
+    val cellFifth = trimCell(newFifth, fifthField.kaction, isFifthInt)
+    val cellSixth = trimCell(newSixth, sixthField.kaction, isSixthInt)
     when (fieldSize) {
         FieldSize.SMALL -> SextupleTypesVerticalScreenSmall(
-            newFirst,
-            newSecond,
-            newThird,
-            newFourth,
-            newFifth,
-            newSixth,
+            cellFirst,
+            cellSecond,
+            cellThird,
+            cellFourth,
+            cellFifth,
+            cellSixth,
             firstIcon,
             secondIcon,
             thirdIcon,
@@ -997,12 +1011,12 @@ fun SextupleScreenSelector(
         )
 
         FieldSize.MEDIUM, FieldSize.LARGE, FieldSize.EXTRA_LARGE -> SextupleTypesVerticalScreenBig(
-            newFirst,
-            newSecond,
-            newThird,
-            newFourth,
-            newFifth,
-            newSixth,
+            cellFirst,
+            cellSecond,
+            cellThird,
+            cellFourth,
+            cellFifth,
+            cellSixth,
             firstIcon,
             secondIcon,
             thirdIcon,
@@ -1059,9 +1073,9 @@ fun TripleScreenSelector(
         val iszone = if (checkRealZone(kaction, cell.field.iszone, cell.value, cell.valueRight)) cell.field.iszone else false
         // Mismo formateo que el doble (FA, par L/R, marcador "~" de KGhost); isIntField
         // respeta "distancia con decimales" y la excepción de presión.
-        val number = formatCellNumber(kaction, cell.state, cell.value, cell.valueRight,
-            isIntField(kaction, kaction.powerField, false, distanceWithDecimals))
-        TripleCellView(trimNumberTo3Chars(number), kaction.icon, cell.iconColor, cell.zoneColor, iszone, kaction.name == "HEADWIND", kaction.powerField, thousandsSuffixFor(kaction))
+        val isInt = isIntField(kaction, kaction.powerField, false, distanceWithDecimals)
+        val number = formatCellNumber(kaction, cell.state, cell.value, cell.valueRight, isInt)
+        TripleCellView(trimCell(number, kaction, isInt), kaction.icon, cell.iconColor, cell.zoneColor, iszone, kaction.name == "HEADWIND", kaction.powerField, thousandsSuffixFor(kaction))
     }
     // Columna (3x1): fuente por el valor más largo, como el sextuple pequeño (icono en línea).
     val maxLen = views.maxOfOrNull { it.number.length } ?: 0
@@ -1422,7 +1436,7 @@ private fun SextupleTypesVerticalScreenSmall(
     // evita el salto de línea. trimNumberTo3Chars solo recorta decimales, por eso un
     // entero de 4 dígitos (o un power "123-456") llega entero y necesita la fuente menor.
     val maxLen = listOf(firstNumber, secondNumber, thirdNumber, fourthNumber, fifthNumber, sixthNumber)
-        .maxOf { trimNumberTo3Chars(it).length }
+        .maxOf { it.length }
     val (cellFontSize, cellIconSize) = when {
         maxLen <= 3 -> 38 to 20
         maxLen == 4 -> 30 to 18
@@ -1440,19 +1454,19 @@ private fun SextupleTypesVerticalScreenSmall(
                     //Spacer(
                     //    modifier = GlanceModifier.fillMaxWidth().height(3.dp).background(zoneColor1)
                     //)
-                    HorizontalScreenContent(trimNumberTo3Chars(firstNumber), firstIcon, iconColorFirst, layout,iszoneFirst, cellFontSize, cellIconSize, 1, cellIconGap)
+                    HorizontalScreenContent(firstNumber, firstIcon, iconColorFirst, layout,iszoneFirst, cellFontSize, cellIconSize, 1, cellIconGap)
                 }
                 Column(modifier = GlanceModifier.defaultWeight().background(zoneColor2)) {
                     //Spacer(
                     //    modifier = GlanceModifier.fillMaxWidth().height(3.dp).background(zoneColor2)
                     //)
-                    HorizontalScreenContent(trimNumberTo3Chars(secondNumber), secondIcon, iconColorSecond, layout,iszoneSecond, cellFontSize, cellIconSize, 1, cellIconGap)
+                    HorizontalScreenContent(secondNumber, secondIcon, iconColorSecond, layout,iszoneSecond, cellFontSize, cellIconSize, 1, cellIconGap)
                 }
                 Column(modifier = GlanceModifier.defaultWeight().background(zoneColor3)) {
                     //Spacer(
                     //    modifier = GlanceModifier.fillMaxWidth().height(3.dp).background(zoneColor3)
                     //)
-                    HorizontalScreenContent(trimNumberTo3Chars(thirdNumber), thirdIcon, iconColorThird, layout,iszoneThird, cellFontSize, cellIconSize, 1, cellIconGap)
+                    HorizontalScreenContent(thirdNumber, thirdIcon, iconColorThird, layout,iszoneThird, cellFontSize, cellIconSize, 1, cellIconGap)
                 }
             }
             if (isdivider) Spacer(
@@ -1466,15 +1480,15 @@ private fun SextupleTypesVerticalScreenSmall(
             Row(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) {
                 Column(modifier = GlanceModifier.defaultWeight().background(zoneColor4)) {
                     //Spacer(modifier = GlanceModifier.fillMaxWidth().height(3.dp).background(zoneColor4))
-                    HorizontalScreenContent(trimNumberTo3Chars(fourthNumber), fourthIcon, iconColorFourth, layout,iszoneFourth, cellFontSize, cellIconSize, 1, cellIconGap)
+                    HorizontalScreenContent(fourthNumber, fourthIcon, iconColorFourth, layout,iszoneFourth, cellFontSize, cellIconSize, 1, cellIconGap)
                 }
                 Column(modifier = GlanceModifier.defaultWeight().background(zoneColor5)) {
                     //Spacer(modifier = GlanceModifier.fillMaxWidth().height(3.dp).background(zoneColor5))
-                    HorizontalScreenContent(trimNumberTo3Chars(fifthNumber), fifthIcon, iconColorFifth, layout,iszoneFifth, cellFontSize, cellIconSize, 1, cellIconGap)
+                    HorizontalScreenContent(fifthNumber, fifthIcon, iconColorFifth, layout,iszoneFifth, cellFontSize, cellIconSize, 1, cellIconGap)
                 }
                 Column(modifier = GlanceModifier.defaultWeight().background(zoneColor6)) {
                     //Spacer(modifier = GlanceModifier.fillMaxWidth().height(3.dp).background(zoneColor6))
-                    HorizontalScreenContent(trimNumberTo3Chars(sixthNumber), sixthIcon, iconColorSixth, layout,iszoneSixth, cellFontSize, cellIconSize, 1, cellIconGap)
+                    HorizontalScreenContent(sixthNumber, sixthIcon, iconColorSixth, layout,iszoneSixth, cellFontSize, cellIconSize, 1, cellIconGap)
                 }
             }
         }
@@ -1577,7 +1591,7 @@ private fun SextupleTypesVerticalScreenBig(
     // fuente al nº de caracteres del valor más largo (ya recortado a 3-4) para que un
     // número de 3-4 dígitos no se recorte; maxLines=1 evita el salto de línea.
     val maxLen = listOf(firstNumber, secondNumber, thirdNumber, fourthNumber, fifthNumber, sixthNumber)
-        .maxOf { trimNumberTo3Chars(it).length }
+        .maxOf { it.length }
     val (contentFontSize, contentIconSize) = if (isExtraLarge) {
         when {
             maxLen <= 2 -> 58 to 22
@@ -1601,15 +1615,15 @@ private fun SextupleTypesVerticalScreenBig(
             Row(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) {
                 Column(modifier = GlanceModifier.defaultWeight().background(zoneColor1)) {
                     Spacer(modifier = GlanceModifier.fillMaxWidth().height(8.dp).background(zoneColor1))
-                    SextupleBigCellContent(trimNumberTo3Chars(firstNumber), firstIcon, iconColorFirst, iszoneFirst, contentFontSize, contentIconSize)
+                    SextupleBigCellContent(firstNumber, firstIcon, iconColorFirst, iszoneFirst, contentFontSize, contentIconSize)
                 }
                 Column(modifier = GlanceModifier.defaultWeight().background(zoneColor2)) {
                     Spacer(modifier = GlanceModifier.fillMaxWidth().height(8.dp).background(zoneColor2))
-                    SextupleBigCellContent(trimNumberTo3Chars(secondNumber), secondIcon, iconColorSecond, iszoneSecond, contentFontSize, contentIconSize)
+                    SextupleBigCellContent(secondNumber, secondIcon, iconColorSecond, iszoneSecond, contentFontSize, contentIconSize)
                 }
                 Column(modifier = GlanceModifier.defaultWeight().background(zoneColor3)) {
                     Spacer(modifier = GlanceModifier.fillMaxWidth().height(8.dp).background(zoneColor3))
-                    SextupleBigCellContent(trimNumberTo3Chars(thirdNumber), thirdIcon, iconColorThird, iszoneThird, contentFontSize, contentIconSize)
+                    SextupleBigCellContent(thirdNumber, thirdIcon, iconColorThird, iszoneThird, contentFontSize, contentIconSize)
                 }
             }
             if (isdivider) Spacer(modifier = GlanceModifier.fillMaxWidth().height(1.dp).background(TextDayNight))
@@ -1618,15 +1632,15 @@ private fun SextupleTypesVerticalScreenBig(
             Row(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) {
                 Column(modifier = GlanceModifier.defaultWeight().background(zoneColor4)) {
                     Spacer(modifier = GlanceModifier.fillMaxWidth().height(7.dp).background(zoneColor4))
-                    SextupleBigCellContent(trimNumberTo3Chars(fourthNumber), fourthIcon, iconColorFourth, iszoneFourth, contentFontSize, contentIconSize)
+                    SextupleBigCellContent(fourthNumber, fourthIcon, iconColorFourth, iszoneFourth, contentFontSize, contentIconSize)
                 }
                 Column(modifier = GlanceModifier.defaultWeight().background(zoneColor5)) {
                     Spacer(modifier = GlanceModifier.fillMaxWidth().height(7.dp).background(zoneColor5))
-                    SextupleBigCellContent(trimNumberTo3Chars(fifthNumber), fifthIcon, iconColorFifth, iszoneFifth, contentFontSize, contentIconSize)
+                    SextupleBigCellContent(fifthNumber, fifthIcon, iconColorFifth, iszoneFifth, contentFontSize, contentIconSize)
                 }
                 Column(modifier = GlanceModifier.defaultWeight().background(zoneColor6)) {
                     Spacer(modifier = GlanceModifier.fillMaxWidth().height(7.dp).background(zoneColor6))
-                    SextupleBigCellContent(trimNumberTo3Chars(sixthNumber), sixthIcon, iconColorSixth, iszoneSixth, contentFontSize, contentIconSize)
+                    SextupleBigCellContent(sixthNumber, sixthIcon, iconColorSixth, iszoneSixth, contentFontSize, contentIconSize)
                 }
             }
         }

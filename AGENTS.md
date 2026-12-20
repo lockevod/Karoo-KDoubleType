@@ -69,7 +69,7 @@ Defaults are pre-encoded JSON strings in `Configdata.kt` (e.g. `val defaultGener
 - **External headwind**: Guarded by `generalSettings.isheadwindenabled`; reads from extension id `karoo-headwind`. If disabled, replaced by `flowOf(StreamHeadWindData(0.0, 0.0))`.
 - **Extension-field pickers**: the `Dropdown*Field` composables in `TabFunctions.kt` build options from `KarooAction.entries`, `.sortedBy { it.name }` (alphabetical), then filter by `generalSettings` toggles — `isheadwindenabled` (HEADWIND), `iskpowerenabled` (`::kpower::`), `iskghostenabled` (`::kghost::`). KPower/KGhost default ON and filtering is **non-destructive** (the currently-selected action is re-added so it stays visible; no reset). HEADWIND is the exception: it resets to `SPEED` when disabled (a headwind field is broken without the extension).
 - **Field size**: `getEffectiveFieldSize(gridSize.second, textSize)` takes the smaller of the grid and text estimates. A full-width slot a third of the screen high reports `grid=(60, 20)`, which is `EXTRA_LARGE` — every layout must accept it (weight-based layouts, no size guard). Triple row cells reuse the horizontal Double's `SingleHorizontalField` (icon above number); L/R pairs pass `fit = false` so `fitNumberToChars` can't cut `47/53` to `47/5`. `trimNumberTo3Chars` drops the fraction when the integer part already fills the space (`1234.5` → `1234`, never `123`).
-- **Hide-empty switch**: `hideEmpty` on `DoubleFieldSettings`/`TripleFieldSettings` (default `false`). When set, `isEmptyMetric()` (`EmptyMetric.kt`) hides a metric the Karoo reports as no data, via `visibleIndices()`; never while `Searching`, never in preview, and large slots keep at least 2 metrics. Route metrics have no special sticky path: after a route is cleared they expire through the normal 7 s sticky (see "Sticky stream state"). Run tests with `./gradlew :app:testDebugUnitTest`.
+- **Hide-empty switch**: `hideEmpty` on `DoubleFieldSettings`/`TripleFieldSettings` (default `false`). When set, `isEmptyMetric()` (`EmptyMetric.kt`) hides a metric the Karoo reports as no data, via `visibleIndices()` (Distance Remain / Time to Dest. also count as empty at `0`: without a route the Karoo streams 0, not a missing key — issue #54); never while `Searching`, never in preview, and large slots keep at least 2 metrics. Route metrics have no special sticky path: after a route is cleared they expire through the normal 7 s sticky (see "Sticky stream state"). Run tests with `./gradlew :app:testDebugUnitTest`.
 - **L/R dual fields** (`powerField = true`): rendered as a single `left/right` pair. `multipleStreamValues()` in `DataTypeFunctions.kt` reads the pair via `MultiFields` (in `Configdata.kt`): two field keys from one `DataPoint`, or `onlyfirst = true` to derive `right = 100 − left` from a single value (native pedal balance). The view shows `--/--` when the stream is not `Streaming`. (KPower no longer publishes balance/dynamics streams — the Karoo shows those natively for a paired meter — so the only KPower fields consumed here are single-value power streams.)
 
 ## Adding a New Metric
@@ -84,10 +84,10 @@ Defaults are pre-encoded JSON strings in `Configdata.kt` (e.g. `val defaultGener
 ```bash
 # Build release APK
 ./gradlew assembleRelease
-# Output: app/release/app-release.apk
+# Output: app/release/kdouble.apk
 
 # Sideload to Karoo 2
-adb install app/release/app-release.apk
+adb install app/release/kdouble.apk
 
 # Karoo 3: share APK link via companion app (no ADB needed)
 ```

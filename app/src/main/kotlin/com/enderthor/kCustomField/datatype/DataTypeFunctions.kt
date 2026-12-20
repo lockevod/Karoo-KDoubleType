@@ -254,21 +254,23 @@ fun convertValue(
  * Formatea valores de Flight Attendant (FA) a strings legibles
  * Convierte valores numéricos enum a etiquetas descriptivas
  */
+// Valor FA válido (Streaming, presente y finito) o null: etiqueta y color usan la misma regla.
+fun faRawValue(state: StreamState?): Int? =
+    (state as? StreamState.Streaming)?.dataPoint?.singleValue?.takeIf { it.isFinite() }?.toInt()
+
 fun formatFAValue(fieldState: StreamState, actionName: String): String {
     if (fieldState !is StreamState.Streaming) return "--"
     
-    val value = fieldState.dataPoint.singleValue?.toInt() ?: 0
+    val value = faRawValue(fieldState) ?: return "--"
     
     return when (actionName) {
-        // Estados de suspensión (enum values de Flight Attendant)
+        // Estados de suspensión FA, en mayúsculas como los campos nativos del Karoo.
+        // El SDK no documenta el enum: 0/1/2 = OPEN/PEDAL/LOCK verificado en dispositivo (issue #60).
         "FA_SUSPENSION_STATE_FRONT", "FA_SUSPENSION_STATE_REAR" -> {
             when (value) {
-                0 -> "Close"
-                1 -> "Open"
-                2 -> "Lock"
-                3 -> "Med"
-                4 -> "Firm"
-                5 -> "Soft"
+                0 -> "OPEN"
+                1 -> "PEDAL"
+                2 -> "LOCK"
                 else -> "NA"
             }
         }
@@ -276,9 +278,9 @@ fun formatFAValue(fieldState: StreamState, actionName: String): String {
         "FA_SUSPENSION_STATE_COUNT_FRONT", "FA_SUSPENSION_STATE_COUNT_REAR" -> {
             value.toString()
         }
-        // Sesgo/balance de suspensión (mostrar con porcentaje)
+        // Bias FA: entero de -2 a +2 (0 = neutro); con signo, no es un porcentaje.
         "FA_SUSPENSION_BIAS" -> {
-            "$value%"
+            if (value > 0) "+$value" else value.toString()
         }
         else -> value.toString()
     }
@@ -798,6 +800,19 @@ fun updateFieldState(
             )
         else
             ColorProvider(Color.White, Color.Black)
+    } else if (kaction.zone == "faState" && iszone) {
+        // Colores de las tarjetas FA nativas: OPEN verde, PEDAL amarillo, LOCK rojo. No usar
+        // `value`: sin dato convertValue da 0 y pintaría "--" sobre verde.
+        val faColor = when (faRawValue(fieldState)) {
+            0 -> R.color.zone1
+            1 -> R.color.zone3
+            2 -> R.color.zone7
+            else -> null
+        }
+        if (faColor != null) ColorProvider(
+            day = Color(ContextCompat.getColor(context, faColor)),
+            night = Color(ContextCompat.getColor(context, faColor))
+        ) else ColorProvider(Color.White, Color.Black)
     }  else {
         ColorProvider(Color.White, Color.Black)
     }
