@@ -42,4 +42,35 @@ class CarouselStateTest {
         CarouselState.step(CarouselState.CAROUSEL_COUNT, 1)
         assertEquals(0, CarouselState.index(0).value)
     }
+
+    @Test fun stepIfMatchingExpectedSteps() {
+        CarouselState.setCount(0, 3)
+        CarouselState.stepIf(0, 0, 1)
+        assertEquals(1, CarouselState.index(0).value)
+    }
+
+    @Test fun stepIfStaleExpectedDoesNothing() {
+        CarouselState.setCount(0, 3)
+        CarouselState.stepIf(0, 2, 1)
+        assertEquals(0, CarouselState.index(0).value)
+    }
+
+    @Test fun twoStepIfWithSameExpectedAdvanceOnce() {
+        CarouselState.setCount(0, 3)
+        CarouselState.stepIf(0, 0, 1)
+        CarouselState.stepIf(0, 0, 1)
+        assertEquals(1, CarouselState.index(0).value)
+    }
+
+    @Test fun stepIfOutOfRangeIgnored() {
+        CarouselState.stepIf(9, 0, 1)
+        assertEquals(0, CarouselState.index(0).value)
+    }
+
+    @Test fun autoMsClamps() {
+        assertEquals(0L, carouselAutoMs(0))
+        assertEquals(0L, carouselAutoMs(-5))
+        assertEquals(5000L, carouselAutoMs(100))
+        assertEquals(20000L, carouselAutoMs(20000))
+    }
 }

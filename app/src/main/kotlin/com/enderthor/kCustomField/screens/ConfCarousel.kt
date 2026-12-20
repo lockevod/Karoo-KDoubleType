@@ -57,7 +57,9 @@ fun ConfCarousel(ctx: Context) {
         ctx.streamCarouselSettings().collect { settings ->
             if (settings.isNotEmpty()) {
                 list.clear()
-                list.addAll(settings.map { it.copy(views = filterCarouselViews(it.views)) })
+                list.addAll(List(CarouselState.CAROUSEL_COUNT) { i ->
+                    (settings.getOrNull(i) ?: CarouselSettings(index = i)).let { it.copy(views = filterCarouselViews(it.views)) }
+                })
             }
         }
     }

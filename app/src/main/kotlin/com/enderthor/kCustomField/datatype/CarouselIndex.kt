@@ -22,3 +22,6 @@ const val CAROUSEL_MAX_VIEWS = 6
 /** Keeps order, drops ids that are not allowed (unknown, bell, carousels) and caps at [CAROUSEL_MAX_VIEWS]. */
 fun filterCarouselViews(ids: List<String>): List<String> =
     ids.filter { it in CAROUSEL_ALLOWED_VIEWS }.take(CAROUSEL_MAX_VIEWS)
+
+/** Auto-advance period from imported settings: <= 0 is off, otherwise at least 5 s (each switch restarts the child's streams). */
+fun carouselAutoMs(time: Long): Long = if (time <= 0) 0L else time.coerceAtLeast(5000L)

@@ -160,6 +160,8 @@
     <string name="carousel_add_view">Add view</string>
     <string name="carousel_auto_label">Auto-advance</string>
     <string name="carousel_auto_off">Off</string>
+    <string name="carousel_previous">Previous view</string>
+    <string name="carousel_next">Next view</string>
     <string name="carousel_move_up">Move up</string>
     <string name="carousel_move_down">Move down</string>
     <string name="carousel_remove_view">Remove view</string>

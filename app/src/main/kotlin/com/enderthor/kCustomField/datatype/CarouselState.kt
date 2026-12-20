@@ -26,6 +26,14 @@ object CarouselState {
         synchronized(lock) { indices[n].value = carouselStep(indices[n].value, dir, counts[n]) }
     }
 
+    /** Steps only if the index still equals [expected]; makes concurrent auto-advances idempotent. */
+    fun stepIf(n: Int, expected: Int, dir: Int) {
+        if (n !in 0 until CAROUSEL_COUNT) return
+        synchronized(lock) {
+            if (indices[n].value == expected) indices[n].value = carouselStep(expected, dir, counts[n])
+        }
+    }
+
     internal fun reset() = synchronized(lock) {
         for (i in 0 until CAROUSEL_COUNT) { counts[i] = 0; indices[i].value = 0 }
     }

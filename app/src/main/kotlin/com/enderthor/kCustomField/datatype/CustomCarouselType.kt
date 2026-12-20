@@ -14,6 +14,8 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Row
 import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import com.enderthor.kCustomField.Diag
 import com.enderthor.kCustomField.R
 import com.enderthor.kCustomField.extensions.streamCarouselSettings
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -150,6 +153,8 @@ class CustomCarouselType(
             Timber.e(e, "CAROUSEL graphic config failed")
         }
 
+        val prevLabel = context.getString(R.string.carousel_previous)
+        val nextLabel = context.getString(R.string.carousel_next)
         val views = context.streamCarouselSettings()
             .map { viewsOf(it) }
             .distinctUntilChanged()
@@ -161,6 +166,7 @@ class CustomCarouselType(
                 list.getOrNull(carouselClamp(index, list.size)) ?: ""
             }
                 .distinctUntilChanged()
+                .retryWhen { cause, attempt -> retryOrStop(cause, attempt) }
                 .catch { e -> Timber.e(e, "CAROUSEL views flow error") }
                 .collectLatest { id ->
                     val child = resolveChild(id)
@@ -173,16 +179,18 @@ class CustomCarouselType(
         if (!config.preview) scope.launch {
             combine(
                 context.streamCarouselSettings().map {
-                    (it.getOrNull(carouselIndex)?.autoTime?.time ?: 0L) to viewsOf(it).size
+                    carouselAutoMs(it.getOrNull(carouselIndex)?.autoTime?.time ?: 0L) to viewsOf(it).size
                 }.distinctUntilChanged(),
                 CarouselState.index(carouselIndex),
             ) { auto, index -> auto to index }
+                .retryWhen { cause, attempt -> retryOrStop(cause, attempt) }
                 .catch { e -> Timber.e(e, "CAROUSEL auto flow error") }
-                .collectLatest { (auto, _) ->
+                .collectLatest { (auto, observed) ->
                     val (time, size) = auto
                     if (time > 0 && size > 1) {
                         delay(time)
-                        CarouselState.step(carouselIndex, +1)
+                        // Two live views of this carousel both wake here; only the first may advance.
+                        CarouselState.stepIf(carouselIndex, observed, +1)
                     }
                 }
         }
@@ -196,7 +204,7 @@ class CustomCarouselType(
                     val frame = frames.value
                     if (frame == null || frame === lastRendered || isCancelled.get()) return@collect
                     Diag.renderStart(diagKey)
-                    val view = compose(context, frame, config.preview)
+                    val view = compose(context, frame, config.preview, prevLabel, nextLabel)
                     if (isCancelled.get()) return@collect
                     sink.updateView(view)
                     pacer.mark()
@@ -205,24 +213,31 @@ class CustomCarouselType(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    // No Diag error call exists (bases only Timber.e, which FileLogTree captures).
                     Timber.e(e, "CAROUSEL render error $dataTypeId") // keep the last frame
                 }
             }
         }
     }
 
-    private suspend fun compose(context: Context, frame: Any, preview: Boolean): RemoteViews =
+    private suspend fun retryOrStop(cause: Throwable, attempt: Long): Boolean {
+        if (cause is CancellationException) return false
+        delay(Delay.RETRY_SHORT.time)
+        return attempt < 4
+    }
+
+    private suspend fun compose(context: Context, frame: Any, preview: Boolean, prevLabel: String, nextLabel: String): RemoteViews =
         withContext(Dispatchers.Main) {
             glance.compose(context, DpSize.Unspecified) {
                 if (frame is RemoteViews) {
                     Box(modifier = GlanceModifier.fillMaxSize()) {
                         AndroidRemoteViews(frame, GlanceModifier.fillMaxSize())
                         if (!preview) Row(modifier = GlanceModifier.fillMaxSize()) {
-                            Box(GlanceModifier.defaultWeight().fillMaxHeight().clickable(
+                            Box(GlanceModifier.defaultWeight().fillMaxHeight().semantics { contentDescription = prevLabel }.clickable(
                                 actionRunCallback<CarouselTapAction>(actionParametersOf(
                                     CarouselTapAction.CarouselKey to carouselIndex, CarouselTapAction.DirKey to -1))
                             )) {}
-                            Box(GlanceModifier.defaultWeight().fillMaxHeight().clickable(
+                            Box(GlanceModifier.defaultWeight().fillMaxHeight().semantics { contentDescription = nextLabel }.clickable(
                                 actionRunCallback<CarouselTapAction>(actionParametersOf(
                                     CarouselTapAction.CarouselKey to carouselIndex, CarouselTapAction.DirKey to 1))
                             )) {}
