@@ -3,6 +3,7 @@
     <!-- Tab names -->
     <string name="tab_field">Campo</string>
     <string name="tab_rolling">Rodar</string>
+    <string name="tab_carousel">Carrusel</string>
     <string name="tab_smart">Intelig.</string>
     <string name="tab_wbal">W\' Bal</string>
     <string name="tab_config">Conf</string>
@@ -141,4 +142,8 @@
     <string name="carousel_description">Muestra tus campos KDouble de uno en uno; toca derecha/izquierda para cambiar</string>
     <string name="carousel_empty">Configura el carrusel en KDouble</string>
 
+    <string name="carousel_help">Toca la mitad derecha para la siguiente vista y la izquierda para la anterior.</string>
+    <string name="carousel_add_view">Añadir vista</string>
+    <string name="carousel_auto_label">Avance automático</string>
+    <string name="carousel_auto_off">Off</string>
 </resources>

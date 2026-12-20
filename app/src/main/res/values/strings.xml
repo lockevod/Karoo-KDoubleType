@@ -5,6 +5,7 @@
     <string name="tab_6field" translatable="false">Sextuple</string>
     <string name="tab_3field" translatable="false">Triple</string>
     <string name="tab_rolling" translatable="false">Rolling</string>
+    <string name="tab_carousel" translatable="false">Carousel</string>
     <string name="tab_smart" translatable="false">Smart</string>
     <string name="tab_wbal" translatable="false">W\' Bal.</string>
     <string name="tab_config" translatable="false">Conf</string>
@@ -155,4 +156,8 @@
     <string name="carousel_description">Shows your KDouble fields one at a time; tap right/left to change</string>
     <string name="carousel_empty">Set up the carousel in KDouble</string>
 
+    <string name="carousel_help">Tap the right half for the next view, the left half for the previous one.</string>
+    <string name="carousel_add_view">Add view</string>
+    <string name="carousel_auto_label">Auto-advance</string>
+    <string name="carousel_auto_off">Off</string>
 </resources>

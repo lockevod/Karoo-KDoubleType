@@ -58,6 +58,7 @@ fun TabLayout() {
         stringResource(R.string.tab_3field),
         stringResource(R.string.tab_6field),
         stringResource(R.string.tab_rolling),
+        stringResource(R.string.tab_carousel),
         stringResource(R.string.tab_smart),
         stringResource(R.string.tab_wbal),
         stringResource(R.string.tab_config)
@@ -116,9 +117,10 @@ fun TabLayout() {
                 1 -> ConfTripleFields(ctx)
                 2 -> Conf6Fields(ctx)
                 3 -> ConfRolling(ctx)
-                4 -> ConfSmart(ctx)
-                5 -> ConfWBal(ctx)
-                6 -> ConfGeneral()
+                4 -> ConfCarousel(ctx)
+                5 -> ConfSmart(ctx)
+                6 -> ConfWBal(ctx)
+                7 -> ConfGeneral()
 
             }
 
