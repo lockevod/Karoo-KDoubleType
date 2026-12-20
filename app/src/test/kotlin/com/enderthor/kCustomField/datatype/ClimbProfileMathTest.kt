@@ -93,3 +93,30 @@ class ClimbProfileMathTest {
         assertNull(timeToTopSeconds(300.0, 50.0)); assertNull(timeToTopSeconds(0.0, 600.0))
     }
 }
+
+class ProfileFrameKeyTest {
+    private fun win(pos: Double) = ProfileWindow(emptyList(), 1000.0, 3000.0, pos, true)
+    private fun key(w: ProfileWindow, wpx: Int = 400, hpx: Int = 200) =
+        ProfileFrameKey(w.fromM, w.toM, markerPx(w, wpx), wpx, hpx, 100, 7, false)
+
+    @Test fun markerPxStartMiddleEnd() {
+        assertEquals(0, markerPx(win(1000.0), 400))
+        assertEquals(200, markerPx(win(2000.0), 400))
+        assertEquals(400, markerPx(win(3000.0), 400))
+    }
+    @Test fun markerPxClampedOutside() {
+        assertEquals(0, markerPx(win(500.0), 400))
+        assertEquals(400, markerPx(win(9000.0), 400))
+    }
+    @Test fun samePixelSameKey() {
+        // 2000 m window over 400 px = 5 m/px
+        assertEquals(key(win(2000.0)), key(win(2001.0)))
+    }
+    @Test fun nextPixelDifferentKey() = assertNotEquals(key(win(2000.0)), key(win(2006.0)))
+    @Test fun sizeChangeDifferentKey() {
+        assertNotEquals(key(win(2000.0)), key(win(2000.0), wpx = 480))
+        assertNotEquals(key(win(2000.0)), key(win(2000.0), hpx = 170))
+    }
+    @Test fun degenerateWindowIsZero() =
+        assertEquals(0, markerPx(ProfileWindow(emptyList(), 5.0, 5.0, 5.0, true), 400))
+}

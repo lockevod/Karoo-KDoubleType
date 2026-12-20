@@ -1,5 +1,6 @@
 package com.enderthor.kCustomField.datatype
 
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 data class ProfilePoint(val distM: Double, val elevM: Double)
@@ -106,3 +107,21 @@ fun averageGradeRemaining(elevToTopM: Double?, distToTopM: Double?): Double? =
 fun timeToTopSeconds(elevToTopM: Double?, vamMPerH: Double?): Long? =
     if (elevToTopM == null || vamMPerH == null || vamMPerH <= 50 || elevToTopM <= 0) null
     else (elevToTopM / vamMPerH * 3600.0).roundToLong()
+
+/** Redraw key: the view repaints the profile bitmap only when this changes (marker moves by whole pixels). */
+data class ProfileFrameKey(
+    val windowFromM: Double,
+    val windowToM: Double,
+    val markerPx: Int,
+    val widthPx: Int,
+    val heightPx: Int,
+    val blockMeters: Int,
+    val routeKey: Int,
+    val dimmed: Boolean,
+)
+
+fun markerPx(window: ProfileWindow, widthPx: Int): Int {
+    val span = window.toM - window.fromM
+    if (span <= 0) return 0
+    return ((window.posM - window.fromM) / span * widthPx).coerceIn(0.0, widthPx.toDouble()).roundToInt()
+}
