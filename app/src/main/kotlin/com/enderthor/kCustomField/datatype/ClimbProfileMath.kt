@@ -125,3 +125,65 @@ fun markerPx(window: ProfileWindow, widthPx: Int): Int {
     if (span <= 0) return 0
     return ((window.posM - window.fromM) / span * widthPx).coerceIn(0.0, widthPx.toDouble()).roundToInt()
 }
+
+/**
+ * Reversed routes: whether Climb.startDistance is in route or riding order is undocumented, so a climb that
+ * does not gain over [start, start+length] of the riding-order profile is mirrored (start' = total - start - length).
+ */
+fun orientClimbs(climbs: List<ClimbSpan>, ridingProfile: List<ProfilePoint>, routeDistance: Double): List<ClimbSpan> {
+    if (ridingProfile.size < 2) return climbs
+    return climbs.map { c ->
+        if (elevAt(ridingProfile, c.startM + c.lengthM) - elevAt(ridingProfile, c.startM) > 0) c
+        else ClimbSpan(routeDistance - c.startM - c.lengthM, c.lengthM)
+    }
+}
+
+/** Sum of the positive gains of the blocks (or their part) after [posM]. */
+fun remainingGainM(blocks: List<ProfileBlock>, posM: Double): Double = blocks.sumOf { b ->
+    val s = maxOf(b.startM, posM)
+    val e = b.startM + b.lengthM
+    if (e <= s || b.grade <= 0) 0.0 else b.grade * (e - s) / 100.0
+}
+
+/** m:ss under an hour, h:mm:ss above. */
+fun formatDuration(seconds: Long): String {
+    val s = seconds.coerceAtLeast(0)
+    val h = s / 3600
+    val m = (s % 3600) / 60
+    val ss = s % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, ss) else "%d:%02d".format(m, ss)
+}
+
+/** Overlay texts; "--" for anything missing, never 0. */
+data class ClimbOverlay(val grade: String, val vam: String, val next: String, val avg: String, val summary: String)
+
+private const val M_TO_FT = 3.2808399
+
+fun climbOverlay(
+    gradePct: Double?,
+    vamMh: Double?,
+    next: NextBlock?,
+    inClimb: Boolean,
+    distToTopM: Double?,
+    elevToTopM: Double?,
+    remainDistM: Double?,
+    remainGainM: Double?,
+    imperial: Boolean,
+): ClimbOverlay {
+    fun ok(v: Double?) = v?.takeIf { it.isFinite() }
+    fun dist(m: Double?) = ok(m)?.let {
+        if (imperial) "%.1f mi".format(java.util.Locale.US, it / 1609.345) else "%.1f km".format(java.util.Locale.US, it / 1000.0)
+    } ?: "--"
+    fun elev(m: Double?) = ok(m)?.let { if (imperial) "${(it * M_TO_FT).roundToInt()} ft" else "${it.roundToInt()} m" } ?: "--"
+    fun pct(p: Double?) = ok(p)?.let { "%.1f%%".format(java.util.Locale.US, it) } ?: "--"
+    val grade = pct(gradePct)
+    val vam = ok(vamMh)?.let { if (imperial) "${(it * M_TO_FT).roundToInt()} ft/h" else "${it.roundToInt()} m/h" } ?: "--"
+    val nextText = next?.let { "${it.grade.roundToInt()}% · ${elev(it.metresUntil)}" } ?: "--"
+    return if (inClimb) {
+        val time = timeToTopSeconds(ok(elevToTopM), ok(vamMh))?.let(::formatDuration) ?: "--"
+        ClimbOverlay(grade, vam, nextText, "Ø " + pct(averageGradeRemaining(ok(elevToTopM), ok(distToTopM))),
+            "${dist(distToTopM)} · ${elev(elevToTopM)} · $time")
+    } else {
+        ClimbOverlay(grade, vam, nextText, "", "${dist(remainDistM)} · ${elev(remainGainM)}")
+    }
+}
