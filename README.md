@@ -29,6 +29,7 @@ KDoubleType allows you to use custom fields with double types (HR, Power, etc.)
 | **KRolling** (×3) | 1 slot | Cycles automatically between up to 3 metrics |
 | **KSextuple** (×3) | 1 slot (large) | Six metrics in a 2×3 grid — ideal for a single full-width slot |
 | **Smart Climb** (×1) | 1 slot | Adaptive climb field: 4 standard metrics + 1 smart center that switches between start-of-climb / on-climb metrics |
+| **Carousel** (×2) | 1 slot | Shows one of your configured KDouble fields at a time; tap to switch views |
 | **Bell** (×1) | action | Tap-to-buzz action field |
 
 ## Instructions
@@ -39,6 +40,7 @@ KDoubleType allows you to use custom fields with double types (HR, Power, etc.)
 - **Rolling fields**: show one metric at a time and cycle between up to three — configurable interval (5 / 10 / 20 / 30 s). If you pick only one metric it behaves as a static field.
 - **Sextuple fields**: show six metrics simultaneously in a compact 2×3 grid. Best used in a full-width or large slot. Up to 3 independent sextuple fields available. ⚠️ Avoid using more than one sextuple field simultaneously in the same profile on low-resource devices.
 - **Smart Climb field**: designed for the Karoo map page (1×2 large space). Displays 4 configurable metrics plus a smart center panel that shows a *start-of-climb* metric by default and automatically switches to an *on-climb* metric (e.g. distance-to-top) when a climb is detected. The field respects the reduced slot size inside the Karoo climber screen.
+- **Carousel field**: one slot that swaps between up to 6 of the fields you have already configured (Double, Triple, Rolling, Sextuple, Smart Climb), so you can fit more data on the map page. Tap the right half for the next view, the left half for the previous one. Optionally it advances by itself every 5–30 s. Bell and other carousels can't be added.
 - **Bell field**: emulates a bell sound using the Karoo buzzer. Sound must be enabled on the device.
 - **W′ Balance field**: tracks your anaerobic energy reserve in real-time based on power output above Critical Power (CP).
 
@@ -54,6 +56,7 @@ KDoubleType allows you to use custom fields with double types (HR, Power, etc.)
 - **Rolling fields** — *Extra Time* option: when enabled the first metric gets 3× the display time of the others.
 - **Headwind field**: reads data from the [timklge Headwind extension](https://github.com/timklge?tab=repositories). You must install and configure that app separately, and also add its headwind field to the same profile.
 - **Show KPower / Show KGhost fields** (General tab): toggles whether the KPower (`KPW…`) and KGhost (`Ghost…`) metrics appear in the field pickers. Both default ON; turn one OFF to declutter the pickers if you don't use that extension. Existing configured fields are left untouched.
+- **Carousel**: configure it in the Carousel tab. Pick the views (they are your existing fields, so set those up first) and, if you want, an automatic advance time. Two carousels are available.
 - **Sextuple fields** have 6 independently configurable metric slots. Each of the 3 sextuple field instances (One / Two / Three) stores its own configuration.
 
 ### W′ Balance Configuration

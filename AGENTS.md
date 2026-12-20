@@ -16,6 +16,7 @@ KarooCustomFieldExtension (KarooExtension)
        ├─ CustomTripleType (×3)             ← three metrics, row (1x3) or column (3x1)
        ├─ CustomRollingType (×3)            ← cycles between up to 3 metrics
        ├─ CustomClimbType (×1)              ← smart climb composite field
+       ├─ CustomCarouselType (×2)           ← hosts one existing field at a time (tap/auto switch)
        └─ BellActionDataType (×1)           ← tap-to-beep action field
 ```
 
@@ -53,6 +54,7 @@ All config lives in `DataStore<Preferences>` named `"settings"` (defined as `Con
 | `onefieldsettings` | `List<OneFieldSettings>` (3 entries) | `defaultOneFieldSettings` |
 | `triplefieldsettings` | `List<TripleFieldSettings>` (3 entries) | `defaultTripleFieldSettings` |
 | `climbfieldsettings` | `List<ClimbFieldSettings>` | `defaultClimbFieldSettings` |
+| `carouselsettings` | `List<CarouselSettings>` (2 entries) | `defaultCarouselSettings` |
 | `wprimebalancesettings` | `WPrimeBalanceSettings` | `defaultWPrimeBalanceSettings` |
 
 **Always use `jsonWithUnknownKeys`** (defined in `Extensions.kt`) for deserialization to survive schema evolution across versions.
@@ -64,6 +66,8 @@ Defaults are pre-encoded JSON strings in `Configdata.kt` (e.g. `val defaultGener
 - **Sticky stream state**: `StickyStreamState.process()` in `DataTypeFunctions.kt` caches the last valid `StreamState.Streaming` for 7 seconds to survive brief sensor dropout. `getFieldFlow` dedups AFTER the sticky (per subscription), not on the raw stream, so a repeated `NotAvailable`/`Idle`/`Searching` re-evaluates expiry and an old value cannot freeze; a repeated `Streaming` refreshes the timestamp. Internal stream errors (the `catch` inside the loop) emit `Searching` (unknown), not `NotAvailable` (no data).
 - **Cancellation guard**: `@Volatile private var isCancelled` + global `ViewState.setCancelled()` — check before every `emitter.updateView()` call.
 - **View update spacing**: karoo-ext 1.1.9 `ViewEmitter.updateView` silently drops (in our process, logging `ViewEmitter: ignoring updateView, too soon`) any update less than 900 ms after the last accepted one — an intended 1 Hz limit — and never resends it, so a dropped final change leaves the field stale. Every base routes `updateView` (seed included) through a per-view `ViewPacer`: it waits, just before the call, only what is missing to reach `Delay.VIEW_UPDATE` (950 ms) since the last accepted update. Steady 1 Hz input never waits (no latency drift); bursts are absorbed by `conflate()` upstream, so the next render shows the latest state. `refreshTime` (`RefreshTime.HALF`/`MID`) now only paces the headwind flow. The SDK compares wall-clock time: a backwards clock jump drops every update until the clock catches up (not fixable from our side).
+- **ViewSink seam**: karoo-ext's `ViewEmitter` is final, so it can't be wrapped. Field bases implement `SinkView.startInto(context, config, sink: ViewSink)` (`ViewSink.kt`); `startView` just wraps the emitter in `EmitterSink` and delegates. Any new field base must do the same to be carousel-capable.
+- **Carousel** (`CustomCarouselType`, ×2): starts one child field at a time through `startInto` with a per-child proxy `ViewSink` (`ChildSlot`); a generation counter drops frames, `onNext` and late `setCancellable` from a stale child. The latest child frame is rendered through the carousel's own `ViewPacer` as `AndroidRemoteViews` under two clickable halves (right = next, left = previous; none in preview) → `CarouselTapAction` → `CarouselState.step()`, an in-memory index (lost on process restart, clamped when the list shrinks). Optional auto-advance via `autoTime`. Allowed views are `CAROUSEL_ALLOWED_VIEWS` in `CarouselIndex.kt` (max 6, order kept); Bell and carousels are excluded. Config UI: `screens/ConfCarousel.kt`.
 - **Retry pattern**: `.retryWhen { cause, attempt -> delay(…); true }` — max 4 retries with `RETRY_SHORT`/`RETRY_LONG` delays from `Configdata.kt`.
 - **Synthetic streams**: `WPRIME_BALANCE`, `VO2MAX`, `FTPG` are computed locally inside `getFieldFlow()`, not streamed from Karoo sensors. State for W′ is held in `WPrimeBalanceState` singleton.
 - **External headwind**: Guarded by `generalSettings.isheadwindenabled`; reads from extension id `karoo-headwind`. If disabled, replaced by `flowOf(StreamHeadWindData(0.0, 0.0))`.
@@ -104,6 +108,10 @@ adb install app/release/kdouble.apk
 | `datatype/CustomTripleTypeBase.kt` | Base `startView()` for triple-metric fields |
 | `datatype/EmptyMetric.kt` | Pure hide-empty rule: `isEmptyMetric`, `visibleIndices` (JVM tests in `app/src/test`) |
 | `datatype/CustomRollingTypeBase.kt` | Base `startView()` for cyclic rolling fields |
+| `datatype/CustomCarouselType.kt` | Carousel field: child proxy, generation gate, tap halves, auto-advance |
+| `datatype/ViewSink.kt` | `ViewSink` / `EmitterSink` / `SinkView` seam over the final `ViewEmitter` |
+| `datatype/CarouselIndex.kt`, `CarouselState.kt` | Pure index/allowed-views logic (JVM tests) and in-memory index state |
+| `screens/ConfCarousel.kt` | Carousel config tab |
 | `datatype/CustomDoubleTypeView.kt` | Glance composables for field rendering |
 | `Diag.kt` / `FileLogTree.kt` | Opt-in diagnostic file log (see "Logging") |
 | `extensions/Extensions.kt` | DataStore stream helpers, `streamDataFlow`, `streamUserProfile` |
@@ -119,6 +127,7 @@ Timber is used throughout. Debug builds log everything; release builds log `ERRO
 Timber log prefixes:
 - `"DOUBLE ..."` — dual-metric field events
 - `"TRIPLE ..."` — triple field events
-- `"ROLLING ..."` — rolling field events  
+- `"ROLLING ..."` — rolling field events
+- `"CAROUSEL ..."` — carousel field events  
 - `"CLIMB ..."` — climb field events
 
