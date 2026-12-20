@@ -30,7 +30,7 @@ KDoubleType allows you to use custom fields with double types (HR, Power, etc.)
 | **KSextuple** (×3) | 1 slot (large) | Six metrics in a 2×3 grid — ideal for a single full-width slot |
 | **Smart Climb** (×1) | 1 slot | Adaptive climb field: 4 standard metrics + 1 smart center that switches between start-of-climb / on-climb metrics |
 | **Climb profile** (×2) | 1 slot | Graphical elevation profile: the climb you are on, or the rest of the route when off a climb, with a configurable metric strip underneath |
-| **Carousel** (×2) | 1 slot | Shows one of your configured fields (Double, Triple, Rolling, Sextuple or Smart Climb) at a time; tap to switch views |
+| **Carousel** (×2) | 1 slot | Shows one of your configured fields (Double, Triple, Rolling, Sextuple, Smart Climb or Climb profile) at a time; tap to switch views |
 | **Bell** (×1) | action | Tap-to-buzz action field |
 
 ## Instructions
@@ -42,7 +42,7 @@ KDoubleType allows you to use custom fields with double types (HR, Power, etc.)
 - **Sextuple fields**: show six metrics simultaneously in a compact 2×3 grid. Best used in a full-width or large slot. Up to 3 independent sextuple fields available. ⚠️ Avoid using more than one sextuple field simultaneously in the same profile on low-resource devices.
 - **Smart Climb field**: designed for the Karoo map page (1×2 large space). Displays 4 configurable metrics plus a smart center panel that shows a *start-of-climb* metric by default and automatically switches to an *on-climb* metric (e.g. distance-to-top) when a climb is detected. The field respects the reduced slot size inside the Karoo climber screen.
 - **Climb profile field**: a graphic of the elevation ahead, coloured by grade like the Grade field. On a climb it shows that climb; off a climb it shows the rest of the route (optional). Below the graphic is a strip of 3 metrics you choose. It needs a route loaded on the Karoo (it shows "No route" otherwise), and the strip is hidden when the slot is too small. It also works inside a Carousel.
-- **Carousel field**: one slot that swaps between up to 4 of the fields you have already configured (Double, Triple, Rolling, Sextuple, Smart Climb), so you can fit more data on the map page. Tap anywhere on the field to show the next view. Optionally it advances by itself every 5–30 s. Bell and other carousels can't be added.
+- **Carousel field**: one slot that swaps between up to 4 of the fields you have already configured (Double, Triple, Rolling, Sextuple, Smart Climb, Climb profile), so you can fit more data on the map page. Tap anywhere on the field to show the next view. Optionally it advances by itself every 5–30 s. Bell and other carousels can't be added.
 - **Bell field**: emulates a bell sound using the Karoo buzzer. Sound must be enabled on the device.
 - **W′ Balance field**: tracks your anaerobic energy reserve in real-time based on power output above Critical Power (CP).
 
