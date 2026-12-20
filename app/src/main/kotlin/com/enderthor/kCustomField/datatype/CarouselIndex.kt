@@ -25,3 +25,7 @@ fun filterCarouselViews(ids: List<String>): List<String> =
 
 /** Auto-advance period from imported settings: <= 0 is off, otherwise at least 5 s (each switch restarts the child's streams). */
 fun carouselAutoMs(time: Long): Long = if (time <= 0) 0L else time.coerceAtLeast(5000L)
+
+/** Retry backoff for the carousel collectors: RETRY_SHORT doubled per attempt, capped at 30 s. */
+fun carouselRetryDelayMs(attempt: Long): Long =
+    (Delay.RETRY_SHORT.time shl attempt.coerceIn(0L, 10L).toInt()).coerceAtMost(30_000L)

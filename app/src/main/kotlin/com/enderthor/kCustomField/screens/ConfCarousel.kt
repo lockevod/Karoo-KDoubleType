@@ -25,7 +25,7 @@ import com.enderthor.kCustomField.extensions.streamCarouselSettings
 import kotlinx.coroutines.launch
 
 @StringRes
-private fun carouselViewLabel(id: String): Int = when (id) {
+internal fun carouselViewLabel(id: String): Int = when (id) {
     "custom-one" -> R.string.custom_double1
     "custom-two" -> R.string.custom_double2
     "custom-three" -> R.string.custom_double3
@@ -43,6 +43,8 @@ private fun carouselViewLabel(id: String): Int = when (id) {
     "rolling-three" -> R.string.custom_rolling3
     else -> R.string.custom_climb1
 }
+
+internal fun carouselTitleRes(ci: Int): Int = if (ci == 0) R.string.carousel_one else R.string.carousel_two
 
 private val carouselOffTime = RollingTime("ZERO", "0", 0L)
 
@@ -80,8 +82,7 @@ fun ConfCarousel(ctx: Context) {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             list.toList().forEachIndexed { ci, c ->
-                val title = if (ci == 0) R.string.carousel_one else R.string.carousel_two
-                TopAppBar(title = { Text(stringResource(title)) })
+                TopAppBar(title = { Text(stringResource(carouselTitleRes(ci))) })
 
                 c.views.forEachIndexed { vi, id ->
                   key(vi, id) {

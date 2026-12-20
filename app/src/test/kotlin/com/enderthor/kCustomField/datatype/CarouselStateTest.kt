@@ -73,4 +73,10 @@ class CarouselStateTest {
         assertEquals(5000L, carouselAutoMs(100))
         assertEquals(20000L, carouselAutoMs(20000))
     }
+
+    @Test fun retryDelayDoublesAndCaps() {
+        assertEquals(Delay.RETRY_SHORT.time, carouselRetryDelayMs(0))
+        assertEquals(Delay.RETRY_SHORT.time * 2, carouselRetryDelayMs(1))
+        assertEquals(30_000L, carouselRetryDelayMs(50))
+    }
 }

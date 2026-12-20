@@ -17,6 +17,8 @@ import androidx.glance.semantics.semantics
 import com.enderthor.kCustomField.Diag
 import com.enderthor.kCustomField.R
 import com.enderthor.kCustomField.extensions.streamCarouselSettings
+import com.enderthor.kCustomField.screens.carouselTitleRes
+import com.enderthor.kCustomField.screens.carouselViewLabel
 import io.hammerhead.karooext.extension.DataTypeImpl
 import io.hammerhead.karooext.internal.ViewEmitter
 import io.hammerhead.karooext.models.ShowCustomStreamState
@@ -160,7 +162,7 @@ class CustomCarouselType(
         // Child switching: one child at a time, restarted only when the shown view id changes.
         scope.launch {
             combine(views, CarouselState.index(carouselIndex)) { list, index ->
-                list.getOrNull(carouselClamp(index, list.size)) ?: ""
+                list.getOrNull(if (config.preview) 0 else carouselClamp(index, list.size)) ?: ""
             }
                 .distinctUntilChanged()
                 .retryWhen { cause, attempt -> retryOrStop(cause, attempt) }
@@ -168,7 +170,11 @@ class CustomCarouselType(
                 .collectLatest { id ->
                     val child = resolveChild(id)
                     Timber.d("CAROUSEL $dataTypeId -> '$id'")
-                    if (child == null) slot.showEmpty() else slot.start(child, context, config)
+                    if (config.preview) {
+                        // Bases keep one previewScope per instance: a shared child would cancel another preview.
+                        frames.value = if (child == null) EmptyFrame else
+                            "${context.getString(carouselTitleRes(carouselIndex))}\n${context.getString(carouselViewLabel(id))}"
+                    } else if (child == null) slot.showEmpty() else slot.start(child, context, config)
                 }
         }
 
@@ -219,8 +225,8 @@ class CustomCarouselType(
 
     private suspend fun retryOrStop(cause: Throwable, attempt: Long): Boolean {
         if (cause is CancellationException) return false
-        delay(Delay.RETRY_SHORT.time)
-        return attempt < 4
+        delay(carouselRetryDelayMs(attempt))
+        return true
     }
 
     private suspend fun compose(context: Context, frame: Any, preview: Boolean, nextLabel: String): RemoteViews =
@@ -234,6 +240,8 @@ class CustomCarouselType(
                                 CarouselTapAction.CarouselKey to carouselIndex, CarouselTapAction.DirKey to 1))
                         )) {}
                     }
+                } else if (frame is String) {
+                    NotSupported(frame, 21)
                 } else {
                     NotSupported(context.getString(R.string.carousel_empty), 21)
                 }

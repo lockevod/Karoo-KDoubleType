@@ -5,7 +5,7 @@ import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
 
-/** Tap on a carousel half: moves that carousel's index by [DirKey] (+1/-1). */
+/** Tap anywhere on a carousel field: moves that carousel's index by [DirKey] (the overlay always sends +1, forward only). */
 class CarouselTapAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val n = parameters[CarouselKey] ?: return
