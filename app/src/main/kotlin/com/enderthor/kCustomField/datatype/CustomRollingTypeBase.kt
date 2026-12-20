@@ -63,7 +63,7 @@ abstract class CustomRollingTypeBase(
     private val karooSystem: KarooSystemService,
     datatype: String,
     private val index: Int
-) : DataTypeImpl("kcustomfield", datatype) {
+) : DataTypeImpl("kcustomfield", datatype), SinkView {
 
 
     private val glance = GlanceRemoteViews()
@@ -103,7 +103,10 @@ abstract class CustomRollingTypeBase(
     }
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-    override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) {
+    override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) =
+        startInto(context, config, EmitterSink(emitter))
+
+    override fun startInto(context: Context, config: ViewConfig, sink: ViewSink) {
         Timber.d("ROLLING StartView: field $extension index $index field $dataTypeId config: $config")
         Timber.d("VIEWCONFIG [ROLLING/$dataTypeId]: viewSize=${config.viewSize} gridSize=${config.gridSize} textSize=${config.textSize} effectiveFieldSize=${getEffectiveFieldSize(config.gridSize.second, config.textSize)}")
 
@@ -138,8 +141,8 @@ abstract class CustomRollingTypeBase(
         val globalIndex = index
 
         val configjob = scope.launch {
-            emitter.onNext(UpdateGraphicConfig(showHeader = false))
-            emitter.onNext(ShowCustomStreamState(message = "", color = null))
+            sink.onNext(UpdateGraphicConfig(showHeader = false))
+            sink.onNext(ShowCustomStreamState(message = "", color = null))
             awaitCancellation()
         }
 
@@ -188,7 +191,7 @@ abstract class CustomRollingTypeBase(
                             val startedRemoteViews = glance.compose(context, DpSize.Unspecified) {
                                 NotSupported("Searching...", 22)
                             }.remoteViews
-                            emitter.updateView(startedRemoteViews); pacer.mark()
+                            sink.updateView(startedRemoteViews); pacer.mark()
                         }
 
                         delay(600L + (Random.nextInt(5) * 100L))
@@ -407,7 +410,7 @@ abstract class CustomRollingTypeBase(
                                 }.remoteViews
                                 //Timber.d("ROLLING Updating view: $extension $index cyclic: $cyclicIndex value: $value ")
                                 pacer.awaitSlot()
-                                if (!isCancelled.get()) { emitter.updateView(newView); pacer.mark(); Diag.rendered(diagKey) }
+                                if (!isCancelled.get()) { sink.updateView(newView); pacer.mark(); Diag.rendered(diagKey) }
                             }
                         } catch (e: CancellationException) {
                             throw e   // cancelación de la vista (p.ej. durante pacer.awaitSlot): no es un error
@@ -464,7 +467,7 @@ abstract class CustomRollingTypeBase(
             }
         }
 
-        emitter.setCancellable {
+        sink.setCancellable {
             try {
                 // Ignorar cancelación inmediata si estamos en modo preview (Profile)
                 Timber.d("CANCEL ROLLING config.preview=%s", config.preview)

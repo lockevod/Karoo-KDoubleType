@@ -71,7 +71,7 @@ abstract class CustomDoubleTypeBase(
     private val karooSystem: KarooSystemService,
     datatype: String,
     private val globalIndex: Int
-) : DataTypeImpl("kcustomfield", datatype) {
+) : DataTypeImpl("kcustomfield", datatype), SinkView {
 
 
     private val glance = GlanceRemoteViews()
@@ -110,8 +110,11 @@ abstract class CustomDoubleTypeBase(
     }.flowOn(Dispatchers.IO)
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-    override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) {
-        Timber.d("DOUBLE StartView: field $extension index $globalIndex field $dataTypeId config: $config emitter: $emitter")
+    override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) =
+        startInto(context, config, EmitterSink(emitter))
+
+    override fun startInto(context: Context, config: ViewConfig, sink: ViewSink) {
+        Timber.d("DOUBLE StartView: field $extension index $globalIndex field $dataTypeId config: $config emitter: $sink")
         Timber.d("VIEWCONFIG [DOUBLE/$dataTypeId]: viewSize=${config.viewSize} gridSize=${config.gridSize} textSize=${config.textSize} effectiveFieldSize=${getEffectiveFieldSize(config.gridSize.second, config.textSize)}")
 
         val scopeJob = Job()
@@ -163,8 +166,8 @@ abstract class CustomDoubleTypeBase(
 
 
         val configjob = scope.launch {
-            emitter.onNext(UpdateGraphicConfig(showHeader = false))
-            emitter.onNext(ShowCustomStreamState(message = "", color = null))
+            sink.onNext(UpdateGraphicConfig(showHeader = false))
+            sink.onNext(ShowCustomStreamState(message = "", color = null))
             awaitCancellation()
         }
 
@@ -183,7 +186,7 @@ abstract class CustomDoubleTypeBase(
                                     }.remoteViews
                                 }
                                 withContext(Dispatchers.Main) {
-                                    emitter.updateView(initialRemoteViews); pacer.mark()
+                                    sink.updateView(initialRemoteViews); pacer.mark()
                                 }
 
                             } catch (e: Exception) {
@@ -359,7 +362,7 @@ abstract class CustomDoubleTypeBase(
                                         )
                                     }.remoteViews
                                     pacer.awaitSlot()
-                                    if (!isCancelled.get()) { emitter.updateView(newView); pacer.mark(); Diag.rendered(diagKey) }
+                                    if (!isCancelled.get()) { sink.updateView(newView); pacer.mark(); Diag.rendered(diagKey) }
                                 }
                             } catch (e: Exception) {
                                 if (e is CancellationException) {
@@ -425,7 +428,7 @@ abstract class CustomDoubleTypeBase(
             }
         }
 
-        emitter.setCancellable {
+        sink.setCancellable {
             try {
                 Timber.d("CANCEL DOUBLE config.preview=%s", config.preview)
                 if (config.preview) {
