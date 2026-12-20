@@ -187,3 +187,7 @@ fun climbOverlay(
         ClimbOverlay(grade, vam, nextText, "", "${dist(remainDistM)} · ${elev(remainGainM)}")
     }
 }
+
+/** Distance to destination usable as a position: not rejoining, present and > 0 (0 means "not computed yet"). */
+fun isTrustedRemaining(rejoining: Boolean, remainingM: Double?): Boolean =
+    !rejoining && remainingM != null && remainingM > 0.0

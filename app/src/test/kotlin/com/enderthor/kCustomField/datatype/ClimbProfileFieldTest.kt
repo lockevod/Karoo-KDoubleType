@@ -65,4 +65,11 @@ class ClimbProfileFieldTest {
         assertEquals("8% · 328 ft", o.next)
         assertEquals("1.0 mi · 328 ft", o.summary)
     }
+
+    @Test fun remainingDistanceTrust() {
+        assertEquals(true, isTrustedRemaining(false, 1200.0))
+        assertEquals(false, isTrustedRemaining(false, 0.0))   // no route computed yet
+        assertEquals(false, isTrustedRemaining(false, null))
+        assertEquals(false, isTrustedRemaining(true, 1200.0)) // rejoining
+    }
 }

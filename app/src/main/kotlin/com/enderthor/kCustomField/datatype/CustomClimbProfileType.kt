@@ -118,7 +118,7 @@ private val NUMBER_FIELDS = listOf(
 
 // Bitmaps travel by Binder in every updateView: cap the pixels (~240 KB in RGB_565), the Image scales it up.
 private const val MAX_BITMAP_PIXELS = 120_000.0
-private const val SMALL_SLOT_PX = 200
+private const val SMALL_SLOT_PX = 140
 
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 class CustomClimbProfileType(
@@ -204,7 +204,8 @@ class CustomClimbProfileType(
             karooSystem.streamUserProfile(),
         ) { s, g, u -> ProfileCfg(s, g, u) }.distinctUntilChanged()
 
-        // Per-view state, touched only by the single pipeline coroutine.
+        // Per-view state, touched only by the pipeline coroutine. routeGen survives cfg restarts so a
+        // new route never reuses an old route's ProfileFrameKey.routeKey.
         var routeGen = 0
         var posGen = -1
         var lastGoodPos: Double? = null
@@ -221,7 +222,6 @@ class CustomClimbProfileType(
                     Timber.w("CLIMBPROFILE navigation stream ended ($cause), retry $attempt")
                     retryOrStop(cause, attempt)
                 }
-                .onStart { emit(NavigationState.Idle) }
                 .map { s ->
                     if (s !is NavigationState.NavigatingRoute) {
                         key = null; points = emptyList(); blocks = emptyList(); climbsIn = null; ready = null
@@ -232,9 +232,15 @@ class CustomClimbProfileType(
                     if (poly.isNullOrEmpty()) return@map LoadingRoute
                     val k = RouteKey(poly, s.reversed, s.routeDistance, blockMeters)
                     if (k != key) {
-                        val decoded = decodeElevationPolyline(poly)
-                        points = if (s.reversed) reverseProfile(decoded, s.routeDistance) else decoded
-                        blocks = toBlocks(points, blockMeters)
+                        try {
+                            val decoded = decodeElevationPolyline(poly)
+                            points = if (s.reversed) reverseProfile(decoded, s.routeDistance) else decoded
+                            blocks = toBlocks(points, blockMeters)
+                        } catch (e: Exception) {
+                            // A bad polyline must not restart the whole pipeline in a loop.
+                            Timber.e(e, "CLIMBPROFILE elevation polyline decode failed")
+                            points = emptyList(); blocks = emptyList()
+                        }
                         key = k; climbsIn = null; ready = null
                         routeGen++
                         Timber.d("CLIMBPROFILE route decoded: ${points.size} points, ${blocks.size} blocks, reversed=${s.reversed}")
@@ -250,6 +256,8 @@ class CustomClimbProfileType(
                     ready?.takeIf { it.rejoining == rejoining }
                         ?: ReadyRoute(routeGen, blocks, climbs, s.routeDistance, rejoining).also { ready = it }
                 }
+                // Start as "loading", not "no route": no "Sin ruta" flash on start or carousel switch.
+                .onStart { emit(LoadingRoute) }
                 .distinctUntilChanged { a, b -> a === b }
         }
 
@@ -268,8 +276,9 @@ class CustomClimbProfileType(
             }
             if (route.gen != posGen) { posGen = route.gen; lastGoodPos = null }
             // Untrusted while rejoining or without a live distance: keep the last good position, marker dimmed.
-            val trusted = !route.rejoining && dtd != null
-            if (!route.rejoining && dtd != null) lastGoodPos = (route.routeDistance - dtd).coerceIn(0.0, route.routeDistance)
+            // The Karoo streams 0 before the route is computed: 0 is not "at the finish".
+            val trusted = isTrustedRemaining(route.rejoining, dtd)
+            if (trusted && dtd != null) lastGoodPos = (route.routeDistance - dtd).coerceIn(0.0, route.routeDistance)
             val pos = lastGoodPos ?: 0.0
             val inClimb = route.climbs.any { pos >= it.startM && pos <= it.startM + it.lengthM }
             val bm = cfg.settings.blockMeters

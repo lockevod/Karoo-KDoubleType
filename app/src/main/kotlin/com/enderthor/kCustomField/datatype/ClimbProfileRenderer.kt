@@ -13,10 +13,14 @@ import com.enderthor.kCustomField.extensions.Zone
 import com.enderthor.kCustomField.extensions.getZone
 import com.enderthor.kCustomField.extensions.slopeZones
 
-/** Draws the climb profile into ONE reused bitmap. Not thread-safe: one instance per view. */
+/**
+ * Draws the climb profile into two reused bitmaps, alternating per render: a RemoteViews handed out for the
+ * previous frame (the carousel parcels it later) is never drawn over by the next one. Not thread-safe: one per view.
+ */
 class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
-    private var bitmap: Bitmap? = null
-    private var canvas: Canvas? = null
+    private val bitmaps = arrayOfNulls<Bitmap>(2)
+    private val canvases = arrayOfNulls<Canvas>(2)
+    private var current = 0
     private var placeholder: Bitmap? = null
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -34,14 +38,15 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
         if (widthPx <= 0 || heightPx <= 0) {
             return placeholder ?: Bitmap.createBitmap(1, 1, Bitmap.Config.RGB_565).also { placeholder = it }
         }
-        var bmp = bitmap
+        current = 1 - current
+        var bmp = bitmaps[current]
         if (bmp == null || bmp.width != widthPx || bmp.height != heightPx) {
             // never recycle: a pending RemoteViews may still parcel the old bitmap; GC frees it
             bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.RGB_565)
-            bitmap = bmp
-            canvas = Canvas(bmp)
+            bitmaps[current] = bmp
+            canvases[current] = Canvas(bmp)
         }
-        val c = canvas!!
+        val c = canvases[current]!!
         // colours resolved once per frame, never per block
         for (z in Zone.entries) zoneColors[z.ordinal] = ContextCompat.getColor(context, z.colorResource)
         val fallback = ContextCompat.getColor(context, R.color.zone7)
@@ -124,8 +129,8 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
     }
 
     fun release() {
-        bitmap = null
-        canvas = null
+        bitmaps.fill(null)
+        canvases.fill(null)
         placeholder = null
     }
 
