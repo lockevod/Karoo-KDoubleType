@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ClimbProfileSettingsTest {
-    private val defStrip = listOf(KarooAction.POWER3s, KarooAction.HR, KarooAction.CADENCE)
+    private val defStrip = listOf("POWER3s", "HR", "CADENCE")
 
     @Test
     fun `decode tolerates unknown key and missing fields`() {
@@ -16,7 +16,7 @@ class ClimbProfileSettingsTest {
 
     @Test
     fun `strip round trips by name`() {
-        val s = ClimbProfileSettings(strip = listOf(KarooAction.SPEED, KarooAction.HR, KarooAction.CADENCE))
+        val s = ClimbProfileSettings(strip = listOf("SPEED", "HR", "CADENCE"))
         val back = jsonWithUnknownKeys.decodeFromString<ClimbProfileSettings>(kotlinx.serialization.json.Json.encodeToString(ClimbProfileSettings.serializer(), s))
         assertEquals(s, back)
     }
@@ -29,10 +29,10 @@ class ClimbProfileSettingsTest {
 
     @Test
     fun `strip is padded or truncated to three`() {
-        assertEquals(listOf(KarooAction.SPEED, KarooAction.HR, KarooAction.CADENCE),
-            ClimbProfileSettings(strip = listOf(KarooAction.SPEED)).sanitized().strip)
-        val five = List(5) { KarooAction.SPEED }
-        assertEquals(List(3) { KarooAction.SPEED }, ClimbProfileSettings(strip = five).sanitized().strip)
+        assertEquals(listOf("SPEED", "HR", "CADENCE"),
+            ClimbProfileSettings(strip = listOf("SPEED")).sanitized().strip)
+        val five = List(5) { "SPEED" }
+        assertEquals(List(3) { "SPEED" }, ClimbProfileSettings(strip = five).sanitized().strip)
     }
 
     @Test
@@ -41,5 +41,14 @@ class ClimbProfileSettingsTest {
         assertEquals(2, r.size)
         assertEquals(200, r[0].blockMeters)
         assertEquals(ClimbProfileSettings(index = 1), r[1])
+    }
+
+    @Test
+    fun `unknown strip name keeps other fields and is dropped and padded`() {
+        val json = """[{"index":0,"blockMeters":200,"showRouteOffClimb":false,"strip":["GONE","SPEED"]}]"""
+        val s = jsonWithUnknownKeys.decodeFromString<List<ClimbProfileSettings>>(json).single()
+        assertEquals(200, s.blockMeters)
+        assertEquals(false, s.showRouteOffClimb)
+        assertEquals(listOf(KarooAction.SPEED, KarooAction.HR, KarooAction.CADENCE), s.stripActions())
     }
 }

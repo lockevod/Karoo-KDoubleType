@@ -418,18 +418,25 @@ val defaultCarouselSettings = Json.encodeToString(listOf(CarouselSettings(0), Ca
 data class ClimbProfileSettings(
     val index: Int = 0,
     val blockMeters: Int = 100,
-    val strip: List<KarooAction> = DEFAULT_CLIMB_STRIP,
+    // KarooAction enum names as strings: an unknown/renamed name must not fail the whole decode
+    val strip: List<String> = DEFAULT_CLIMB_STRIP,
     val showRouteOffClimb: Boolean = true
 )
 
-val DEFAULT_CLIMB_STRIP = listOf(KarooAction.POWER3s, KarooAction.HR, KarooAction.CADENCE)
+val DEFAULT_CLIMB_STRIP = listOf("POWER3s", "HR", "CADENCE")
 
 val defaultClimbProfileSettings = Json.encodeToString(listOf(ClimbProfileSettings(0), ClimbProfileSettings(1)))
 
-/** Values are used directly as sizes: force block to 100/200 and strip to exactly 3 metrics. */
+/** Known actions only, padded with the defaults to exactly 3. */
+fun ClimbProfileSettings.stripActions(): List<KarooAction> {
+    val known = strip.mapNotNull { n -> runCatching { KarooAction.valueOf(n) }.getOrNull() }
+    return (known + DEFAULT_CLIMB_STRIP.drop(known.size).map { KarooAction.valueOf(it) }).take(3)
+}
+
+/** Values are used directly as sizes: force block to 100/200 and strip to exactly 3 valid names. */
 fun ClimbProfileSettings.sanitized() = copy(
     blockMeters = if (blockMeters == 200) 200 else 100,
-    strip = (strip + DEFAULT_CLIMB_STRIP.drop(strip.size)).take(3)
+    strip = stripActions().map { it.name }
 )
 
 fun padClimbProfileSettings(list: List<ClimbProfileSettings>) =

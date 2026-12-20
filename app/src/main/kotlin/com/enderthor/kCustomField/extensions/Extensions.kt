@@ -395,7 +395,7 @@ fun Context.streamClimbProfileSettings(): Flow<List<ClimbProfileSettings>> {
                 )
             )
         } catch (e: Throwable) {
-            Timber.tag("KarooDualTypeExtension").e(e, "Failed to read preferences")
+            Timber.tag("KarooDualTypeExtension").e(e, "Failed to read climb profile settings")
             padClimbProfileSettings(emptyList())
         }
     }.distinctUntilChanged()
