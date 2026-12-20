@@ -72,4 +72,10 @@ class ClimbProfileFieldTest {
         assertEquals(false, isTrustedRemaining(false, null))
         assertEquals(false, isTrustedRemaining(true, 1200.0)) // rejoining
     }
+
+    @Test fun nextBlockStopsAtTheClimbTop() {
+        assertEquals(NextBlock(-5.0, 50.0), nextBlock(blocks, 50.0, 200.0))
+        assertEquals(null, nextBlock(blocks, 150.0, 200.0))   // next block starts at the top
+        assertEquals(NextBlock(4.0, 50.0), nextBlock(blocks, 150.0))
+    }
 }

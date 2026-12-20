@@ -98,8 +98,9 @@ fun profileWindow(
     return ProfileWindow(blocks.mapNotNull { it.clip(from, to) }, from, to, posM, inClimb)
 }
 
-fun nextBlock(blocks: List<ProfileBlock>, posM: Double): NextBlock? =
-    blocks.firstOrNull { it.startM > posM }?.let { NextBlock(it.grade, it.startM - posM) }
+/** In a climb pass [untilM] = the top: a block starting at or after it is not part of the climb. */
+fun nextBlock(blocks: List<ProfileBlock>, posM: Double, untilM: Double = Double.MAX_VALUE): NextBlock? =
+    blocks.firstOrNull { it.startM > posM }?.takeIf { it.startM < untilM }?.let { NextBlock(it.grade, it.startM - posM) }
 
 fun averageGradeRemaining(elevToTopM: Double?, distToTopM: Double?): Double? =
     if (elevToTopM == null || distToTopM == null || distToTopM <= 0) null else elevToTopM / distToTopM * 100.0

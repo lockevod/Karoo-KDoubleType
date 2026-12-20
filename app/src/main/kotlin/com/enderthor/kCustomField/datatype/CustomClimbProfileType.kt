@@ -300,8 +300,8 @@ class CustomClimbProfileType(
                     profileWindow(route.blocks, emptyList(), floor(pos / bm) * bm, route.routeDistance, true)
                 else -> null
             }
-            val next = nextBlock(route.blocks, pos)
-            val overlay = climbOverlay(grade, vam, next, inClimb, dtt, ett, dtd, remainingGainM(route.blocks, pos), imperial)
+            val next = nextBlock(route.blocks, pos, if (inClimb && window != null) window.toM else Double.MAX_VALUE)
+            val overlay = climbOverlay(grade, vam, next, inClimb, dtt, ett, dtd.takeIf { trusted }, remainingGainM(route.blocks, pos), imperial)
             if (window == null) return ProfileFrame(ProfileMode.TEXT, null, null, overlay, grade, inClimb, strip, cfg)
             val key = ProfileFrameKey(window.fromM, window.toM, markerPx(window, geom.bmpW), geom.bmpW, geom.bmpH, bm, route.gen, !trusted)
             return ProfileFrame(ProfileMode.PROFILE, key, next?.let { pos + it.metresUntil }, overlay, grade, inClimb, strip, cfg)
