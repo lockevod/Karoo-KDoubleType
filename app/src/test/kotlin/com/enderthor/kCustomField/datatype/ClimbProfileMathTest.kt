@@ -1,0 +1,95 @@
+package com.enderthor.kCustomField.datatype
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class ClimbProfileMathTest {
+    private fun enc(v: Long): String {
+        var x = if (v < 0) (v shl 1).inv() else v shl 1
+        val sb = StringBuilder()
+        while (x >= 0x20) { sb.append((((x and 0x1f) or 0x20) + 63).toInt().toChar()); x = x shr 5 }
+        sb.append((x + 63).toInt().toChar())
+        return sb.toString()
+    }
+    private fun encode(pts: List<ProfilePoint>): String {
+        var a = 0L; var b = 0L
+        return pts.joinToString("") { p ->
+            val na = (p.distM * 10).toLong(); val nb = (p.elevM * 10).toLong()
+            enc(na - a) + enc(nb - b).also { a = na; b = nb }
+        }
+    }
+    private val line = listOf(ProfilePoint(0.0, 100.0), ProfilePoint(250.0, 112.5), ProfilePoint(400.0, 100.0))
+
+    @Test fun decodeRoundTrip() = assertEquals(line, decodeElevationPolyline(encode(line)))
+    @Test fun decodeEmptyAndMalformed() {
+        assertTrue(decodeElevationPolyline("").isEmpty())
+        assertTrue(decodeElevationPolyline("~").isEmpty())      // truncated continuation
+        assertTrue(decodeElevationPolyline("_p~").isEmpty())    // odd value count
+        assertTrue(decodeElevationPolyline("\u0001 !").isEmpty())
+    }
+
+    @Test fun blocks100() {
+        val b = toBlocks(line, 100)
+        assertEquals(4, b.size)
+        assertEquals(100.0, b[0].lengthM, 1e-9)
+        assertEquals(5.0, b[0].grade, 1e-9)           // 250 m at 5%
+        assertEquals(105.0, b[1].elevStartM, 1e-9)
+        assertEquals(300.0, b[3].startM, 1e-9)
+    }
+    @Test fun blocks200ShortLast() {
+        val b = toBlocks(line, 200)
+        assertEquals(2, b.size)
+        assertEquals(200.0, b[1].lengthM, 1e-9)
+        assertEquals(400.0, b.last().startM + b.last().lengthM, 1e-9)
+        val c = toBlocks(line, 300)
+        assertEquals(100.0, c[1].lengthM, 1e-9)
+        assertTrue(toBlocks(emptyList(), 100).isEmpty())
+    }
+    @Test fun blockBoundaryInterpolates() {
+        val b = toBlocks(line, 200)
+        // elev at 200 = 100 + 12.5*0.8 = 110; at 400 = 100 -> grade -5%
+        assertEquals(110.0, b[1].elevStartM, 1e-9)
+        assertEquals(-5.0, b[1].grade, 1e-9)
+    }
+
+    @Test fun reverse() {
+        val r = reverseProfile(line, 400.0)
+        assertEquals(listOf(0.0, 150.0, 400.0), r.map { it.distM })
+        assertEquals(listOf(100.0, 112.5, 100.0), r.map { it.elevM })
+    }
+
+    private val blocks = toBlocks(line, 100)
+    private val climbs = listOf(ClimbSpan(100.0, 150.0))
+    @Test fun windowInClimbAndEdges() {
+        val w = profileWindow(blocks, climbs, 150.0, 400.0, false)!!
+        assertTrue(w.inClimb); assertEquals(100.0, w.fromM, 0.0); assertEquals(250.0, w.toM, 0.0)
+        assertEquals(100.0, w.blocks.first().startM, 0.0)
+        assertEquals(250.0, w.blocks.last().let { it.startM + it.lengthM }, 1e-9)
+        assertTrue(profileWindow(blocks, climbs, 100.0, 400.0, false)!!.inClimb)
+        assertTrue(profileWindow(blocks, climbs, 250.0, 400.0, false)!!.inClimb)
+    }
+    @Test fun windowOffClimb() {
+        assertNull(profileWindow(blocks, climbs, 300.0, 400.0, false))
+        val w = profileWindow(blocks, climbs, 300.0, 400.0, true)!!
+        assertFalse(w.inClimb); assertEquals(300.0, w.fromM, 0.0); assertEquals(400.0, w.toM, 0.0)
+        assertEquals(100.0, w.blocks.sumOf { it.lengthM }, 1e-9)
+        assertNull(profileWindow(blocks, climbs, 400.0, 400.0, true))
+        assertNull(profileWindow(blocks, climbs, 500.0, 400.0, true))
+    }
+
+    @Test fun next() {
+        val n = nextBlock(blocks, 150.0)!!
+        assertEquals(50.0, n.metresUntil, 1e-9); assertEquals(-5.0 / 3, n.grade, 1e-9) // 200..300: 110 -> 108.33
+        assertNull(nextBlock(blocks, 300.0))
+        assertNull(nextBlock(emptyList(), 0.0))
+    }
+
+    @Test fun averageAndTime() {
+        assertEquals(8.0, averageGradeRemaining(40.0, 500.0)!!, 1e-9)
+        assertNull(averageGradeRemaining(null, 500.0)); assertNull(averageGradeRemaining(40.0, null))
+        assertNull(averageGradeRemaining(40.0, 0.0))
+        assertEquals(1800L, timeToTopSeconds(300.0, 600.0))
+        assertNull(timeToTopSeconds(null, 600.0)); assertNull(timeToTopSeconds(300.0, null))
+        assertNull(timeToTopSeconds(300.0, 50.0)); assertNull(timeToTopSeconds(0.0, 600.0))
+    }
+}
