@@ -37,6 +37,14 @@ fun ConfClimbProfile(ctx: Context) {
         }
     }
     LaunchedEffect(Unit) { ctx.streamGeneralSettings().collect { general = it } }
+    // HEADWIND resets to SPEED when disabled (a headwind cell is broken without the extension), like DropdownDoubleField.
+    val strips = list.map { it.strip }
+    LaunchedEffect(general.isheadwindenabled, strips) {
+        if (!general.isheadwindenabled) list.forEachIndexed { i, c ->
+            if (KarooAction.HEADWIND.name in c.strip)
+                list[i] = c.copy(strip = c.strip.map { if (it == KarooAction.HEADWIND.name) KarooAction.SPEED.name else it })
+        }
+    }
 
     Column(
         modifier = Modifier

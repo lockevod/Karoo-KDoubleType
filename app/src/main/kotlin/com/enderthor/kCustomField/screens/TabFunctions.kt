@@ -191,6 +191,7 @@ fun DropdownOneField(enabled: Boolean, firstpos: Boolean, label: String, action:
 
 
 /** Alphabetical metric options minus the extensions whose toggle is off; [selected] stays listed (non-destructive). */
+// KPower/KGhost are non-destructive (selected one stays listed); HEADWIND is the exception, callers reset it to SPEED.
 internal fun karooActionOptions(generalSettings: GeneralSettings, selected: KarooAction): List<DropdownOption> {
     var options = KarooAction.entries.map { DropdownOption(it.action, it.label) }.sortedBy { it.name }
     if (!generalSettings.isheadwindenabled) options = options.filter { it.id != KarooAction.HEADWIND.action }
