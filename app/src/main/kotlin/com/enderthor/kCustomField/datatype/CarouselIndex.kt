@@ -7,3 +7,18 @@ fun carouselClamp(index: Int, size: Int): Int =
 /** Moves by [dir] (+1/-1) with wrap-around in both directions; 0 when empty. */
 fun carouselStep(index: Int, dir: Int, size: Int): Int =
     if (size <= 0) 0 else Math.floorMod(index + dir, size)
+
+/** Views a carousel may contain, in the order the config UI lists them. */
+val CAROUSEL_ALLOWED_VIEWS: List<String> = listOf(
+    "custom-one", "custom-two", "custom-three",
+    "vertical-one", "vertical-two", "vertical-three",
+    "sextuple-one", "sextuple-two", "sextuple-three",
+    "triple-one", "triple-two", "triple-three",
+    "rolling-one", "rolling-two", "rolling-three",
+    "climb-one",
+)
+const val CAROUSEL_MAX_VIEWS = 6
+
+/** Keeps order, drops ids that are not allowed (unknown, bell, carousels) and caps at [CAROUSEL_MAX_VIEWS]. */
+fun filterCarouselViews(ids: List<String>): List<String> =
+    ids.filter { it in CAROUSEL_ALLOWED_VIEWS }.take(CAROUSEL_MAX_VIEWS)

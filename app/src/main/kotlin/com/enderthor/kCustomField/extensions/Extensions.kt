@@ -10,6 +10,8 @@ import com.enderthor.kCustomField.datatype.ClimbFieldSettings
 import com.enderthor.kCustomField.datatype.DoubleFieldSettings
 import com.enderthor.kCustomField.datatype.SextupleFieldSettings
 import com.enderthor.kCustomField.datatype.TripleFieldSettings
+import com.enderthor.kCustomField.datatype.CarouselSettings
+import com.enderthor.kCustomField.datatype.defaultCarouselSettings
 import com.enderthor.kCustomField.datatype.GeneralSettings
 import com.enderthor.kCustomField.datatype.OneFieldSettings
 import com.enderthor.kCustomField.datatype.SmartFieldSettings
@@ -62,6 +64,7 @@ val generalsettingsKey = stringPreferencesKey("generalsettings")
 val doublefieldKey = stringPreferencesKey("doublefieldsettings")
 val sextuplefieldKey = stringPreferencesKey("sextuplefieldsettings")
 val triplefieldKey = stringPreferencesKey("triplefieldsettings")
+val carouselKey = stringPreferencesKey("carouselsettings")
 val onefieldKey = stringPreferencesKey("onefieldsettings")
 val smartfieldKey = stringPreferencesKey("smartfieldsettings")
 val climbfieldKey = stringPreferencesKey("climbfieldsettings")
@@ -187,6 +190,31 @@ fun Context.streamTripleFieldSettings(): Flow<List<TripleFieldSettings>> {
         } catch (e: Throwable) {
             Timber.tag("KarooDualTypeExtension").e(e, "Failed to read preferences")
             jsonWithUnknownKeys.decodeFromString<List<TripleFieldSettings>>(defaultTripleFieldSettings)
+        }
+    }.distinctUntilChanged()
+}
+
+suspend fun saveCarouselSettings(context: Context, settings: List<CarouselSettings>) {
+    // Timber.d("saveSettings IN $settings")
+    context.dataStore.edit { t ->
+        t[carouselKey] = jsonPersist.encodeToString(settings)
+    }
+}
+fun Context.streamCarouselSettings(): Flow<List<CarouselSettings>> {
+    return dataStore.data.map { settingsJson ->
+        try {
+            val decodedSettings = if (settingsJson.contains(carouselKey)) {
+                jsonWithUnknownKeys.decodeFromString<List<CarouselSettings>>(
+                    settingsJson[carouselKey] ?: defaultCarouselSettings
+                )
+            } else {
+                jsonWithUnknownKeys.decodeFromString<List<CarouselSettings>>(defaultCarouselSettings)
+            }
+
+            decodedSettings
+        } catch (e: Throwable) {
+            Timber.tag("KarooDualTypeExtension").e(e, "Failed to read preferences")
+            jsonWithUnknownKeys.decodeFromString<List<CarouselSettings>>(defaultCarouselSettings)
         }
     }.distinctUntilChanged()
 }

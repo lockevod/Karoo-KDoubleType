@@ -404,6 +404,15 @@ val previewTripleFieldSettings = listOf(
     TripleFieldSettings(2, DoubleFieldType(KarooAction.HR, true), DoubleFieldType(KarooAction.POWER3s, true), DoubleFieldType(KarooAction.CADENCE, false), false)
 )
 val defaultTripleFieldSettings = Json.encodeToString(previewTripleFieldSettings)
+
+@Serializable
+data class CarouselSettings(
+    val index: Int = 0,
+    val views: List<String> = emptyList(),
+    val autoTime: RollingTime = RollingTime("ZERO", "0", 0L)
+)
+
+val defaultCarouselSettings = Json.encodeToString(listOf(CarouselSettings(0), CarouselSettings(1)))
 val defaultDoubleFieldSettings = Json.encodeToString(previewDoubleFieldSettings)
 val defaultSextupleFieldSettings = Json.encodeToString(previewSextupleFieldSettings)
 val previewOneFieldSettings = listOf(OneFieldSettings(index=0),OneFieldSettings(1, OneFieldType(KarooAction.POWER_NORMALIZED, false,
