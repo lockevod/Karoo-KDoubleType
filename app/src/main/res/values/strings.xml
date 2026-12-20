@@ -6,6 +6,7 @@
     <string name="tab_3field" translatable="false">Triple</string>
     <string name="tab_rolling" translatable="false">Rolling</string>
     <string name="tab_carousel" translatable="false">Carousel</string>
+    <string name="tab_climb_profile">Climb</string>
     <string name="tab_smart" translatable="false">Smart</string>
     <string name="tab_wbal" translatable="false">W\' Bal.</string>
     <string name="tab_config" translatable="false">Conf</string>
@@ -154,6 +155,10 @@
     <string name="climb_profile_description">Climb or remaining-route profile coloured by grade, with climb data</string>
     <string name="climb_profile_no_route">No route</string>
     <string name="climb_profile_loading">Loading profile…</string>
+    <string name="climb_profile_help">Profile of the climb you are on, coloured by grade. Needs a route.</string>
+    <string name="climb_profile_block">Block length</string>
+    <string name="climb_profile_metric">Strip metric %1$d</string>
+    <string name="climb_profile_show_route">Show the remaining-route profile when not climbing</string>
     <string name="custom_bell">Bell</string>
     <string name="custom_bell_description1">Bell Sound</string>
     <string name="carousel_one">Carousel 1</string>

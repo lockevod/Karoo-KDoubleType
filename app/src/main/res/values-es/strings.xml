@@ -4,6 +4,7 @@
     <string name="tab_field">Campo</string>
     <string name="tab_rolling">Rodar</string>
     <string name="tab_carousel">Carrusel</string>
+    <string name="tab_climb_profile">Subida</string>
     <string name="tab_smart">Intelig.</string>
     <string name="tab_wbal">W\' Bal</string>
     <string name="tab_config">Conf</string>
@@ -140,6 +141,10 @@
     <string name="climb_profile_description">Perfil de la subida o del resto de ruta por pendiente, con datos de subida</string>
     <string name="climb_profile_no_route">Sin ruta</string>
     <string name="climb_profile_loading">Cargando perfil…</string>
+    <string name="climb_profile_help">Perfil de la subida en la que estás, coloreado por pendiente. Necesita una ruta.</string>
+    <string name="climb_profile_block">Longitud del tramo</string>
+    <string name="climb_profile_metric">Métrica de la franja %1$d</string>
+    <string name="climb_profile_show_route">Mostrar el perfil del resto de ruta fuera de subida</string>
     <string name="custom_bell">Timbre</string>
     <string name="custom_bell_description1">Sonido Timbre</string>
     <string name="carousel_one">Carrusel 1</string>
