@@ -135,6 +135,11 @@
     <string name="custom_rolling_description3">Karoo Rolling Type Three</string>
     <string name="custom_climb1">KClimb One</string>
     <string name="custom_climb_description1">Karoo Climb One</string>
+    <string name="climb_profile_one">Perfil subida 1</string>
+    <string name="climb_profile_two">Perfil subida 2</string>
+    <string name="climb_profile_description">Perfil de la subida o del resto de ruta por pendiente, con datos de subida</string>
+    <string name="climb_profile_no_route">Sin ruta</string>
+    <string name="climb_profile_loading">Cargando perfil…</string>
     <string name="custom_bell">Timbre</string>
     <string name="custom_bell_description1">Sonido Timbre</string>
     <string name="carousel_one">Carrusel 1</string>

@@ -34,13 +34,16 @@ import com.enderthor.kCustomField.datatype.defaultRollingTimes
 
 import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.models.KarooEvent
+import io.hammerhead.karooext.models.OnNavigationState
 import io.hammerhead.karooext.models.OnStreamState
 import io.hammerhead.karooext.models.StreamState
 import io.hammerhead.karooext.models.UserProfile
 
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -334,6 +337,18 @@ fun KarooSystemService.streamDataFlow(dataTypeId: String): Flow<StreamState> {
         }
     }
 }
+
+/**
+ * Navigation state, one consumer per collection. A stream terminal removes the consumer inside karoo-ext,
+ * so onError/onComplete close the flow with a cause the caller's retryWhen can see and re-subscribe on.
+ */
+fun KarooSystemService.streamNavigationState(): Flow<OnNavigationState.NavigationState> = callbackFlow {
+    val listenerId = addConsumer<OnNavigationState>(
+        onError = { msg -> close(IllegalStateException("navigation stream error: $msg")) },
+        onComplete = { close(IllegalStateException("navigation stream completed")) },
+    ) { event -> trySend(event.state) }
+    awaitClose { removeConsumer(listenerId) }
+}.buffer(Channel.CONFLATED)
 
 fun KarooSystemService.streamUserProfile(): Flow<UserProfile> {
     return callbackFlow {

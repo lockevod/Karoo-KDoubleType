@@ -149,6 +149,11 @@
     <string name="custom_rolling_description3">Karoo Rolling Type Three</string>
     <string name="custom_climb1">KClimb One</string>
     <string name="custom_climb_description1">Karoo Climb One</string>
+    <string name="climb_profile_one">Climb profile 1</string>
+    <string name="climb_profile_two">Climb profile 2</string>
+    <string name="climb_profile_description">Climb or remaining-route profile coloured by grade, with climb data</string>
+    <string name="climb_profile_no_route">No route</string>
+    <string name="climb_profile_loading">Loading profile…</string>
     <string name="custom_bell">Bell</string>
     <string name="custom_bell_description1">Bell Sound</string>
     <string name="carousel_one">Carousel 1</string>
