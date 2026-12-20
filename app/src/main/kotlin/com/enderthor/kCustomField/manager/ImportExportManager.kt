@@ -34,6 +34,7 @@ object ImportExportManager {
         val sextupleFields = ctx.streamSextupleFieldSettings().first()
         val tripleFields = ctx.streamTripleFieldSettings().first()
         val carouselFields = ctx.streamCarouselSettings().first()
+        val climbProfile = ctx.streamClimbProfileSettings().first()
         val oneFields = ctx.streamOneFieldSettings().first()
         val smartFields = ctx.streamSmartFieldSettings().first()
         val climbFields = ctx.streamClimbFieldSettings().first()
@@ -53,6 +54,7 @@ object ImportExportManager {
              sextupleFieldSettings = sextupleFields,
              tripleFieldSettings = tripleFields,
              carouselSettings = carouselFields,
+             climbProfileSettings = climbProfile,
              oneFieldSettings = oneFields,
              smartFieldSettings = smartFields,
              climbFieldSettings = climbFields,
@@ -124,6 +126,7 @@ object ImportExportManager {
         payload.sextupleFieldSettings?.let { saveSextupleFieldSettings(ctx, it) }
         payload.tripleFieldSettings?.let { saveTripleFieldSettings(ctx, it) }
         payload.carouselSettings?.let { saveCarouselSettings(ctx, it) }
+        payload.climbProfileSettings?.let { saveClimbProfileSettings(ctx, it) }
         payload.oneFieldSettings?.let { saveOneFieldSettings(ctx, it) }
         payload.smartFieldSettings?.let { saveSmartFieldSettings(ctx, it) }
         payload.climbFieldSettings?.let { saveClimbFieldSettings(ctx, it) }
@@ -153,6 +156,7 @@ object ImportExportManager {
         if (payload.sextupleFieldSettings != null) list.add("Sextuple Fields")
         if (payload.tripleFieldSettings != null) list.add("Triple Fields")
         if (payload.carouselSettings != null) list.add("Carousel")
+        if (payload.climbProfileSettings != null) list.add("Climb profile")
         if (payload.oneFieldSettings != null) list.add("Rolling Fields")
         if (payload.smartFieldSettings != null) list.add("Smart Fields")
         if (payload.climbFieldSettings != null) list.add("Climb Fields")

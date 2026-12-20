@@ -20,6 +20,7 @@ data class ExportPayload(
     val sextupleFieldSettings: List<SextupleFieldSettings>? = null,
     val tripleFieldSettings: List<TripleFieldSettings>? = null,
     val carouselSettings: List<CarouselSettings>? = null,
+    val climbProfileSettings: List<ClimbProfileSettings>? = null,
     val oneFieldSettings: List<OneFieldSettings>? = null,
     val smartFieldSettings: List<SmartFieldSettings>? = null,
     val climbFieldSettings: List<ClimbFieldSettings>? = null,

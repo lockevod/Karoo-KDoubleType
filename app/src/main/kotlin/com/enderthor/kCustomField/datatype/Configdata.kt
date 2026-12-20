@@ -413,6 +413,27 @@ data class CarouselSettings(
 )
 
 val defaultCarouselSettings = Json.encodeToString(listOf(CarouselSettings(0), CarouselSettings(1)))
+
+@Serializable
+data class ClimbProfileSettings(
+    val index: Int = 0,
+    val blockMeters: Int = 100,
+    val strip: List<KarooAction> = DEFAULT_CLIMB_STRIP,
+    val showRouteOffClimb: Boolean = true
+)
+
+val DEFAULT_CLIMB_STRIP = listOf(KarooAction.POWER3s, KarooAction.HR, KarooAction.CADENCE)
+
+val defaultClimbProfileSettings = Json.encodeToString(listOf(ClimbProfileSettings(0), ClimbProfileSettings(1)))
+
+/** Values are used directly as sizes: force block to 100/200 and strip to exactly 3 metrics. */
+fun ClimbProfileSettings.sanitized() = copy(
+    blockMeters = if (blockMeters == 200) 200 else 100,
+    strip = (strip + DEFAULT_CLIMB_STRIP.drop(strip.size)).take(3)
+)
+
+fun padClimbProfileSettings(list: List<ClimbProfileSettings>) =
+    List(2) { i -> (list.firstOrNull { it.index == i } ?: ClimbProfileSettings(index = i)).sanitized() }
 val defaultDoubleFieldSettings = Json.encodeToString(previewDoubleFieldSettings)
 val defaultSextupleFieldSettings = Json.encodeToString(previewSextupleFieldSettings)
 val previewOneFieldSettings = listOf(OneFieldSettings(index=0),OneFieldSettings(1, OneFieldType(KarooAction.POWER_NORMALIZED, false,

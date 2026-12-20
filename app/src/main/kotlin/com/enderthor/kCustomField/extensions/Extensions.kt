@@ -12,6 +12,9 @@ import com.enderthor.kCustomField.datatype.SextupleFieldSettings
 import com.enderthor.kCustomField.datatype.TripleFieldSettings
 import com.enderthor.kCustomField.datatype.CarouselSettings
 import com.enderthor.kCustomField.datatype.defaultCarouselSettings
+import com.enderthor.kCustomField.datatype.ClimbProfileSettings
+import com.enderthor.kCustomField.datatype.defaultClimbProfileSettings
+import com.enderthor.kCustomField.datatype.padClimbProfileSettings
 import com.enderthor.kCustomField.datatype.GeneralSettings
 import com.enderthor.kCustomField.datatype.OneFieldSettings
 import com.enderthor.kCustomField.datatype.SmartFieldSettings
@@ -65,6 +68,7 @@ val doublefieldKey = stringPreferencesKey("doublefieldsettings")
 val sextuplefieldKey = stringPreferencesKey("sextuplefieldsettings")
 val triplefieldKey = stringPreferencesKey("triplefieldsettings")
 val carouselKey = stringPreferencesKey("carouselsettings")
+val climbProfileKey = stringPreferencesKey("climbprofilesettings")
 val onefieldKey = stringPreferencesKey("onefieldsettings")
 val smartfieldKey = stringPreferencesKey("smartfieldsettings")
 val climbfieldKey = stringPreferencesKey("climbfieldsettings")
@@ -371,6 +375,28 @@ fun Context.streamRollingTimes(): Flow<List<RollingTime>> {
         } catch (e: Throwable) {
             Timber.tag("KarooDualTypeExtension").e(e, "Failed to read rolling times")
             defaultRollingTimes
+        }
+    }.distinctUntilChanged()
+}
+
+
+suspend fun saveClimbProfileSettings(context: Context, settings: List<ClimbProfileSettings>) {
+    context.dataStore.edit { t ->
+        t[climbProfileKey] = jsonPersist.encodeToString(settings)
+    }
+}
+
+fun Context.streamClimbProfileSettings(): Flow<List<ClimbProfileSettings>> {
+    return dataStore.data.map { settingsJson ->
+        try {
+            padClimbProfileSettings(
+                jsonWithUnknownKeys.decodeFromString<List<ClimbProfileSettings>>(
+                    settingsJson[climbProfileKey] ?: defaultClimbProfileSettings
+                )
+            )
+        } catch (e: Throwable) {
+            Timber.tag("KarooDualTypeExtension").e(e, "Failed to read preferences")
+            padClimbProfileSettings(emptyList())
         }
     }.distinctUntilChanged()
 }
