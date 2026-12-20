@@ -146,4 +146,7 @@
     <string name="carousel_add_view">Añadir vista</string>
     <string name="carousel_auto_label">Avance automático</string>
     <string name="carousel_auto_off">Off</string>
+    <string name="carousel_move_up">Subir</string>
+    <string name="carousel_move_down">Bajar</string>
+    <string name="carousel_remove_view">Quitar vista</string>
 </resources>

@@ -82,6 +82,7 @@ fun ConfCarousel(ctx: Context) {
                 TopAppBar(title = { Text(stringResource(title)) })
 
                 c.views.forEachIndexed { vi, id ->
+                  key(vi, id) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         var open by remember { mutableStateOf(false) }
                         ExposedDropdownMenuBox(
@@ -111,15 +112,16 @@ fun ConfCarousel(ctx: Context) {
                         IconButton(
                             enabled = vi > 0,
                             onClick = { list[ci] = c.copy(views = c.views.swap(vi, vi - 1)) }
-                        ) { Icon(Icons.Default.KeyboardArrowUp, null) }
+                        ) { Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.carousel_move_up)) }
                         IconButton(
                             enabled = vi < c.views.lastIndex,
                             onClick = { list[ci] = c.copy(views = c.views.swap(vi, vi + 1)) }
-                        ) { Icon(Icons.Default.KeyboardArrowDown, null) }
+                        ) { Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.carousel_move_down)) }
                         IconButton(
                             onClick = { list[ci] = c.copy(views = c.views.filterIndexed { i, _ -> i != vi }) }
-                        ) { Icon(Icons.Default.Close, null) }
+                        ) { Icon(Icons.Default.Close, stringResource(R.string.carousel_remove_view)) }
                     }
+                  }
                 }
 
                 if (c.views.size < CAROUSEL_MAX_VIEWS) {
