@@ -17,6 +17,7 @@ import com.enderthor.kCustomField.extensions.slopeZones
 class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
     private var bitmap: Bitmap? = null
     private var canvas: Canvas? = null
+    private var placeholder: Bitmap? = null
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val path = Path()
@@ -30,9 +31,12 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
         heightPx: Int,
         markerDimmed: Boolean,
     ): Bitmap {
+        if (widthPx <= 0 || heightPx <= 0) {
+            return placeholder ?: Bitmap.createBitmap(1, 1, Bitmap.Config.RGB_565).also { placeholder = it }
+        }
         var bmp = bitmap
         if (bmp == null || bmp.width != widthPx || bmp.height != heightPx) {
-            bmp?.recycle()
+            // never recycle: a pending RemoteViews may still parcel the old bitmap; GC frees it
             bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.RGB_565)
             bitmap = bmp
             canvas = Canvas(bmp)
@@ -93,8 +97,9 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
 
         val alpha = if (markerDimmed) 128 else 255
         val mx = xOf(window.posM.coerceIn(window.fromM, window.toM))
-        val rb = window.blocks.firstOrNull { window.posM <= it.startM + it.lengthM } ?: window.blocks.last()
-        val my = yOf(rb.elevStartM + rb.grade * (window.posM - rb.startM) / 100.0)
+        val rb = window.blocks.firstOrNull { window.posM >= it.startM && window.posM <= it.startM + it.lengthM }
+            ?: if (window.posM < window.blocks.first().startM) window.blocks.first() else window.blocks.last()
+        val my = yOf(rb.elevStartM + rb.grade * (window.posM - rb.startM) / 100.0).coerceIn(0f, h)
         val r = h * 0.045f + 2f
         stroke.strokeWidth = h * 0.012f + 1f
         stroke.color = Color.WHITE; stroke.alpha = alpha
@@ -119,9 +124,9 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
     }
 
     fun release() {
-        bitmap?.recycle()
         bitmap = null
         canvas = null
+        placeholder = null
     }
 
     private companion object {
