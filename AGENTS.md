@@ -16,6 +16,7 @@ KarooCustomFieldExtension (KarooExtension)
        ├─ CustomTripleType (×3)             ← three metrics, row (1x3) or column (3x1)
        ├─ CustomRollingType (×3)            ← cycles between up to 3 metrics
        ├─ CustomClimbType (×1)              ← smart climb composite field
+       ├─ CustomClimbProfileType (×2)       ← climb / remaining-route elevation profile, graphical (bitmap)
        ├─ CustomCarouselType (×2)           ← hosts one existing field at a time (tap/auto switch)
        └─ BellActionDataType (×1)           ← tap-to-beep action field
 ```
@@ -54,6 +55,7 @@ All config lives in `DataStore<Preferences>` named `"settings"` (defined as `Con
 | `onefieldsettings` | `List<OneFieldSettings>` (3 entries) | `defaultOneFieldSettings` |
 | `triplefieldsettings` | `List<TripleFieldSettings>` (3 entries) | `defaultTripleFieldSettings` |
 | `climbfieldsettings` | `List<ClimbFieldSettings>` | `defaultClimbFieldSettings` |
+| `climbprofilesettings` | `List<ClimbProfileSettings>` (2 entries, strip stored as `KarooAction` enum names) | `defaultClimbProfileSettings` |
 | `carouselsettings` | `List<CarouselSettings>` (2 entries) | `defaultCarouselSettings` |
 | `wprimebalancesettings` | `WPrimeBalanceSettings` | `defaultWPrimeBalanceSettings` |
 
@@ -67,6 +69,7 @@ Defaults are pre-encoded JSON strings in `Configdata.kt` (e.g. `val defaultGener
 - **Cancellation guard**: `@Volatile private var isCancelled` + global `ViewState.setCancelled()` — check before every `emitter.updateView()` call.
 - **View update spacing**: karoo-ext 1.1.9 `ViewEmitter.updateView` silently drops (in our process, logging `ViewEmitter: ignoring updateView, too soon`) any update less than 900 ms after the last accepted one — an intended 1 Hz limit — and never resends it, so a dropped final change leaves the field stale. Every base routes `updateView` (seed included) through a per-view `ViewPacer`: it waits, just before the call, only what is missing to reach `Delay.VIEW_UPDATE` (950 ms) since the last accepted update. Steady 1 Hz input never waits (no latency drift); bursts are absorbed by `conflate()` upstream, so the next render shows the latest state. `refreshTime` (`RefreshTime.HALF`/`MID`) now only paces the headwind flow. The SDK compares wall-clock time: a backwards clock jump drops every update until the clock catches up (not fixable from our side).
 - **ViewSink seam**: karoo-ext's `ViewEmitter` is final, so it can't be wrapped. Field bases implement `SinkView.startInto(context, config, sink: ViewSink)` (`ViewSink.kt`); `startView` just wraps the emitter in `EmitterSink` and delegates. Any new field base must do the same to be carousel-capable.
+- **Climb profile** (`CustomClimbProfileType`, ×2, graphical): each view runs its own `OnNavigationState` consumer, handling terminal states, and falls back to "no route" if no navigation event arrives within 5 s. The route's elevation polyline is decoded once per route into 100/200 m blocks (`ClimbProfileMath.kt`); reversed routes are reversed into riding order and climbs are re-oriented when their gain is not positive. Position = `routeDistance − DISTANCE_TO_DESTINATION`, trusted only when > 0 and not rejoining (otherwise the last good position is kept and the marker is dimmed). The bitmap (`ClimbProfileRenderer.kt`) is double-buffered and re-rendered only when `ProfileFrameKey` changes; it is never recycled because a pending `RemoteViews` may still parcel it. The metric strip is hidden below 140 px of height. Carousel-capable (via `startInto`). Config UI: `screens/ConfClimbProfile.kt`. Known limitation: overlapping routes can lock onto the wrong pass (no GPS projection yet).
 - **Carousel** (`CustomCarouselType`, ×2): starts one child field at a time through `startInto` with a per-child proxy `ViewSink` (`ChildSlot`); a generation counter drops frames, `onNext` and late `setCancellable` from a stale child. The latest child frame is rendered through the carousel's own `ViewPacer` as `AndroidRemoteViews` under one full-field clickable overlay (tap anywhere = next view, forward only; none in preview) → `CarouselTapAction` → `CarouselState.step()`, an in-memory index (lost on process restart, clamped when the list shrinks). Optional auto-advance via `autoTime`. Allowed views are `CAROUSEL_ALLOWED_VIEWS` in `CarouselIndex.kt` (max 4, order kept); Bell and carousels are excluded. Config UI: `screens/ConfCarousel.kt`.
 - **Retry pattern**: `.retryWhen { cause, attempt -> delay(…); true }` — max 4 retries with `RETRY_SHORT`/`RETRY_LONG` delays from `Configdata.kt`.
 - **Synthetic streams**: `WPRIME_BALANCE`, `VO2MAX`, `FTPG` are computed locally inside `getFieldFlow()`, not streamed from Karoo sensors. State for W′ is held in `WPrimeBalanceState` singleton.
@@ -108,6 +111,10 @@ adb install app/release/kdouble.apk
 | `datatype/CustomTripleTypeBase.kt` | Base `startView()` for triple-metric fields |
 | `datatype/EmptyMetric.kt` | Pure hide-empty rule: `isEmptyMetric`, `visibleIndices` (JVM tests in `app/src/test`) |
 | `datatype/CustomRollingTypeBase.kt` | Base `startView()` for cyclic rolling fields |
+| `datatype/CustomClimbProfileType.kt` | Climb profile field: navigation consumer, route decode, position/trust logic, frame pipeline |
+| `datatype/ClimbProfileMath.kt` | Pure profile math: polyline decode, blocks, window, grade/VAM overlay (JVM tests) |
+| `datatype/ClimbProfileRenderer.kt` | Bitmap renderer for the profile (double-buffered) |
+| `screens/ConfClimbProfile.kt` | Climb profile config tab |
 | `datatype/CustomCarouselType.kt` | Carousel field: child proxy, generation gate, tap overlay, auto-advance |
 | `datatype/ViewSink.kt` | `ViewSink` / `EmitterSink` / `SinkView` seam over the final `ViewEmitter` |
 | `datatype/CarouselIndex.kt`, `CarouselState.kt` | Pure index/allowed-views logic (JVM tests) and in-memory index state |
@@ -131,4 +138,5 @@ Timber log prefixes:
 - `"ROLLING ..."` — rolling field events
 - `"CAROUSEL ..."` — carousel field events
 - `"CLIMB ..."` — climb field events
+- `"CLIMBPROFILE ..."` — climb profile field events
 
