@@ -111,6 +111,7 @@ adb install app/release/kdouble.apk
 | `datatype/CustomCarouselType.kt` | Carousel field: child proxy, generation gate, tap halves, auto-advance |
 | `datatype/ViewSink.kt` | `ViewSink` / `EmitterSink` / `SinkView` seam over the final `ViewEmitter` |
 | `datatype/CarouselIndex.kt`, `CarouselState.kt` | Pure index/allowed-views logic (JVM tests) and in-memory index state |
+| `datatype/CarouselTapAction.kt` | Tap entry point: `ActionCallback` that steps `CarouselState` |
 | `screens/ConfCarousel.kt` | Carousel config tab |
 | `datatype/CustomDoubleTypeView.kt` | Glance composables for field rendering |
 | `Diag.kt` / `FileLogTree.kt` | Opt-in diagnostic file log (see "Logging") |
@@ -128,6 +129,6 @@ Timber log prefixes:
 - `"DOUBLE ..."` — dual-metric field events
 - `"TRIPLE ..."` — triple field events
 - `"ROLLING ..."` — rolling field events
-- `"CAROUSEL ..."` — carousel field events  
+- `"CAROUSEL ..."` — carousel field events
 - `"CLIMB ..."` — climb field events
 

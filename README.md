@@ -29,7 +29,7 @@ KDoubleType allows you to use custom fields with double types (HR, Power, etc.)
 | **KRolling** (×3) | 1 slot | Cycles automatically between up to 3 metrics |
 | **KSextuple** (×3) | 1 slot (large) | Six metrics in a 2×3 grid — ideal for a single full-width slot |
 | **Smart Climb** (×1) | 1 slot | Adaptive climb field: 4 standard metrics + 1 smart center that switches between start-of-climb / on-climb metrics |
-| **Carousel** (×2) | 1 slot | Shows one of your configured KDouble fields at a time; tap to switch views |
+| **Carousel** (×2) | 1 slot | Shows one of your configured fields (Double, Triple, Rolling, Sextuple or Smart Climb) at a time; tap to switch views |
 | **Bell** (×1) | action | Tap-to-buzz action field |
 
 ## Instructions
