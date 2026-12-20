@@ -13,8 +13,8 @@ class CarouselSettingsTest {
     }
 
     @Test
-    fun `filter caps at six`() {
-        assertEquals(CAROUSEL_ALLOWED_VIEWS.take(6), filterCarouselViews(CAROUSEL_ALLOWED_VIEWS))
+    fun `filter caps at four`() {
+        assertEquals(CAROUSEL_ALLOWED_VIEWS.take(4), filterCarouselViews(CAROUSEL_ALLOWED_VIEWS))
         assertEquals(CAROUSEL_MAX_VIEWS, filterCarouselViews(CAROUSEL_ALLOWED_VIEWS).size)
     }
 

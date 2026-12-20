@@ -153,14 +153,13 @@
     <string name="custom_bell_description1">Bell Sound</string>
     <string name="carousel_one">Carousel 1</string>
     <string name="carousel_two">Carousel 2</string>
-    <string name="carousel_description">Shows your KDouble fields one at a time; tap right/left to change</string>
+    <string name="carousel_description">Shows your KDouble fields one at a time; tap to show the next</string>
     <string name="carousel_empty">Set up the carousel in KDouble</string>
 
-    <string name="carousel_help">Tap the right half for the next view, the left half for the previous one.</string>
+    <string name="carousel_help">Tap the field to show the next view.</string>
     <string name="carousel_add_view">Add view</string>
     <string name="carousel_auto_label">Auto-advance</string>
     <string name="carousel_auto_off">Off</string>
-    <string name="carousel_previous">Previous view</string>
     <string name="carousel_next">Next view</string>
     <string name="carousel_move_up">Move up</string>
     <string name="carousel_move_down">Move down</string>

@@ -17,7 +17,7 @@ val CAROUSEL_ALLOWED_VIEWS: List<String> = listOf(
     "rolling-one", "rolling-two", "rolling-three",
     "climb-one",
 )
-const val CAROUSEL_MAX_VIEWS = 6
+const val CAROUSEL_MAX_VIEWS = 4
 
 /** Keeps order, drops ids that are not allowed (unknown, bell, carousels) and caps at [CAROUSEL_MAX_VIEWS]. */
 fun filterCarouselViews(ids: List<String>): List<String> =

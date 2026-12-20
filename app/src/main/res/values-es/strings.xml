@@ -139,14 +139,13 @@
     <string name="custom_bell_description1">Sonido Timbre</string>
     <string name="carousel_one">Carrusel 1</string>
     <string name="carousel_two">Carrusel 2</string>
-    <string name="carousel_description">Muestra tus campos KDouble de uno en uno; toca derecha/izquierda para cambiar</string>
+    <string name="carousel_description">Muestra tus campos KDouble de uno en uno; toca para pasar al siguiente</string>
     <string name="carousel_empty">Configura el carrusel en KDouble</string>
 
-    <string name="carousel_help">Toca la mitad derecha para la siguiente vista y la izquierda para la anterior.</string>
+    <string name="carousel_help">Toca el campo para pasar a la siguiente vista.</string>
     <string name="carousel_add_view">Añadir vista</string>
     <string name="carousel_auto_label">Avance automático</string>
     <string name="carousel_auto_off">Off</string>
-    <string name="carousel_previous">Vista anterior</string>
     <string name="carousel_next">Vista siguiente</string>
     <string name="carousel_move_up">Subir</string>
     <string name="carousel_move_down">Bajar</string>

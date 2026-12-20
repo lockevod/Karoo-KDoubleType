@@ -11,8 +11,6 @@ import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.layout.Box
-import androidx.glance.layout.Row
-import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
@@ -153,7 +151,6 @@ class CustomCarouselType(
             Timber.e(e, "CAROUSEL graphic config failed")
         }
 
-        val prevLabel = context.getString(R.string.carousel_previous)
         val nextLabel = context.getString(R.string.carousel_next)
         val views = context.streamCarouselSettings()
             .map { viewsOf(it) }
@@ -204,7 +201,7 @@ class CustomCarouselType(
                     val frame = frames.value
                     if (frame == null || frame === lastRendered || isCancelled.get()) return@collect
                     Diag.renderStart(diagKey)
-                    val view = compose(context, frame, config.preview, prevLabel, nextLabel)
+                    val view = compose(context, frame, config.preview, nextLabel)
                     if (isCancelled.get()) return@collect
                     sink.updateView(view)
                     pacer.mark()
@@ -226,22 +223,16 @@ class CustomCarouselType(
         return attempt < 4
     }
 
-    private suspend fun compose(context: Context, frame: Any, preview: Boolean, prevLabel: String, nextLabel: String): RemoteViews =
+    private suspend fun compose(context: Context, frame: Any, preview: Boolean, nextLabel: String): RemoteViews =
         withContext(Dispatchers.Main) {
             glance.compose(context, DpSize.Unspecified) {
                 if (frame is RemoteViews) {
                     Box(modifier = GlanceModifier.fillMaxSize()) {
                         AndroidRemoteViews(frame, GlanceModifier.fillMaxSize())
-                        if (!preview) Row(modifier = GlanceModifier.fillMaxSize()) {
-                            Box(GlanceModifier.defaultWeight().fillMaxHeight().semantics { contentDescription = prevLabel }.clickable(
-                                actionRunCallback<CarouselTapAction>(actionParametersOf(
-                                    CarouselTapAction.CarouselKey to carouselIndex, CarouselTapAction.DirKey to -1))
-                            )) {}
-                            Box(GlanceModifier.defaultWeight().fillMaxHeight().semantics { contentDescription = nextLabel }.clickable(
-                                actionRunCallback<CarouselTapAction>(actionParametersOf(
-                                    CarouselTapAction.CarouselKey to carouselIndex, CarouselTapAction.DirKey to 1))
-                            )) {}
-                        }
+                        if (!preview) Box(GlanceModifier.fillMaxSize().semantics { contentDescription = nextLabel }.clickable(
+                            actionRunCallback<CarouselTapAction>(actionParametersOf(
+                                CarouselTapAction.CarouselKey to carouselIndex, CarouselTapAction.DirKey to 1))
+                        )) {}
                     }
                 } else {
                     NotSupported(context.getString(R.string.carousel_empty), 21)
