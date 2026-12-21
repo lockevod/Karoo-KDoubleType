@@ -3,10 +3,10 @@
   "packageName": "com.enderthor.kCustomField",
   "latestApkUrl": "https://github.com/lockevod/Karoo-KDoubleType/releases/latest/download/kdouble.apk",
   "iconUrl": "https://github.com/lockevod/Karoo-KDoubleType/releases/latest/download/kdouble.png",
-  "latestVersion": "4.7.0",
-  "latestVersionCode": 202612191,
+  "latestVersion": "5.0.0",
+  "latestVersionCode": 202612211,
   "developer": "github.com/lockevod",
-  "description": "This extension for Karoo adds custom data fields: double, triple and sextuple fields (HR, power, etc.) with vertical and horizontal layouts, rolling fields, smart climb field, W prime, FTP and a bell option",
-  "releaseNotes": "Flight Attendant fields now show OPEN / PEDAL / LOCK correctly, bias as -2 to +2, and suspension state can be coloured green / yellow / red with the zone switch. New Lap Power metric, and distance keeps one decimal in Sextuple and Triple fields when Distance Decimals is on. Hide metric without data now also hides Distance Remain and Time to Dest. when no route is loaded.",
+  "description": "This extension for Karoo adds custom data fields: double, triple and sextuple fields (HR, power, etc.) with vertical and horizontal layouts, rolling fields, a carousel that shows your fields one at a time, a graphical climb profile, smart climb field, W prime, FTP and a bell option",
+  "releaseNotes": "New Carousel field: shows your KDouble fields one at a time, tap to go to the next (up to 4 views, optional auto-advance). New Climb profile field: the climb or the rest of the route coloured by grade, with next block, average remaining grade, VAM and time to the top. Also from 4.7: Flight Attendant fixes and Lap Power.",
   "tags": ["entertainment","health","performance"]
 }

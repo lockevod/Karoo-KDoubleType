@@ -12,8 +12,8 @@ android {
         applicationId = "com.enderthor.kCustomField"
         minSdk = 23
         targetSdk = 34
-        versionCode = 202612191
-        versionName = "4.7.0"
+        versionCode = 202612211
+        versionName = "5.0.0"
     }
 
     buildTypes {

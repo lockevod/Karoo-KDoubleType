@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-KDouble is a **Karoo cycling computer extension** (`com.enderthor.kCustomField`) built on the Hammerhead `karoo-ext` SDK. It registers custom data fields (double, rolling, smart climb, bell) that appear on the Karoo ride screen. The app has two surfaces:
+KDouble is a **Karoo cycling computer extension** (`com.enderthor.kCustomField`) built on the Hammerhead `karoo-ext` SDK. It registers custom data fields (double, triple, sextuple, rolling, smart climb, climb profile, carousel, bell) that appear on the Karoo ride screen. The app has two surfaces:
 - **Extension service** (`KarooCustomFieldExtension`): runs on the Karoo, renders fields as `RemoteViews` via Glance.
 - **Config activity** (`MainActivity` → `TabLayout`): Compose UI for the user to configure each field slot.
 

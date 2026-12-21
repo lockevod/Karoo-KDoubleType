@@ -1,6 +1,6 @@
 # KDouble Field Extension
 
-KDoubleType allows you to use custom fields with double types (HR, Power, etc.)
+KDoubleType allows you to use custom fields with double types (HR, Power, etc.), plus a carousel that shows your fields one at a time and a graphical climb profile.
 
 ## Requirements
 - Karoo (tested on latest firmware) with version 1.527 or later
