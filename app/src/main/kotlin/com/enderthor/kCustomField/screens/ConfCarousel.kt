@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.enderthor.kCustomField.extensions.*
@@ -167,7 +166,7 @@ private val CAROUSEL_GROUPS = listOf(
     R.string.carousel_group_graphic to listOf("climb-one", "climbprofile-one", "power-one", "hr-one"),
 )
 
-/** One view: optional position badge, its name, and the metrics it shows (icons + names). */
+/** One view: optional position badge, its name, and the metrics it shows. No metric icons: some are not vector/raster and crash painterResource. */
 @Composable
 private fun ViewTile(pos: Int?, title: String, metrics: List<KarooAction>, color: Color, onClick: (() -> Unit)? = null, trailing: @Composable () -> Unit) {
     val mod = Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }
@@ -181,9 +180,6 @@ private fun ViewTile(pos: Int?, title: String, metrics: List<KarooAction>, color
             }
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    metrics.take(6).forEach { Icon(painterResource(it.icon), null, Modifier.size(16.dp)) }
-                }
                 Text(metrics.joinToString(" · ") { it.label }, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             trailing()
