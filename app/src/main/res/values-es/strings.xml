@@ -3,8 +3,6 @@
     <!-- Tab names -->
     <string name="tab_field">Campo</string>
     <string name="tab_rolling">Rodar</string>
-    <string name="tab_carousel">Carrusel</string>
-    <string name="tab_climb_profile">Subida</string>
     <string name="tab_smart">Intelig.</string>
     <string name="tab_wbal">W\' Bal</string>
     <string name="tab_config">Conf</string>
@@ -164,4 +162,22 @@
     <string name="power_field_description">Potencia con barra de zonas, W′ y métricas secundarias</string>
     <string name="hr_field">Pulso</string>
     <string name="hr_field_description">Pulso con barra de zonas y métricas secundarias</string>
+    <string name="tab_special">Especiales</string>
+    <string name="special_power_main">Valor principal</string>
+    <string name="special_secondary">Secundario %1$d</string>
+    <string name="special_wprime">Mostrar barra de W′</string>
+    <string name="coupling_card">Coupling</string>
+    <string name="coupling_indoor">Interior</string>
+    <string name="coupling_outdoor">Exterior</string>
+    <string name="coupling_calibrating">Calibrando (%1$d/%2$d)</string>
+    <string name="coupling_personal">Personalizado</string>
+    <string name="coupling_personal_pending">Personalizado (pendiente del perfil)</string>
+    <string name="coupling_rejected">Modelo rechazado: %1$s</string>
+    <string name="coupling_unknown">%1$d salidas</string>
+    <string name="coupling_ftp_high">FTP demasiado alta</string>
+    <string name="coupling_ftp_low">FTP demasiado baja</string>
+    <string name="coupling_corruption">El fichero del modelo estaba dañado y se ha reiniciado</string>
+    <string name="coupling_reset">Reiniciar aprendizaje</string>
+    <string name="coupling_reset_pending">Se reiniciará en la próxima salida</string>
+    <string name="coupling_reset_confirm">¿Borrar lo que Coupling ha aprendido de tus salidas (%1$s)?</string>
 </resources>

@@ -5,8 +5,6 @@
     <string name="tab_6field" translatable="false">Sextuple</string>
     <string name="tab_3field" translatable="false">Triple</string>
     <string name="tab_rolling" translatable="false">Rolling</string>
-    <string name="tab_carousel" translatable="false">Carousel</string>
-    <string name="tab_climb_profile">Climb</string>
     <string name="tab_smart" translatable="false">Smart</string>
     <string name="tab_wbal" translatable="false">W\' Bal.</string>
     <string name="tab_config" translatable="false">Conf</string>
@@ -178,4 +176,22 @@
     <string name="power_field_description">Power with zone bar, W′ and secondary metrics</string>
     <string name="hr_field">Heart rate</string>
     <string name="hr_field_description">Heart rate with zone bar and secondary metrics</string>
+    <string name="tab_special">Special</string>
+    <string name="special_power_main">Main value</string>
+    <string name="special_secondary">Secondary %1$d</string>
+    <string name="special_wprime">Show W′ bar</string>
+    <string name="coupling_card">Coupling</string>
+    <string name="coupling_indoor">Indoor</string>
+    <string name="coupling_outdoor">Outdoor</string>
+    <string name="coupling_calibrating">Calibrating (%1$d/%2$d)</string>
+    <string name="coupling_personal">Personalised</string>
+    <string name="coupling_personal_pending">Personalised (pending profile)</string>
+    <string name="coupling_rejected">Model rejected: %1$s</string>
+    <string name="coupling_unknown">%1$d rides</string>
+    <string name="coupling_ftp_high">FTP too high</string>
+    <string name="coupling_ftp_low">FTP too low</string>
+    <string name="coupling_corruption">Model file was damaged and has been reset</string>
+    <string name="coupling_reset">Reset learning</string>
+    <string name="coupling_reset_pending">Will reset on the next ride</string>
+    <string name="coupling_reset_confirm">Delete what Coupling has learned from your rides (%1$s)?</string>
 </resources>

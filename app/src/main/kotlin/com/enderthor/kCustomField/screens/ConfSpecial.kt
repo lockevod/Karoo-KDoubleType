@@ -1,0 +1,219 @@
+package com.enderthor.kCustomField.screens
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.enderthor.kCustomField.R
+import com.enderthor.kCustomField.datatype.*
+import com.enderthor.kCustomField.datatype.coupling.COUPLING_DIR
+import com.enderthor.kCustomField.datatype.coupling.CouplingStore
+import com.enderthor.kCustomField.datatype.coupling.FtpWarningState
+import com.enderthor.kCustomField.datatype.coupling.RESET_INDOOR_MARKER
+import com.enderthor.kCustomField.datatype.coupling.RESET_OUTDOOR_MARKER
+import com.enderthor.kCustomField.datatype.coupling.RideSummary
+import com.enderthor.kCustomField.extensions.jsonWithUnknownKeys
+import com.enderthor.kCustomField.extensions.savePowerHrSettings
+import com.enderthor.kCustomField.extensions.streamGeneralSettings
+import com.enderthor.kCustomField.extensions.streamPowerHrSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+@Composable
+fun ConfSpecial(ctx: Context) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
+            .padding(5.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        SpecialCard(stringResource(R.string.carousel_one), startOpen = true) { CarouselCard(ctx, 0) }
+        SpecialCard(stringResource(R.string.carousel_two)) { CarouselCard(ctx, 1) }
+        SpecialCard(stringResource(R.string.climb_profile_one)) { ClimbProfileCard(ctx, 0) }
+        SpecialCard(stringResource(R.string.climb_profile_two)) { ClimbProfileCard(ctx, 1) }
+        SpecialCard(stringResource(R.string.power_field)) { PowerCard(ctx) }
+        SpecialCard(stringResource(R.string.hr_field)) { HrCard(ctx) }
+        SpecialCard(stringResource(R.string.coupling_card)) { CouplingCard(ctx) }
+    }
+}
+
+@Composable
+private fun SpecialCard(title: String, startOpen: Boolean = false, content: @Composable () -> Unit) {
+    var open by remember { mutableStateOf(startOpen) }
+    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(10.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clickable { open = !open },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null)
+            }
+            if (open) {
+                Spacer(Modifier.height(8.dp))
+                content()
+            }
+        }
+    }
+}
+
+/** Dropdown over [allowed] built with the shared alphabetical/gated helper; returns the picked KarooAction name. */
+@Composable
+private fun ActionDropdown(label: String, general: GeneralSettings, allowed: List<KarooAction>, selected: String, onPick: (String) -> Unit) {
+    val sel = allowed.firstOrNull { it.name == selected } ?: allowed.first()
+    val ids = allowed.map { it.action }.toSet()
+    val options = karooActionOptions(general, sel).filter { it.id in ids }
+    KarooKeyDropdown(
+        enabled = true,
+        remotekey = label,
+        options = options,
+        selectedOption = options.firstOrNull { it.id == sel.action } ?: options.first()
+    ) { picked -> allowed.firstOrNull { it.action == picked.id }?.let { onPick(it.name) } }
+}
+
+@Composable
+private fun SaveButton(onSave: () -> Unit) {
+    var dialog by remember { mutableStateOf(false) }
+    FilledTonalButton(
+        modifier = Modifier.fillMaxWidth().height(50.dp),
+        onClick = { dialog = true; onSave() }
+    ) {
+        Icon(Icons.Default.Done, contentDescription = stringResource(R.string.save_custom_desc))
+        Spacer(Modifier.width(5.dp))
+        Text(stringResource(R.string.save_custom))
+    }
+    if (dialog) SimpleOkDialog(show = true, onDismiss = { dialog = false }, text = { Text(stringResource(R.string.settings_saved)) })
+}
+
+@Composable
+private fun PowerCard(ctx: Context) {
+    val scope = rememberCoroutineScope()
+    var s by remember { mutableStateOf(PowerFieldSettings()) }
+    var general by remember { mutableStateOf(GeneralSettings()) }
+    LaunchedEffect(Unit) { s = ctx.streamPowerHrSettings().first().power }
+    LaunchedEffect(Unit) { ctx.streamGeneralSettings().collect { general = it } }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ActionDropdown(stringResource(R.string.special_power_main), general, POWER_MAIN_OPTIONS, s.main) { s = s.copy(main = it) }
+        s.secondaries.forEachIndexed { i, name ->
+            ActionDropdown(stringResource(R.string.special_secondary, i + 1), general, POWER_SECONDARY_OPTIONS, name) { pick ->
+                s = s.copy(secondaries = s.secondaries.mapIndexed { j, n -> if (j == i) pick else n })
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = s.showWPrime, onCheckedChange = { s = s.copy(showWPrime = it) })
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(R.string.special_wprime))
+        }
+        // Merge into the stored settings: the Pulso card saves independently.
+        SaveButton { scope.launch { savePowerHrSettings(ctx, ctx.streamPowerHrSettings().first().copy(power = s)) } }
+    }
+}
+
+@Composable
+private fun HrCard(ctx: Context) {
+    val scope = rememberCoroutineScope()
+    var s by remember { mutableStateOf(HrFieldSettings()) }
+    var general by remember { mutableStateOf(GeneralSettings()) }
+    LaunchedEffect(Unit) { s = ctx.streamPowerHrSettings().first().hr }
+    LaunchedEffect(Unit) { ctx.streamGeneralSettings().collect { general = it } }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        s.secondaries.forEachIndexed { i, name ->
+            ActionDropdown(stringResource(R.string.special_secondary, i + 1), general, HR_SECONDARY_OPTIONS, name) { pick ->
+                s = s.copy(secondaries = s.secondaries.mapIndexed { j, n -> if (j == i) pick else n })
+            }
+        }
+        SaveButton { scope.launch { savePowerHrSettings(ctx, ctx.streamPowerHrSettings().first().copy(hr = s)) } }
+    }
+}
+
+private class CouplingView(
+    val history: List<RideSummary>, val ftp: FtpWarningState, val resetPending: Boolean,
+)
+
+private class CouplingSnapshot(val indoor: CouplingView, val outdoor: CouplingView, val corruption: Boolean)
+
+/** Read-only: the store is only read; resets go through marker files consumed by the runner. */
+private fun loadCoupling(dir: File): CouplingSnapshot {
+    val store = CouplingStore(dir, jsonWithUnknownKeys)
+    fun view(indoor: Boolean) = CouplingView(
+        store.history(indoor), store.ftpWarnings(indoor),
+        File(dir, if (indoor) RESET_INDOOR_MARKER else RESET_OUTDOOR_MARKER).exists()
+    )
+    return CouplingSnapshot(view(true), view(false), store.corruptionNotice)
+}
+
+@Composable
+private fun CouplingCard(ctx: Context) {
+    val dir = remember { File(ctx.filesDir, COUPLING_DIR) }
+    var snap by remember { mutableStateOf<CouplingSnapshot?>(null) }
+    var confirm by remember { mutableStateOf<Boolean?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(reload) { snap = withContext(Dispatchers.IO) { loadCoupling(dir) } }
+
+    val s = snap ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (s.corruption) Text(stringResource(R.string.coupling_corruption), color = MaterialTheme.colorScheme.error)
+        listOf(true, false).forEach { indoor ->
+            val v = if (indoor) s.indoor else s.outdoor
+            Text(
+                stringResource(if (indoor) R.string.coupling_indoor else R.string.coupling_outdoor),
+                style = MaterialTheme.typography.titleSmall
+            )
+            Text(couplingStatusText(couplingStatus(v.history, null, System.currentTimeMillis())))
+            if (v.ftp.high) Text(stringResource(R.string.coupling_ftp_high))
+            if (v.ftp.low) Text(stringResource(R.string.coupling_ftp_low))
+            if (v.resetPending) Text(stringResource(R.string.coupling_reset_pending))
+            OutlinedButton(onClick = { confirm = indoor }) { Text(stringResource(R.string.coupling_reset)) }
+        }
+    }
+
+    confirm?.let { indoor ->
+        val kind = stringResource(if (indoor) R.string.coupling_indoor else R.string.coupling_outdoor)
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            text = { Text(stringResource(R.string.coupling_reset_confirm, kind)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = null
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            dir.mkdirs()
+                            File(dir, if (indoor) RESET_INDOOR_MARKER else RESET_OUTDOOR_MARKER).createNewFile()
+                        }
+                        reload++
+                    }
+                }) { Text(stringResource(R.string.coupling_reset)) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) } }
+        )
+    }
+}
+
+@Composable
+private fun couplingStatusText(st: CouplingStatus): String = when (st) {
+    is CouplingStatus.Calibrating -> stringResource(R.string.coupling_calibrating, st.rides, com.enderthor.kCustomField.datatype.coupling.CouplingConfig.MIN_RIDES)
+    CouplingStatus.Personal -> stringResource(R.string.coupling_personal)
+    CouplingStatus.PersonalPendingProfile -> stringResource(R.string.coupling_personal_pending)
+    is CouplingStatus.Rejected -> stringResource(R.string.coupling_rejected, st.reason)
+    is CouplingStatus.Rides -> stringResource(R.string.coupling_unknown, st.rides)
+}

@@ -37,6 +37,7 @@ import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
 
+const val COUPLING_DIR = "coupling"
 const val RESET_INDOOR_MARKER = "reset-indoor"
 const val RESET_OUTDOOR_MARKER = "reset-outdoor"
 
@@ -88,7 +89,7 @@ private fun <T> Flow<T>.retrying(what: String, timeoutMs: Long? = null): Flow<T>
  * publish to [CouplingHub] and a retain-timer check.
  */
 class CouplingRunner(private val karoo: KarooSystemService, filesDir: File) {
-    private val dir = File(filesDir, "coupling")
+    private val dir = File(filesDir, COUPLING_DIR)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val loop = Dispatchers.IO.limitedParallelism(1)
