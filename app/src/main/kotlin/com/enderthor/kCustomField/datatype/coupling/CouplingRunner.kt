@@ -27,6 +27,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -103,6 +104,18 @@ private fun <T> Flow<T>.retrying(what: String, timeoutMs: Long? = null, isData: 
 }
 
 /**
+ * One store and one serialized loop per process: a service recreated while the process lives must not run a
+ * second writer on the same files (lost writes, interleaved `.tmp`). The settings UI keeps its own read-only store.
+ */
+private object CouplingProcess {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val loop = Dispatchers.IO.limitedParallelism(1)
+    /** Only touched on [loop]. */
+    var store: CouplingStore? = null
+    var job: Job? = null
+}
+
+/**
  * Runs the [CouplingEngine] in the extension service (spec v11 §6.1). Every engine call runs on one
  * serialized IO dispatcher (store I/O happens inside engine calls), and every call is followed by a
  * publish to [CouplingHub] and a retain-timer check.
@@ -111,16 +124,16 @@ class CouplingRunner(private val karoo: KarooSystemService, private val context:
     private val dir = File(context.filesDir, COUPLING_DIR)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val loop = Dispatchers.IO.limitedParallelism(1)
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    fun start(scope: CoroutineScope) {
-        scope.launch(loop) {
+    fun start(scope: CoroutineScope): Unit = synchronized(CouplingProcess) {
+        val previous = CouplingProcess.job
+        CouplingProcess.job = scope.launch(CouplingProcess.loop) {
+            previous?.cancelAndJoin() // the old engine stops before this one touches the store
             val engine: CouplingEngine
             val store: CouplingStore
             try {
                 dir.mkdirs()
-                store = CouplingStore(dir, Json)
+                store = CouplingProcess.store ?: CouplingStore(dir, Json).also { CouplingProcess.store = it }
+                store.forgetOpenSession()
                 engine = CouplingEngine(store, System::currentTimeMillis, { UUID.randomUUID().toString() }, needed = false)
             } catch (e: Exception) {
                 Timber.e(e, "COUPLING engine not started")

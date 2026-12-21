@@ -186,6 +186,9 @@ class CouplingStore(
         saveCheckpoint(cp) // on failure the previous one stays; retried at the next checkpoint
     }
 
+    /** A new runner took over (service recreated): the previous runner's open session becomes a leftover. */
+    @Synchronized fun forgetOpenSession() { openSession = null }
+
     @Synchronized override fun writeFtpWarnings(indoor: Boolean, state: FtpWarningState) {
         retryLeftovers()
         commit(withType(indoor, typeOf(indoor).copy(ftp = state)))
