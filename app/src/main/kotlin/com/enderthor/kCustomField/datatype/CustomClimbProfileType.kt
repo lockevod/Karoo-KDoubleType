@@ -385,7 +385,7 @@ class CustomClimbProfileType(
         val (w, h) = config.viewSize
         val stripPx = if (h < SMALL_SLOT_PX) 0 else (h * 0.3).roundToInt().coerceIn(60, 110)
         // Data sit in a header above the graph instead of on top of it (they hid most of the profile).
-        val headerPx = ((h - stripPx) * 0.42).roundToInt().coerceAtLeast(0)
+        val headerPx = ((h - stripPx) * 0.52).roundToInt().coerceAtLeast(0)
         val ph = (h - stripPx - headerPx).coerceAtLeast(0)
         val area = w.toDouble() * ph
         val scale = if (area <= 0) 1.0 else min(1.0, sqrt(MAX_BITMAP_PIXELS / area))
@@ -439,9 +439,8 @@ class CustomClimbProfileType(
         }
         val general = cfg?.general ?: GeneralSettings()
         val headerDp = geom.headerPx / geom.density
-        val big = (headerDp * 0.72f).coerceIn(16f, 40f)
-        val labelSp = (headerDp * 0.26f).coerceIn(9f, 13f)
-        val valueSp = (headerDp * 0.44f).coerceIn(12f, 22f)
+        val big = (headerDp * 0.75f).coerceIn(16f, 44f)
+        val labelSp = (headerDp * 0.26f).coerceIn(10f, 14f)
         val message = when (frame.mode) {
             ProfileMode.NO_ROUTE -> context.getString(R.string.climb_profile_no_route)
             ProfileMode.LOADING -> context.getString(R.string.climb_profile_loading)
@@ -462,6 +461,16 @@ class CustomClimbProfileType(
             R.string.climb_lbl_vam to frame.overlay.vam,
         )
 
+        // Number large, unit small beside it ("19.8" + "km"); one size for all cells, the largest that fits.
+        val split = stats.map { (l, v) -> Triple(l, v.substringBeforeLast(' '), if (' ' in v) v.substringAfterLast(' ') else "") }
+        val wDp = geom.bmpW / geom.density
+        val pillDp = frame.overlay.grade.length * CONDENSED_DIGIT_EM * big + 14f
+        val cellDp = if (split.isEmpty()) 1f else (wDp - 8f - pillDp) / split.size
+        val maxChars = split.maxOfOrNull { it.second.length }?.coerceAtLeast(2) ?: 2
+        val maxUnit = split.maxOfOrNull { it.third.length } ?: 0
+        val valueSp = minOf(headerDp * 0.5f, (cellDp - maxUnit * 0.55f * labelSp - 6f) / (maxChars * CONDENSED_DIGIT_EM * 1.05f))
+            .coerceIn(12f, 30f)
+
         return withContext(Dispatchers.Main) {
             glance.compose(context, DpSize.Unspecified) {
                 Column(modifier = GlanceModifier.fillMaxSize()) {
@@ -475,12 +484,16 @@ class CustomClimbProfileType(
                             }
                         } else Text(frame.overlay.grade, maxLines = 1, style = TextStyle(color = white, fontSize = big.sp,
                             fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
-                        stats.forEach { (label, value) ->
+                        split.forEach { (label, number, unit) ->
                             Column(modifier = GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(context.getString(label), maxLines = 1, style = TextStyle(color = labelGrey,
                                     fontSize = labelSp.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
-                                Text(value, maxLines = 1, style = TextStyle(color = white, fontSize = valueSp.sp,
-                                    fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                    Text(number, maxLines = 1, style = TextStyle(color = white, fontSize = valueSp.sp,
+                                        fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                                    if (unit.isNotEmpty()) Text(unit, maxLines = 1, modifier = GlanceModifier.padding(start = 1.dp),
+                                        style = TextStyle(color = labelGrey, fontSize = labelSp.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                                }
                             }
                         }
                     }
