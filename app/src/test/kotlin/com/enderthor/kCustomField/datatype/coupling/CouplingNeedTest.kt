@@ -102,4 +102,12 @@ class CouplingNeedTest {
         val five = s.copy(carousel = listOf(CarouselSettings(0, listOf("custom-one", "custom-two", "custom-three", "vertical-one", "power-one"))))
         assertFalse(needed(five, "carousel-one"))
     }
+
+    // The Karoo may hand either id format: TYPE_EXT::ext::type or ext::type.
+    @Test fun bothIdFormats() {
+        val tr = none.copy(triple = none.triple.toMutableList().apply { this[0] = this[0].copy(thirdfield = c) })
+        assertTrue(couplingNeeded(listOf("TYPE_EXT::kcustomfield::triple-one"), tr))
+        assertTrue(couplingNeeded(listOf("kcustomfield::triple-one"), tr))
+        assertFalse(couplingNeeded(listOf("otherext::triple-one"), tr))
+    }
 }

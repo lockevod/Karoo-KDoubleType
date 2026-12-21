@@ -33,7 +33,6 @@ private val TRIPLE_IDS = listOf("triple-one", "triple-two", "triple-three")
 private val ROLLING_IDS = listOf("rolling-one", "rolling-two", "rolling-three")
 private val CLIMB_PROFILE_IDS = listOf("climbprofile-one", "climbprofile-two")
 private val CAROUSEL_IDS = listOf("carousel-one", "carousel-two")
-private val PREFIX = DataType.dataTypeId("kcustomfield", "")
 
 private fun Iterable<DoubleFieldType>.anyCoupling() = any { it.kaction == KarooAction.COUPLING }
 
@@ -79,5 +78,7 @@ fun fieldShowsCoupling(typeId: String, s: CouplingFieldSettings): Boolean {
 }
 
 /** True when any element of the active ride profile ([dataTypeIds]) is a KDouble field that shows Coupling. */
-fun couplingNeeded(dataTypeIds: List<String>, s: CouplingFieldSettings): Boolean =
-    dataTypeIds.any { it.startsWith(PREFIX) && fieldShowsCoupling(it.removePrefix(PREFIX), s) }
+fun couplingNeeded(dataTypeIds: List<String>, s: CouplingFieldSettings): Boolean = dataTypeIds.any { id ->
+    // fromDataType accepts both TYPE_EXT::ext::type and ext::type.
+    DataType.fromDataType(id)?.let { (ext, type) -> ext == "kcustomfield" && fieldShowsCoupling(type, s) } == true
+}
