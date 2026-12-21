@@ -50,7 +50,7 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
         }
         val c = canvases[idx]!!
         // colours resolved once per frame, never per block
-        for (z in Zone.entries) zoneColors[z.ordinal] = ContextCompat.getColor(context, z.colorResource)
+        for (z in Zone.entries) zoneColors[z.ordinal] = com.enderthor.kCustomField.extensions.graphicZoneColor(context, z)
         val fallback = ContextCompat.getColor(context, R.color.zone7)
 
         c.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)

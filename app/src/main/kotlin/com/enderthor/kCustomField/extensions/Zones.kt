@@ -157,3 +157,15 @@ inline fun <reified T> getZone(userZones: List<T>, value: Double): Zone? {
 
     return closestZone ?: Zone.Zone3
 }
+
+/**
+ * Official KDouble/Karoo zone colour for the graphical fields, with the four pastel ones (pale cyan, mint,
+ * light orange, salmon) more saturated so they stand out; same hues, so the zones keep their meaning.
+ */
+fun graphicZoneColor(context: android.content.Context, zone: Zone): Int = when (zone.colorResource) {
+    com.enderthor.kCustomField.R.color.zone9 -> 0xFF3DB8D6.toInt()
+    com.enderthor.kCustomField.R.color.zone2 -> 0xFF1FD98A.toInt()
+    com.enderthor.kCustomField.R.color.zone4 -> 0xFFFDB515.toInt()
+    com.enderthor.kCustomField.R.color.zone5 -> 0xFFF9743F.toInt()
+    else -> androidx.core.content.ContextCompat.getColor(context, zone.colorResource)
+}

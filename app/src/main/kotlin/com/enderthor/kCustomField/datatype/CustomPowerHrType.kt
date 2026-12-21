@@ -189,7 +189,7 @@ class CustomPowerHrType(
 
     /** Official Karoo zone colours (as in every KDouble field), or the Zwift palette when chosen. */
     private fun colorOf(context: Context, zone: com.enderthor.kCustomField.extensions.Zone, zwift: Boolean): Int =
-        ContextCompat.getColor(context, if (zwift) zone.colorZwift else zone.colorResource)
+        if (zwift) ContextCompat.getColor(context, zone.colorZwift) else com.enderthor.kCustomField.extensions.graphicZoneColor(context, zone)
 
     private fun userZonesOf(cfg: PowerHrCfg) = if (kind == Kind.POWER) cfg.profile.powerZones else cfg.profile.heartRateZones
 

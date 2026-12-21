@@ -55,17 +55,20 @@ fun markerFraction(value: Double?, zones: List<UserProfile.Zone>): Float? {
 fun markerOffset(fraction: Float, innerW: Float, markerW: Float): Float =
     (fraction * innerW - markerW / 2).coerceIn(0f, max(0f, innerW - markerW))
 
-/** Width of a condensed bold digit, in em (system sans-serif-condensed). */
-const val CONDENSED_DIGIT_EM = 0.5f
+/**
+ * Width of a bold digit, in em. The Karoo's system font is IBM Plex Sans; "sans-serif-condensed" is only an
+ * alias of it there, so there is no narrow face: digits are ~0.6 em.
+ */
+const val BOLD_DIGIT_EM = 0.6f
 
-/** Glance applies a font family only from Android 12 (Karoo 3); older systems (Karoo 2) draw the wider default font. */
-val DIGIT_EM: Float = if (android.os.Build.VERSION.SDK_INT >= 31) CONDENSED_DIGIT_EM else 0.62f
+/** Digit width used for sizing (same on Karoo 2 and 3 now that no condensed face is assumed). */
+const val DIGIT_EM: Float = BOLD_DIGIT_EM
 
 /**
  * Main value font (sp), as large as [maxByHeight] allows but never wider than [wDp]: [mainChars] condensed
  * digits plus the unit (small text ≈ 0.6 em) must fit.
  */
-fun mainFontSp(wDp: Float, maxByHeight: Float, mainChars: Int, unitChars: Int, small: Float, digitEm: Float = CONDENSED_DIGIT_EM): Float {
+fun mainFontSp(wDp: Float, maxByHeight: Float, mainChars: Int, unitChars: Int, small: Float, digitEm: Float = BOLD_DIGIT_EM): Float {
     val side = (unitChars + 1) * 0.6f * small + 4f
     val byWidth = (wDp - side) / (mainChars * digitEm)
     return minOf(maxByHeight, byWidth).coerceIn(16f, 80f)
@@ -147,7 +150,11 @@ private val TEXT = TextDayNight
 private val GREY = androidx.glance.color.ColorProvider(day = Color.Black, night = Color.White)
 private val TRACK = androidx.glance.color.ColorProvider(day = Color(0xFFCFCFCF.toInt()), night = Color(0xFF5A5A5A.toInt()))
 
-private val CONDENSED = androidx.glance.text.FontFamily("sans-serif-condensed")
+/**
+ * Heaviest system weight: on the Karoo, FontWeight.Bold (700) maps to IBM Plex SemiBold, which read thin by
+ * day; "sans-serif-black" (900) is IBM Plex Bold.
+ */
+internal val BOLD_FONT = androidx.glance.text.FontFamily("sans-serif-black")
 
 /** Rounded zone segments; the current one full height and the rest slimmer, plus a marker line. */
 @Composable
@@ -195,9 +202,9 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
 
     @Composable
     fun Value(modifier: GlanceModifier) = Row(modifier = modifier, verticalAlignment = Alignment.Bottom) {
-        Text(frame.main, maxLines = 1, style = TextStyle(color = TEXT, fontSize = big.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+        Text(frame.main, maxLines = 1, style = TextStyle(color = TEXT, fontSize = big.sp, fontWeight = FontWeight.Bold, fontFamily = BOLD_FONT))
         Text(frame.unit, maxLines = 1, modifier = GlanceModifier.padding(start = 2.dp, bottom = (big * 0.12f).dp),
-            style = TextStyle(color = GREY, fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+            style = TextStyle(color = GREY, fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = BOLD_FONT))
     }
 
     @Composable
@@ -205,7 +212,7 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
         if (frame.zoneLabel != null && frame.zoneColor != null) {
             Box(modifier = GlanceModifier.cornerRadius(8.dp).background(Color(frame.zoneColor)).padding(horizontal = 6.dp, vertical = 1.dp)) {
                 Text(frame.zoneLabel, maxLines = 1, style = TextStyle(color = ColorProvider(Color.Black),
-                    fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                    fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = BOLD_FONT))
             }
         }
     }
@@ -220,14 +227,14 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
         val trackW = (width - labelW - pctW).coerceAtLeast(1f)
         Row(modifier = GlanceModifier.width(width.dp).padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("W′", maxLines = 1, modifier = GlanceModifier.width(labelW.dp),
-                style = TextStyle(color = TEXT, fontSize = pctSp.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                style = TextStyle(color = TEXT, fontSize = pctSp.sp, fontWeight = FontWeight.Bold, fontFamily = BOLD_FONT))
             Box(modifier = GlanceModifier.width(trackW.dp).height(wpH.dp).cornerRadius((wpH / 2).dp).background(TRACK)) {
                 val fill = ((frame.wprime ?: 0).coerceIn(0, 100) / 100f) * trackW
                 if (fill > 0f) Box(modifier = GlanceModifier.width(fill.dp).fillMaxHeight().cornerRadius((wpH / 2).dp)
                     .background(Color(frame.wprimeColor))) {}
             }
             Text(frame.wprime?.let { "$it%" } ?: "--", maxLines = 1, modifier = GlanceModifier.width(pctW.dp).padding(start = 4.dp),
-                style = TextStyle(color = TEXT, fontSize = pctSp.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                style = TextStyle(color = TEXT, fontSize = pctSp.sp, fontWeight = FontWeight.Bold, fontFamily = BOLD_FONT))
         }
     }
 
@@ -259,15 +266,15 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
                 if (i > 0) Box(modifier = GlanceModifier.width(1.dp).height((cellH * 0.8f).dp).background(GREY)) {}
                 Column(modifier = GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(c.label.uppercase(), maxLines = 1,
-                        style = TextStyle(color = GREY, fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                        style = TextStyle(color = GREY, fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = BOLD_FONT))
                     if (c.color != null) {
                         // Band colour as a tag with black text: pale colours as text did not read on white.
                         Box(modifier = GlanceModifier.cornerRadius(6.dp).background(Color(c.color)).padding(horizontal = 4.dp)) {
                             Text(c.text, maxLines = 1, style = TextStyle(color = ColorProvider(Color.Black),
-                                fontSize = cellValue.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                                fontSize = cellValue.sp, fontWeight = FontWeight.Bold, fontFamily = BOLD_FONT))
                         }
                     } else Text(c.text, maxLines = 1, style = TextStyle(color = TEXT,
-                        fontSize = cellValue.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                        fontSize = cellValue.sp, fontWeight = FontWeight.Bold, fontFamily = BOLD_FONT))
                 }
             }
         }

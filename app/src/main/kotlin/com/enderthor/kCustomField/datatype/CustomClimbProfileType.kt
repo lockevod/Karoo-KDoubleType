@@ -449,7 +449,7 @@ class CustomClimbProfileType(
         // Grade pill in the official Karoo grade colours, black text on top (readable in both themes).
         val pillColor = frame.grade?.takeIf { cfg != null }?.let { g ->
             getZone(slopeZones, g)?.let { z ->
-                if (cfg!!.general.ispalettezwift) Color(ContextCompat.getColor(context, z.colorZwift)) else Color(ContextCompat.getColor(context, z.colorResource))
+                if (cfg!!.general.ispalettezwift) Color(ContextCompat.getColor(context, z.colorZwift)) else Color(com.enderthor.kCustomField.extensions.graphicZoneColor(context, z))
             }
         }
         val stats = if (message != null) emptyList() else if (frame.inClimb) listOf(
@@ -462,11 +462,11 @@ class CustomClimbProfileType(
         // Number large, unit small beside it ("19.8" + "km"); one size for all cells, the largest that fits.
         val split = stats.map { (l, v) -> Triple(l, v.substringBeforeLast(' '), if (' ' in v) v.substringAfterLast(' ') else "") }
         val wDp = geom.bmpW / geom.density
-        val pillDp = frame.overlay.grade.length * CONDENSED_DIGIT_EM * big + 14f
+        val pillDp = frame.overlay.grade.length * BOLD_DIGIT_EM * big + 14f
         val cellDp = if (split.isEmpty()) 1f else (wDp - 8f - pillDp) / split.size
         val maxChars = split.maxOfOrNull { it.second.length }?.coerceAtLeast(2) ?: 2
         val maxUnit = split.maxOfOrNull { it.third.length } ?: 0
-        val valueSp = minOf(headerDp * 0.5f, (cellDp - maxUnit * 0.55f * labelSp - 6f) / (maxChars * CONDENSED_DIGIT_EM * 1.05f))
+        val valueSp = minOf(headerDp * 0.5f, (cellDp - maxUnit * 0.55f * labelSp - 6f) / (maxChars * BOLD_DIGIT_EM * 1.05f))
             .coerceIn(12f, 30f)
 
         return withContext(Dispatchers.Main) {
@@ -478,19 +478,19 @@ class CustomClimbProfileType(
                         if (pillColor != null) {
                             Box(modifier = GlanceModifier.cornerRadius(6.dp).background(pillColor).padding(horizontal = 5.dp)) {
                                 Text(frame.overlay.grade, maxLines = 1, style = TextStyle(color = ColorProvider(Color.Black),
-                                    fontSize = big.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                                    fontSize = big.sp, fontWeight = FontWeight.Bold, fontFamily = BOLD_FONT))
                             }
                         } else Text(frame.overlay.grade, maxLines = 1, style = TextStyle(color = white, fontSize = big.sp,
-                            fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                            fontWeight = FontWeight.Bold, fontFamily = BOLD_FONT))
                         split.forEach { (label, number, unit) ->
                             Column(modifier = GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(context.getString(label), maxLines = 1, style = TextStyle(color = labelGrey,
-                                    fontSize = labelSp.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                                    fontSize = labelSp.sp, fontWeight = FontWeight.Bold, fontFamily = BOLD_FONT))
                                 Row(verticalAlignment = Alignment.Bottom) {
                                     Text(number, maxLines = 1, style = TextStyle(color = white, fontSize = valueSp.sp,
-                                        fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                                        fontWeight = FontWeight.Bold, fontFamily = BOLD_FONT))
                                     if (unit.isNotEmpty()) Text(unit, maxLines = 1, modifier = GlanceModifier.padding(start = 1.dp),
-                                        style = TextStyle(color = labelGrey, fontSize = labelSp.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                                        style = TextStyle(color = labelGrey, fontSize = labelSp.sp, fontWeight = FontWeight.Bold, fontFamily = BOLD_FONT))
                                 }
                             }
                         }
@@ -522,7 +522,7 @@ class CustomClimbProfileType(
                                     Image(ImageProvider(cell.field.kaction.icon), contentDescription = null,
                                         modifier = GlanceModifier.size(iconDp.dp), colorFilter = ColorFilter.tint(cell.iconColor))
                                     Text(" " + stripCellNumber(cell, general.distanceWithDecimals), maxLines = 1, style = TextStyle(
-                                        color = white, fontSize = stripFont.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                                        color = white, fontSize = stripFont.sp, fontWeight = FontWeight.Bold, fontFamily = BOLD_FONT))
                                 }
                             }
                         }
@@ -533,7 +533,6 @@ class CustomClimbProfileType(
     }
 
     private companion object {
-        val CONDENSED = androidx.glance.text.FontFamily("sans-serif-condensed")
         val labelGrey = androidx.glance.color.ColorProvider(day = Color.Black, night = Color.White)
         val PREVIEW_GRADES = listOf(4.0, 6.0, 7.5, 9.0, 6.5, 11.0, 8.0, 12.5, 7.0, 5.0)
         val PREVIEW_STRIP = listOf(245.0, 152.0, 88.0)
