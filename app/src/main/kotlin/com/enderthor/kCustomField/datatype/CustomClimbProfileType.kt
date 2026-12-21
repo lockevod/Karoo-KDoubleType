@@ -1,6 +1,7 @@
 package com.enderthor.kCustomField.datatype
 
 import android.content.Context
+import androidx.compose.runtime.Composable
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.widget.RemoteViews
@@ -13,6 +14,7 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -428,8 +430,8 @@ class CustomClimbProfileType(
         }
         val general = cfg?.general ?: GeneralSettings()
         val profileDp = geom.profileH / geom.density
-        val big = (profileDp * 0.32f).coerceIn(18f, 40f)
-        val small = (big * 0.6f).coerceIn(13f, 22f)
+        val big = (profileDp * 0.36f).coerceIn(20f, 48f)
+        val small = (big * 0.45f).coerceIn(12f, 20f)
         val message = when (frame.mode) {
             ProfileMode.NO_ROUTE -> context.getString(R.string.climb_profile_no_route)
             ProfileMode.LOADING -> context.getString(R.string.climb_profile_loading)
@@ -449,20 +451,40 @@ class CustomClimbProfileType(
                             )
                         }
                         Row(modifier = GlanceModifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 2.dp)) {
+                            // Left: current grade, large and condensed, coloured by its zone; VAM under it.
                             Column(modifier = GlanceModifier.defaultWeight()) {
-                                Column(modifier = GlanceModifier.background(OVERLAY_BACK).padding(horizontal = 3.dp)) {
-                                Text(frame.overlay.grade, maxLines = 1,
-                                    style = TextStyle(color = gradeColor, fontSize = big.sp, fontWeight = FontWeight.Bold))
-                                if (!geom.small) Text(frame.overlay.vam, maxLines = 1, style = TextStyle(color = white, fontSize = small.sp))
+                                Column(modifier = GlanceModifier.cornerRadius(6.dp).background(OVERLAY_BACK).padding(horizontal = 4.dp)) {
+                                    Text(frame.overlay.grade, maxLines = 1, style = TextStyle(color = gradeColor, fontSize = big.sp,
+                                        fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                                    if (!geom.small) Text(frame.overlay.vam, maxLines = 1, style = TextStyle(color = white,
+                                        fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
                                 }
                             }
+                            // Right: labelled rows (small grey label, bold condensed value).
                             if (message == null) {
-                                Column(modifier = GlanceModifier.background(OVERLAY_BACK).padding(horizontal = 3.dp), horizontalAlignment = Alignment.End) {
-                                    Text(frame.overlay.next, maxLines = 1,
-                                        style = TextStyle(color = white, fontSize = small.sp, fontWeight = FontWeight.Bold))
+                                Column(modifier = GlanceModifier.cornerRadius(6.dp).background(OVERLAY_BACK).padding(horizontal = 4.dp),
+                                    horizontalAlignment = Alignment.End) {
+                                    @Composable
+                                    fun Stat(label: Int, value: String) {
+                                        if (value.isEmpty()) return
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(context.getString(label), maxLines = 1, style = TextStyle(color = labelGrey,
+                                                fontSize = (small * 0.75f).sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                                            Text(" $value", maxLines = 1, style = TextStyle(color = white, fontSize = small.sp,
+                                                fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                                        }
+                                    }
+                                    Stat(R.string.climb_lbl_next, frame.overlay.next)
                                     if (!geom.small) {
-                                        if (frame.inClimb) Text(frame.overlay.avg, maxLines = 1, style = TextStyle(color = white, fontSize = small.sp))
-                                        Text(frame.overlay.summary, maxLines = 1, style = TextStyle(color = white, fontSize = small.sp))
+                                        if (frame.inClimb) {
+                                            Stat(R.string.climb_lbl_top, frame.overlay.dist)
+                                            Stat(R.string.climb_lbl_gain, frame.overlay.elev)
+                                            Stat(R.string.climb_lbl_avg, frame.overlay.avg.removePrefix("Ø "))
+                                            Stat(R.string.climb_lbl_time, frame.overlay.time)
+                                        } else {
+                                            Stat(R.string.climb_lbl_end, frame.overlay.dist)
+                                            Stat(R.string.climb_lbl_gain, frame.overlay.elev)
+                                        }
                                     }
                                 }
                             }
@@ -488,6 +510,8 @@ class CustomClimbProfileType(
 
     private companion object {
         /** Translucent field background behind the overlay text, so it reads over the coloured profile. */
+        val CONDENSED = androidx.glance.text.FontFamily("sans-serif-condensed")
+        val labelGrey = androidx.glance.color.ColorProvider(day = Color(0xFF616161.toInt()), night = Color(0xFFB0B0B0.toInt()))
         val OVERLAY_BACK = androidx.glance.color.ColorProvider(day = Color(0x99FFFFFF.toInt()), night = Color(0x99000000.toInt()))
         val PREVIEW_GRADES = listOf(4.0, 6.0, 7.5, 9.0, 6.5, 11.0, 8.0, 12.5, 7.0, 5.0)
         val PREVIEW_STRIP = listOf(245.0, 152.0, 88.0)

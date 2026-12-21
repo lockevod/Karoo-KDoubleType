@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceModifier
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -54,15 +55,28 @@ fun markerFraction(value: Double?, zones: List<UserProfile.Zone>): Float? {
 fun markerOffset(fraction: Float, innerW: Float, markerW: Float): Float =
     (fraction * innerW - markerW / 2).coerceIn(0f, max(0f, innerW - markerW))
 
+/** Width of a condensed bold digit, in em (system sans-serif-condensed). */
+const val CONDENSED_DIGIT_EM = 0.5f
+
+/** Glance applies a font family only from Android 12 (Karoo 3); older systems (Karoo 2) draw the wider default font. */
+val DIGIT_EM: Float = if (android.os.Build.VERSION.SDK_INT >= 31) CONDENSED_DIGIT_EM else 0.62f
+
 /**
- * Main value font (sp), as large as the height allows but never wider than the row: [mainChars] digits,
- * the unit and the zone pill must fit in [wDp] (bold digits ≈ 0.62 em, small text ≈ 0.6 em).
+ * Main value font (sp), as large as [maxByHeight] allows but never wider than [wDp]: [mainChars] condensed
+ * digits plus the unit (small text ≈ 0.6 em) must fit.
  */
-fun mainFontSp(wDp: Float, hDp: Float, mainChars: Int, unitChars: Int, small: Float): Float {
-    val side = (unitChars + 1) * 0.6f * small + (2 * 0.62f * small + 16f) + 8f
-    val byWidth = (wDp - side) / (mainChars * 0.62f)
-    return minOf(hDp * 0.36f, byWidth).coerceIn(16f, 64f)
+fun mainFontSp(wDp: Float, maxByHeight: Float, mainChars: Int, unitChars: Int, small: Float, digitEm: Float = CONDENSED_DIGIT_EM): Float {
+    val side = (unitChars + 1) * 0.6f * small + 4f
+    val byWidth = (wDp - side) / (mainChars * digitEm)
+    return minOf(maxByHeight, byWidth).coerceIn(16f, 80f)
 }
+
+/** Wide and low slot (map page bottom, 1/3 rows): value and zone bar share one row. */
+fun isWideLow(wDp: Float, hDp: Float): Boolean = hDp < 130f && wDp > hDp * 2.2f
+
+/** Zone holding the marker, for highlighting its segment. */
+fun currentSegment(marker: Float?, count: Int): Int? =
+    if (marker == null || count <= 0) null else (marker * count).toInt().coerceIn(0, count - 1)
 
 /** Coupling presentation: "+3 %", "+3 % cal" while calibrating, "--" without a value; " FTP?" is appended (even to "--") when the FTP looks wrong. */
 fun couplingText(s: CouplingSnapshot): String {
@@ -123,72 +137,112 @@ private val TEXT = TextDayNight
 private val GREY = androidx.glance.color.ColorProvider(day = Color(0xFF616161.toInt()), night = Color(0xFF9E9E9E.toInt()))
 private val TRACK = androidx.glance.color.ColorProvider(day = Color(0xFFCFCFCF.toInt()), night = Color(0xFF5A5A5A.toInt()))
 
-/** Style A: value + unit and zone pill, zone bar with marker, optional W′ battery, strip of secondaries. */
+private val CONDENSED = androidx.glance.text.FontFamily("sans-serif-condensed")
+
+/** Rounded zone segments; the current one full height and the rest slimmer, plus a marker line. */
+@Composable
+private fun ZoneBar(frame: PowerHrFrame, barW: Float, barH: Float, markerW: Float) {
+    val cur = currentSegment(frame.marker, frame.segments.size)
+    val gap = 2f
+    val segW = ((barW - gap * (frame.segments.size - 1)) / frame.segments.size).coerceAtLeast(1f)
+    Box(modifier = GlanceModifier.width(barW.dp).height(barH.dp)) {
+        Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            frame.segments.forEachIndexed { i, c ->
+                if (i > 0) Spacer(modifier = GlanceModifier.width(gap.dp))
+                val h = if (i == cur) barH else barH * 0.55f
+                Box(modifier = GlanceModifier.width(segW.dp).height(h.dp).cornerRadius((h / 2).dp).background(Color(c))) {}
+            }
+        }
+        frame.marker?.let { f ->
+            Row(modifier = GlanceModifier.fillMaxSize()) {
+                Spacer(modifier = GlanceModifier.width(markerOffset(f, barW, markerW).dp))
+                Box(modifier = GlanceModifier.width(markerW.dp).fillMaxHeight().background(TEXT)) {}
+            }
+        }
+    }
+}
+
+/** Value + unit; zone bar beside it in wide/low slots, under it otherwise; optional W′; secondaries with labels and dividers. */
 @Composable
 fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Float) {
     val d = density.coerceAtLeast(0.1f)
     val wDp = widthPx / d
     val hDp = heightPx / d
     val pad = 4f
-    val small = (hDp * 0.09f).coerceIn(11f, 18f)
-    // Fixed digit count per field (4 for watts, 3 for bpm) so the size does not jump with the value.
-    val big = mainFontSp(wDp - 2 * pad, hDp, if (frame.unit == "W") 4 else 3, frame.unit.length, small)
-    val cellValue = (hDp * 0.15f).coerceIn(13f, 26f)
-    val barH = (hDp * 0.07f).coerceIn(4f, 10f)
     val innerW = (wDp - 2 * pad).coerceAtLeast(1f)
+    val wide = isWideLow(wDp, hDp)
+    val small = (hDp * 0.09f).coerceIn(10f, 16f)
+    val digits = if (frame.unit == "W") 4 else 3
+    // In wide/low slots the value takes ~45 % of the width, the zone bar the rest.
+    val valueW = if (wide) innerW * 0.45f else innerW
+    val big = mainFontSp(valueW, hDp * (if (wide) 0.5f else 0.4f), digits, frame.unit.length, small, DIGIT_EM)
+    val cellValue = (hDp * 0.17f).coerceIn(14f, 30f)
+    val barH = (hDp * 0.09f).coerceIn(6f, 14f)
     val markerW = 3f / d
 
-    Column(modifier = GlanceModifier.fillMaxSize().padding(horizontal = pad.dp, vertical = 2.dp)) {
-        Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-            Text(frame.main, maxLines = 1, style = TextStyle(color = TEXT, fontSize = big.sp, fontWeight = FontWeight.Bold))
-            Text(" ${frame.unit}", maxLines = 1, style = TextStyle(color = GREY, fontSize = small.sp))
-            Spacer(modifier = GlanceModifier.defaultWeight())
-            if (frame.zoneLabel != null && frame.zoneColor != null) {
-                Box(modifier = GlanceModifier.background(Color(frame.zoneColor)).padding(horizontal = 6.dp, vertical = 1.dp)) {
-                    Text(frame.zoneLabel, maxLines = 1,
-                        style = TextStyle(color = ColorProvider(Color.Black), fontSize = small.sp, fontWeight = FontWeight.Bold))
-                }
+    @Composable
+    fun Value(modifier: GlanceModifier) = Row(modifier = modifier, verticalAlignment = Alignment.Bottom) {
+        Text(frame.main, maxLines = 1, style = TextStyle(color = TEXT, fontSize = big.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+        Text(frame.unit, maxLines = 1, modifier = GlanceModifier.padding(start = 2.dp, bottom = (big * 0.12f).dp),
+            style = TextStyle(color = GREY, fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+    }
+
+    @Composable
+    fun ZoneTag() {
+        if (frame.zoneLabel != null && frame.zoneColor != null) {
+            Box(modifier = GlanceModifier.cornerRadius(8.dp).background(Color(frame.zoneColor)).padding(horizontal = 6.dp, vertical = 1.dp)) {
+                Text(frame.zoneLabel, maxLines = 1, style = TextStyle(color = ColorProvider(Color.Black),
+                    fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
             }
         }
-        if (frame.segments.isNotEmpty()) {
-            Box(modifier = GlanceModifier.fillMaxWidth().height(barH.dp)) {
-                Row(modifier = GlanceModifier.fillMaxSize()) {
-                    frame.segments.forEach { c ->
-                        Box(modifier = GlanceModifier.defaultWeight().fillMaxHeight().background(Color(c))) {}
-                    }
-                }
-                frame.marker?.let { f ->
-                    Row(modifier = GlanceModifier.fillMaxSize()) {
-                        Spacer(modifier = GlanceModifier.width(markerOffset(f, innerW, markerW).dp))
-                        Box(modifier = GlanceModifier.width(markerW.dp).fillMaxHeight().background(TEXT)) {}
-                    }
+    }
+
+    Column(modifier = GlanceModifier.fillMaxSize().padding(horizontal = pad.dp, vertical = 2.dp)) {
+        if (wide) {
+            Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+                Value(GlanceModifier.width(valueW.dp))
+                if (frame.segments.isNotEmpty()) Column(horizontalAlignment = Alignment.End) {
+                    ZoneTag()
+                    Spacer(modifier = GlanceModifier.height(2.dp))
+                    ZoneBar(frame, innerW - valueW, barH, markerW)
                 }
             }
+        } else {
+            Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+                Value(GlanceModifier.defaultWeight())
+                ZoneTag()
+            }
+            if (frame.segments.isNotEmpty()) ZoneBar(frame, innerW, barH, markerW)
         }
         if (frame.showWPrime) {
             // Label and value in bold, a contrasting track and a taller bar: readable on both themes.
-            val wpH = (hDp * 0.09f).coerceIn(6f, 14f)
-            val labelW = small * 1.8f
-            val pctW = small * 3.4f // "100%" plus margin
+            val wpH = (hDp * 0.08f).coerceIn(6f, 12f)
+            val labelW = small * 1.6f
+            val pctW = small * 3f // "100%" in condensed plus margin
             val trackW = (innerW - labelW - pctW).coerceAtLeast(1f)
-            Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("W′", maxLines = 1, modifier = GlanceModifier.width(labelW.dp),
-                    style = TextStyle(color = TEXT, fontSize = small.sp, fontWeight = FontWeight.Bold))
-                Box(modifier = GlanceModifier.width(trackW.dp).height(wpH.dp).background(TRACK)) {
+                    style = TextStyle(color = TEXT, fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                Box(modifier = GlanceModifier.width(trackW.dp).height(wpH.dp).cornerRadius((wpH / 2).dp).background(TRACK)) {
                     val fill = ((frame.wprime ?: 0).coerceIn(0, 100) / 100f) * trackW
-                    if (fill > 0f) Box(modifier = GlanceModifier.width(fill.dp).fillMaxHeight().background(Color(frame.wprimeColor))) {}
+                    if (fill > 0f) Box(modifier = GlanceModifier.width(fill.dp).fillMaxHeight().cornerRadius((wpH / 2).dp)
+                        .background(Color(frame.wprimeColor))) {}
                 }
                 Text(frame.wprime?.let { "$it%" } ?: "--", maxLines = 1, modifier = GlanceModifier.width(pctW.dp).padding(start = 4.dp),
-                    style = TextStyle(color = TEXT, fontSize = small.sp, fontWeight = FontWeight.Bold))
+                    style = TextStyle(color = TEXT, fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
             }
         }
-        Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 2.dp)) {
-            frame.cells.forEach { c ->
+        // Secondaries: small uppercase label over a large condensed value, thin dividers between cells.
+        val cellH = small * 1.3f + cellValue * 1.25f
+        Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            frame.cells.forEachIndexed { i, c ->
+                if (i > 0) Box(modifier = GlanceModifier.width(1.dp).height((cellH * 0.8f).dp).background(GREY)) {}
                 Column(modifier = GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(c.label, maxLines = 1, style = TextStyle(color = GREY, fontSize = small.sp))
+                    Text(c.label.uppercase(), maxLines = 1,
+                        style = TextStyle(color = GREY, fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
                     Text(c.text, maxLines = 1, style = TextStyle(
                         color = c.color?.let { ColorProvider(Color(it)) } ?: TEXT,
-                        fontSize = cellValue.sp, fontWeight = FontWeight.Bold,
+                        fontSize = cellValue.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED,
                     ))
                 }
             }

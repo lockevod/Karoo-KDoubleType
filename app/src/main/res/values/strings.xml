@@ -207,4 +207,10 @@
     <string name="carousel_size_large">Large-field carousel</string>
     <string name="carousel_other_size">Different size</string>
     <string name="carousel_mixed_warning">This carousel mixes small and large fields: one of them will look bad in the slot. Remove the ones that don\'t match the first.</string>
+    <string name="climb_lbl_next">NEXT</string>
+    <string name="climb_lbl_top">TO TOP</string>
+    <string name="climb_lbl_gain">GAIN</string>
+    <string name="climb_lbl_avg">AVG</string>
+    <string name="climb_lbl_time">TIME</string>
+    <string name="climb_lbl_end">TO END</string>
 </resources>

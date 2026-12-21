@@ -86,10 +86,17 @@ class PowerHrLayoutTest {
     }
 
     @Test fun `main font fits the row and grows with height`() {
-        val narrow = mainFontSp(150f, 120f, 4, 1, 12f)
-        // 4 bold digits + unit + pill must fit in 150 dp
-        assertTrue(4 * 0.62f * narrow + 2 * 0.6f * 12f + (2 * 0.62f * 12f + 16f) + 8f <= 150f + 0.01f)
-        assertTrue(mainFontSp(400f, 200f, 3, 3, 14f) > mainFontSp(400f, 100f, 3, 3, 14f))
+        val narrow = mainFontSp(150f, 60f, 4, 1, 12f)
+        assertTrue(4 * CONDENSED_DIGIT_EM * narrow + 2 * 0.6f * 12f + 4f <= 150f + 0.01f)
+        assertTrue(mainFontSp(400f, 70f, 3, 3, 14f) > mainFontSp(400f, 40f, 3, 3, 14f))
         assertEquals(16f, mainFontSp(20f, 20f, 4, 1, 12f), 0f)
+    }
+
+    @Test fun `wide low slot and current segment`() {
+        assertTrue(isWideLow(316f, 127f))
+        assertTrue(!isWideLow(200f, 200f))
+        assertEquals(2, currentSegment(0.45f, 5))
+        assertEquals(4, currentSegment(1f, 5))
+        assertNull(currentSegment(null, 5))
     }
 }

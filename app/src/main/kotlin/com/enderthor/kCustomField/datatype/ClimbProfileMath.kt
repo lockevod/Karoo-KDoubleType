@@ -156,7 +156,11 @@ fun formatDuration(seconds: Long): String {
 }
 
 /** Overlay texts; "--" for anything missing, never 0. */
-data class ClimbOverlay(val grade: String, val vam: String, val next: String, val avg: String, val summary: String)
+data class ClimbOverlay(
+    val grade: String, val vam: String, val next: String, val avg: String, val summary: String,
+    /** Summary split for labelled rows: distance, elevation and time (time empty off a climb). */
+    val dist: String = "", val elev: String = "", val time: String = "",
+)
 
 private const val M_TO_FT = 3.2808399
 
@@ -183,9 +187,9 @@ fun climbOverlay(
     return if (inClimb) {
         val time = timeToTopSeconds(ok(elevToTopM), ok(vamMh))?.let(::formatDuration) ?: "--"
         ClimbOverlay(grade, vam, nextText, "Ø " + pct(averageGradeRemaining(ok(elevToTopM), ok(distToTopM))),
-            "${dist(distToTopM)} · ${elev(elevToTopM)} · $time")
+            "${dist(distToTopM)} · ${elev(elevToTopM)} · $time", dist(distToTopM), elev(elevToTopM), time)
     } else {
-        ClimbOverlay(grade, vam, nextText, "", "${dist(remainDistM)} · ${elev(remainGainM)}")
+        ClimbOverlay(grade, vam, nextText, "", "${dist(remainDistM)} · ${elev(remainGainM)}", dist(remainDistM), elev(remainGainM))
     }
 }
 

@@ -39,12 +39,12 @@ class ClimbProfileFieldTest {
 
     @Test fun inClimbOverlay() {
         val o = climbOverlay(7.44, 1200.0, NextBlock(12.6, 80.0), true, 2000.0, 150.0, null, null, false)
-        assertEquals(ClimbOverlay("7.4%", "1200 m/h", "13% · 80 m", "Ø 7.5%", "2.0 km · 150 m · 7:30"), o)
+        assertEquals(ClimbOverlay("7.4%", "1200 m/h", "13% · 80 m", "Ø 7.5%", "2.0 km · 150 m · 7:30", "2.0 km", "150 m", "7:30"), o)
     }
 
     @Test fun missingValuesAreDashesNeverZero() {
         val o = climbOverlay(null, null, null, true, null, null, null, null, false)
-        assertEquals(ClimbOverlay("--", "--", "--", "Ø --", "-- · -- · --"), o)
+        assertEquals(ClimbOverlay("--", "--", "--", "Ø --", "-- · -- · --", "--", "--", "--"), o)
         // VAM too low and distance to top 0: no time, no average
         val p = climbOverlay(Double.NaN, 10.0, null, true, 0.0, 50.0, null, null, false)
         assertEquals("--", p.grade)

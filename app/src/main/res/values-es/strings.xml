@@ -193,4 +193,10 @@
     <string name="carousel_size_large">Carrusel de campos grandes</string>
     <string name="carousel_other_size">Otro tamaño</string>
     <string name="carousel_mixed_warning">Este carrusel mezcla campos pequeños y grandes: alguno se verá mal en el hueco. Quita los que no sean del tamaño del primero.</string>
+    <string name="climb_lbl_next">SIG.</string>
+    <string name="climb_lbl_top">A CIMA</string>
+    <string name="climb_lbl_gain">DESNIVEL</string>
+    <string name="climb_lbl_avg">MEDIA</string>
+    <string name="climb_lbl_time">TIEMPO</string>
+    <string name="climb_lbl_end">A DESTINO</string>
 </resources>
