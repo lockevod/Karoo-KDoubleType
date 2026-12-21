@@ -384,7 +384,7 @@ class CustomClimbProfileType(
         val (w, h) = config.viewSize
         val stripPx = if (h < SMALL_SLOT_PX) 0 else (h * 0.27).roundToInt().coerceIn(52, 100)
         // Data sit in a header above the graph instead of on top of it (they hid most of the profile).
-        val headerPx = ((h - stripPx) * 0.46).roundToInt().coerceAtLeast(0)
+        val headerPx = ((h - stripPx) * 0.5).roundToInt().coerceAtLeast(0)
         val ph = (h - stripPx - headerPx).coerceAtLeast(0)
         val area = w.toDouble() * ph
         val scale = if (area <= 0) 1.0 else min(1.0, sqrt(MAX_BITMAP_PIXELS / area))
@@ -439,7 +439,7 @@ class CustomClimbProfileType(
         val general = cfg?.general ?: GeneralSettings()
         val headerDp = geom.headerPx / geom.density
         val big = (headerDp * 0.75f).coerceIn(16f, 44f)
-        val labelSp = (headerDp * 0.26f).coerceIn(10f, 14f)
+        val labelSp = (headerDp * 0.24f).coerceIn(9f, 13f)
         val message = when (frame.mode) {
             ProfileMode.NO_ROUTE -> context.getString(R.string.climb_profile_no_route)
             ProfileMode.LOADING -> context.getString(R.string.climb_profile_loading)
@@ -466,8 +466,9 @@ class CustomClimbProfileType(
         val cellDp = if (split.isEmpty()) 1f else (wDp - 8f - pillDp) / split.size
         val maxChars = split.maxOfOrNull { it.second.length }?.coerceAtLeast(2) ?: 2
         val maxUnit = split.maxOfOrNull { it.third.length } ?: 0
-        val valueSp = minOf(headerDp * 0.5f, (cellDp - maxUnit * 0.55f * labelSp - 6f) / (maxChars * BOLD_DIGIT_EM * 1.05f))
-            .coerceIn(12f, 30f)
+        // Height: all the row leaves under the label (a line is ~1.2 em); width: number + small unit must fit.
+        val valueSp = minOf((headerDp - labelSp * 1.25f) / 1.2f, (cellDp - maxUnit * 0.55f * labelSp - 6f) / (maxChars * BOLD_DIGIT_EM * 1.05f))
+            .coerceIn(12f, 34f)
 
         return withContext(Dispatchers.Main) {
             glance.compose(context, DpSize.Unspecified) {
