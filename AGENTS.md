@@ -138,7 +138,7 @@ adb install app/release/kdouble.apk
 
 Timber is used throughout. Debug builds log everything; release builds log `ERROR` only (R8 strips `Timber.v/d/i/w` via `proguard-rules.pro`).
 
-**Diagnostic file log** (opt-in, works in release): General settings → "Log de diagnóstico" (`GeneralSettings.isfilelogging`). `Diag.kt` writes prefixed lines (`BOOT`, `SETTINGS`, `FIELD`, `RAWSTATE`, `STATE`, `HIDE`, `RENDER`, `VALUE`, `SUBEND`, `CRASH`) straight to `FileLogTree.write` — never through Timber, which R8 strips. Files: `Android/data/com.enderthor.kCustomField/files/logs/` (5 MB per file, last 6, 20 MB total). Off cost is a volatile read per call: never build strings before the `on` check. As a Timber tree it also captures Timber INFO+ that survives R8, including karoo-ext's own instance-tree warnings (e.g. `ViewEmitter: ignoring updateView, too soon`). Stall detection (`RENDER`) uses `RenderTracker`, tested in `app/src/test`.
+**Diagnostic file log** (opt-in, works in release): General settings → "Log de diagnóstico" (`GeneralSettings.isfilelogging`). `Diag.kt` writes prefixed lines (`BOOT`, `SETTINGS`, `FIELD`, `RAWSTATE`, `STATE`, `HIDE`, `RENDER`, `VALUE`, `SUBEND`, `CRASH`, `COUPLING`) straight to `FileLogTree.write` — never through Timber, which R8 strips. Files: `Android/data/com.enderthor.kCustomField/files/logs/` (5 MB per file, last 6, 20 MB total). Off cost is a volatile read per call: never build strings before the `on` check. As a Timber tree it also captures Timber INFO+ that survives R8, including karoo-ext's own instance-tree warnings (e.g. `ViewEmitter: ignoring updateView, too soon`). Stall detection (`RENDER`) uses `RenderTracker`, tested in `app/src/test`.
 
 Timber log prefixes:
 - `"DOUBLE ..."` — dual-metric field events

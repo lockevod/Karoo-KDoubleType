@@ -1,6 +1,7 @@
 package com.enderthor.kCustomField.datatype.coupling
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -230,8 +231,8 @@ class CouplingEngineTest {
         engine.onRideState(RideKind.IDLE, nowMs)
         assertEquals(1, store.closes.size)
         assertNull(store.closes[0].summary)
-        engine.onRideState(RideKind.RECORDING, nowMs) // grid anchored at 429.5 s: one tick per iteration
-        ride(579, 200.0) // ticks 1..579 of the new session: 400 learn-valid
+        engine.onRideState(RideKind.RECORDING, nowMs)
+        ride(580, 200.0) // opens on the first power + HR (430 s); ticks 1..579 of the new session: 400 learn-valid
         engine.onRideState(RideKind.IDLE, nowMs)
         assertEquals(2, store.closes.size)
         assertEquals(400.0, store.closes[1].summary!!.n, 0.0)
@@ -437,5 +438,44 @@ class CouplingEngineTest {
         assertEquals(1, store.closes.size)
         assertEquals(cps, store.checkpoints.size)
         assertEquals(DisplayState.NO_VALUE, engine.snapshot.state)
+    }
+
+    // No HR strap: no session, no ticker work, no checkpoint, nothing learned or closed.
+    @Test fun noHrOpensNoSession() {
+        start()
+        ride(400, 200.0, null)
+        assertFalse(engine.sessionOpen)
+        assertEquals(DisplayState.NO_VALUE, engine.snapshot.state)
+        assertEquals(0, engine.validSamples)
+        assertTrue(store.checkpoints.isEmpty())
+        engine.onRideState(RideKind.PAUSED, nowMs)
+        engine.onRideState(RideKind.IDLE, nowMs)
+        assertTrue(store.checkpoints.isEmpty())
+        assertTrue(store.closes.isEmpty())
+    }
+
+    // HR first arrives at minute 10: the session opens then, warm-up counted from that moment.
+    @Test fun hrAtMinuteTenOpensThen() {
+        start()
+        ride(600, 200.0, null)
+        assertFalse(engine.sessionOpen)
+        assertTrue(store.checkpoints.isEmpty())
+        ride(180, 200.0) // opens on the first HR value; ticks 1..179 of the session
+        assertTrue(engine.sessionOpen)
+        assertEquals(0, engine.validSamples)
+        assertEquals(2, store.checkpoints.size) // at session ticks 60 and 120 only
+        ride(1, 200.0) // tick 180 of the session
+        assertEquals(1, engine.validSamples)
+    }
+
+    // A ride with no power data (power seen, never pedalling) leaves a standing FTP warning untouched.
+    @Test fun rideWithoutPowerDataKeepsWarning() {
+        val active = FtpWarningState(highStreak = 3, high = true, ftp = 232)
+        store.warn[true] = active
+        start()
+        ride(1500, 0.0)
+        engine.onRideState(RideKind.IDLE, nowMs)
+        assertEquals(1, store.closes.size)
+        assertEquals(active, store.warn[true])
     }
 }

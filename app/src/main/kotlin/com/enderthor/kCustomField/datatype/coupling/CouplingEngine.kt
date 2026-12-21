@@ -107,10 +107,16 @@ class CouplingEngine(
     private var lastPowerAt = NONE
     private var lastHr = Double.NaN
     private var lastHrAt = NONE
+    /** Real power / HR values seen in this ride: no session (ticker, checkpoints) until both are. */
+    private var powerSeen = false
+    private var hrSeen = false
 
     private var lastPercent = 0
     private var hasLast = false
     private var retainExpiry = NONE
+
+    /** A session is open: the runner's 1 s ticker runs only then. */
+    val sessionOpen: Boolean get() = session != null
 
     internal val filterValue: Double get() = session?.filter?.pEf ?: 0.0
     internal val validSamples: Int get() = session?.validCount ?: 0
@@ -150,7 +156,8 @@ class CouplingEngine(
             RideKind.RECORDING -> {
                 val s = session
                 if (s != null) s.resume(nowMono)
-                else if (!inactive && needed) { pendingOpen = prev == RideKind.IDLE; tryOpen(nowMono) }
+                // A pending open keeps its fromIdle across a pause while waiting for sensor data.
+                else if (!inactive && needed) { pendingOpen = pendingOpen ?: (prev == RideKind.IDLE); tryOpen(nowMono) }
             }
             // stopCurrent first: a store exception must not leave a CURRENT colour on screen
             RideKind.PAUSED -> {
@@ -161,6 +168,8 @@ class CouplingEngine(
                 stopCurrent(nowMono)
                 pendingOpen = null
                 inactive = false
+                powerSeen = false
+                hrSeen = false
                 session?.let { store.close(it.checkpoint()); session = null; refreshStatus() }
             }
         }
@@ -170,12 +179,14 @@ class CouplingEngine(
         advanceTo(nowMono)
         lastPower = watts ?: Double.NaN
         lastPowerAt = nowMono
+        if (watts != null && !powerSeen) { powerSeen = true; tryOpen(nowMono) }
     }
 
     fun onHr(bpm: Double?, nowMono: Long) {
         advanceTo(nowMono)
         lastHr = bpm ?: Double.NaN
         lastHrAt = nowMono
+        if (bpm != null && !hrSeen) { hrSeen = true; tryOpen(nowMono) }
     }
 
     /**
@@ -223,6 +234,7 @@ class CouplingEngine(
         val p = profile ?: return
         val indoor = rideIndoor ?: return
         if (kind != RideKind.RECORDING) return
+        if (!powerSeen || !hrSeen) return
         pendingOpen = null
         if (!profileValid(p.ftp, p.maxHr)) { inactive = true; return }
         val pr = prior(p.ftp, hrThreshold(p.hrZoneMax, p.maxHr), p.maxHr)

@@ -49,8 +49,9 @@ fun FtpWarningState.onFtp(ftp: Int) = FtpWarningState(0, false, false, ftp)
 
 fun FtpWarningState.onRideClosed(rideMinutes: Double, stats: RideFtpStats, ftp: Int): FtpWarningState {
     var s = copy(ftp = ftp)
+    if (stats.pedalTicks == 0) return s // no power data (no meter): no evidence either way
     if (rideMinutes > 20) {
-        val met = stats.pedalTicks > 0 && stats.pedalBelow.toDouble() / stats.pedalTicks > 0.70
+        val met = stats.pedalBelow.toDouble() / stats.pedalTicks > 0.70
         s = if (met) s.copy(highStreak = s.highStreak + 1, high = s.highStreak + 1 >= 3)
         else s.copy(highStreak = 0, high = false)
     }

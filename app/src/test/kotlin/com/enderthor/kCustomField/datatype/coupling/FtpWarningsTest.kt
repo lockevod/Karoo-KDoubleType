@@ -59,4 +59,12 @@ class FtpWarningsTest {
         repeat(900) { ref.onDataTick(300.0 - it % 17, false); wrapped.onDataTick(300.0 - it % 17, false) }
         assertEquals(ref.best20, wrapped.best20)
     }
+
+    // No pedalling data at all (no power meter): neither the high streak nor the low flag move.
+    @Test fun noPowerDataLeavesWarningsUntouched() {
+        val active = FtpWarningState(highStreak = 2, high = false, low = true, ftp = 200)
+        assertEquals(active, active.onRideClosed(30.0, RideFtpStats(), 200))
+        val high = FtpWarningState(highStreak = 3, high = true, ftp = 200)
+        assertEquals(high, high.onRideClosed(30.0, RideFtpStats().apply { repeat(1500) { onDataTick(0.0, true) } }, 200))
+    }
 }

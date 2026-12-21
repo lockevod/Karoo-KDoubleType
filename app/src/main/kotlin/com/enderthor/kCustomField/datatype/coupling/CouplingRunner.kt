@@ -14,6 +14,7 @@ import com.enderthor.kCustomField.extensions.streamTripleFieldSettings
 import com.enderthor.kCustomField.extensions.streamDataFlow
 import com.enderthor.kCustomField.extensions.streamRideState
 import com.enderthor.kCustomField.extensions.streamUserProfile
+import com.enderthor.kCustomField.Diag
 import com.enderthor.kCustomField.datatype.Quintuple
 import com.enderthor.kCustomField.datatype.STREAM_TIMEOUT
 import io.hammerhead.karooext.KarooSystemService
@@ -129,6 +130,8 @@ class CouplingRunner(private val karoo: KarooSystemService, private val context:
             // Whether the active ride profile shows Coupling: power/HR, the ticker and checkpoints only then.
             val needed = MutableStateFlow(false)
             val profileIds = MutableStateFlow<List<String>?>(null)
+            // A session is open (both sensors have delivered): the 1 s ticker runs only then.
+            val open = MutableStateFlow(false)
             var retainAt: Long? = null
             var retainJob: Job? = null
             var failureLogged = false // one stack trace per ride, not one per tick
@@ -144,6 +147,10 @@ class CouplingRunner(private val karoo: KarooSystemService, private val context:
                     failureLogged = true
                 }
                 CouplingHub.publish(engine.snapshot)
+                if (engine.sessionOpen != open.value) {
+                    open.value = engine.sessionOpen
+                    Diag.coupling(if (open.value) "session open" else "session closed")
+                }
                 val expiry = engine.retainExpiryMono()
                 if (expiry == retainAt) return
                 retainAt = expiry
@@ -174,7 +181,7 @@ class CouplingRunner(private val karoo: KarooSystemService, private val context:
                 combine(profileIds.filterNotNull(), fieldSettings().retrying("settings")) { ids, s -> couplingNeeded(ids, s) }
                     .distinctUntilChanged()
                     .collect { n ->
-                        Timber.i("COUPLING needed=$n")
+                        Diag.coupling("needed=$n")
                         call { engine.onNeeded(n, now()) }
                         needed.value = n
                     }
@@ -210,7 +217,7 @@ class CouplingRunner(private val karoo: KarooSystemService, private val context:
                     .collect {}
             }
             launch {
-                combine(kind, needed) { k, n -> n && k == RideKind.RECORDING }.distinctUntilChanged().collectLatest { run ->
+                combine(kind, open) { k, o -> o && k == RideKind.RECORDING }.distinctUntilChanged().collectLatest { run ->
                     // shortcut: a plain 1 s delay, not aligned to the engine grid; advanceTo runs every due tick itself.
                     while (run) {
                         delay(1000)
