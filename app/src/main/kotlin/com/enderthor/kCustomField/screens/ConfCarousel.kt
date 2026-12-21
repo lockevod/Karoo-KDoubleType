@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,6 +88,10 @@ fun CarouselCard(ctx: Context, index: Int) {
     val timeChoices = listOf(carouselOffTime) + defaultRollingTimes
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // The first view sets the carousel's size; the picker only offers views of that size.
+        val large = c.views.firstOrNull()?.let(::carouselViewIsLarge)
+        if (large != null) Text(stringResource(if (large) R.string.carousel_size_large else R.string.carousel_size_small), style = MaterialTheme.typography.titleSmall)
+        if (carouselMixesSizes(c.views)) Text(stringResource(R.string.carousel_mixed_warning), color = MaterialTheme.colorScheme.error)
         c.views.forEachIndexed { i, id ->
             ViewTile(i + 1, stringResource(carouselViewLabel(id)), carouselViewMetrics(id, sources), MaterialTheme.colorScheme.primaryContainer) {
                 IconButton(onClick = { c = c.copy(views = c.views - id) }) { Icon(Icons.Default.Close, stringResource(R.string.carousel_remove_view)) }
@@ -129,6 +134,7 @@ fun CarouselCard(ctx: Context, index: Int) {
     }
 
     if (picking) {
+        val large = c.views.firstOrNull()?.let(::carouselViewIsLarge)
         AlertDialog(
             onDismissRequest = { picking = false },
             title = { Text(stringResource(R.string.carousel_add_view)) },
@@ -138,10 +144,12 @@ fun CarouselCard(ctx: Context, index: Int) {
                         item(key = "h$group") { Text(stringResource(group), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp)) }
                         items(ids, key = { it }) { id ->
                             val added = id in c.views
+                            val otherSize = large != null && carouselViewIsLarge(id) != large
                             ViewTile(
                                 null, stringResource(carouselViewLabel(id)), carouselViewMetrics(id, sources),
                                 if (added) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                onClick = if (added) null else ({ c = c.copy(views = c.views + id); picking = false })
+                                onClick = if (added || otherSize) null else ({ c = c.copy(views = c.views + id); picking = false }),
+                                dimmed = otherSize, note = if (otherSize) stringResource(R.string.carousel_other_size) else null
                             ) { if (added) Icon(Icons.Default.Check, null, Modifier.padding(12.dp)) }
                         }
                     }
@@ -168,8 +176,11 @@ private val CAROUSEL_GROUPS = listOf(
 
 /** One view: optional position badge, its name, and the metrics it shows. No metric icons: some are not vector/raster and crash painterResource. */
 @Composable
-private fun ViewTile(pos: Int?, title: String, metrics: List<KarooAction>, color: Color, onClick: (() -> Unit)? = null, trailing: @Composable () -> Unit) {
-    val mod = Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }
+private fun ViewTile(
+    pos: Int?, title: String, metrics: List<KarooAction>, color: Color, onClick: (() -> Unit)? = null,
+    dimmed: Boolean = false, note: String? = null, trailing: @Composable () -> Unit,
+) {
+    val mod = Modifier.fillMaxWidth().alpha(if (dimmed) 0.4f else 1f).let { if (onClick != null) it.clickable(onClick = onClick) else it }
     Card(modifier = mod, colors = CardDefaults.cardColors(containerColor = color)) {
         Row(Modifier.padding(start = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (pos != null) {
@@ -181,6 +192,7 @@ private fun ViewTile(pos: Int?, title: String, metrics: List<KarooAction>, color
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(metrics.joinToString(" · ") { it.label }, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (note != null) Text(note, style = MaterialTheme.typography.labelSmall)
             }
             trailing()
         }

@@ -31,3 +31,11 @@ fun carouselAutoMs(time: Long): Long = if (time <= 0) 0L else time.coerceAtLeast
 /** Retry backoff for the carousel collectors: RETRY_SHORT doubled per attempt, capped at 30 s. */
 fun carouselRetryDelayMs(attempt: Long): Long =
     (Delay.RETRY_SHORT.time shl attempt.coerceIn(0L, 10L).toInt()).coerceAtMost(30_000L)
+
+private val LARGE_SINGLE_VIEWS = setOf("climb-one", "climbprofile-one", "power-one", "hr-one")
+
+/** Large views (sextuple, smart climb, climb profile, power, HR) need a big slot; the rest fit a small one. */
+fun carouselViewIsLarge(id: String): Boolean = id.startsWith("sextuple-") || id in LARGE_SINGLE_VIEWS
+
+/** A carousel takes the size of its first view; true when its views mix sizes. */
+fun carouselMixesSizes(views: List<String>): Boolean = views.map(::carouselViewIsLarge).distinct().size > 1

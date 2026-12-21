@@ -189,4 +189,8 @@
     <string name="carousel_add_view">Añadir vista</string>
     <string name="carousel_remove_view">Quitar vista</string>
     <string name="carousel_group_graphic">Campos gráficos</string>
+    <string name="carousel_size_small">Carrusel de campos pequeños</string>
+    <string name="carousel_size_large">Carrusel de campos grandes</string>
+    <string name="carousel_other_size">Otro tamaño</string>
+    <string name="carousel_mixed_warning">Este carrusel mezcla campos pequeños y grandes: alguno se verá mal en el hueco. Quita los que no sean del tamaño del primero.</string>
 </resources>

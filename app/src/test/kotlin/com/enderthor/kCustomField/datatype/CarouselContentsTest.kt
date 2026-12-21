@@ -20,4 +20,11 @@ class CarouselContentsTest {
     @Test fun hrStartsWithHeartRate() = assertEquals(KarooAction.HR, carouselViewMetrics("hr-one", s).first())
 
     @Test fun missingSettingsGiveNothing() = assertEquals(emptyList<KarooAction>(), carouselViewMetrics("triple-one", s))
+
+    @Test fun sizes() {
+        org.junit.Assert.assertTrue(carouselViewIsLarge("sextuple-two") && carouselViewIsLarge("power-one") && carouselViewIsLarge("climbprofile-one"))
+        org.junit.Assert.assertFalse(carouselViewIsLarge("triple-three") || carouselViewIsLarge("vertical-one") || carouselViewIsLarge("rolling-one"))
+        org.junit.Assert.assertTrue(carouselMixesSizes(listOf("custom-one", "hr-one")))
+        org.junit.Assert.assertFalse(carouselMixesSizes(listOf("custom-one", "triple-one")))
+    }
 }

@@ -61,7 +61,7 @@ KDoubleType allows you to use custom fields with double types (HR, Power, etc.),
 - **Headwind field**: reads data from the [timklge Headwind extension](https://github.com/timklge?tab=repositories). You must install and configure that app separately, and also add its headwind field to the same profile.
 - **Show KPower / Show KGhost fields** (General tab): toggles whether the KPower (`KPW…`) and KGhost (`Ghost…`) metrics appear in the field pickers. Both default ON; turn one OFF to declutter the pickers if you don't use that extension. Existing configured fields are left untouched.
 - **Climb profile**: configure it in the Special tab (climb section). Choose the block length (100 or 200 m), the 3 strip metrics, and whether to show the rest of the route when you are not on a climb.
-- **Carousel**: configure it in the Special tab. Pick the views (they are your existing fields, so set those up first) and, if you want, an automatic advance time. Two carousels are available.
+- **Carousel**: configure it in the Special tab. Pick the views (they are your existing fields, so set those up first; each card lists the metrics in that field). All views of one carousel have the same size, set by the first one: small (Double, Vertical, Triple, Rolling) or large (Sextuple, Smart Climb, Climb profile, Power and Heart rate graphic fields) and, if you want, an automatic advance time. Two carousels are available.
 - **Sextuple fields** have 6 independently configurable metric slots. Each of the 3 sextuple field instances (One / Two / Three) stores its own configuration.
 
 ### W′ Balance Configuration

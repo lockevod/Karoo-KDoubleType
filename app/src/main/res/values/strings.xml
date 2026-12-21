@@ -203,4 +203,8 @@
     <string name="carousel_add_view">Add view</string>
     <string name="carousel_remove_view">Remove view</string>
     <string name="carousel_group_graphic">Graphic fields</string>
+    <string name="carousel_size_small">Small-field carousel</string>
+    <string name="carousel_size_large">Large-field carousel</string>
+    <string name="carousel_other_size">Different size</string>
+    <string name="carousel_mixed_warning">This carousel mixes small and large fields: one of them will look bad in the slot. Remove the ones that don\'t match the first.</string>
 </resources>
