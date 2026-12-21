@@ -166,7 +166,7 @@ private fun ZoneBar(frame: PowerHrFrame, barW: Float, barH: Float, markerW: Floa
         Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             frame.segments.forEachIndexed { i, c ->
                 if (i > 0) Spacer(modifier = GlanceModifier.width(gap.dp))
-                val h = if (i == cur) barH else barH * 0.55f
+                val h = if (i == cur) barH else barH * 0.65f
                 Box(modifier = GlanceModifier.width(segW.dp).height(h.dp).cornerRadius((h / 2).dp).background(Color(c))) {}
             }
         }
@@ -193,7 +193,9 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
     // In wide/low slots the value takes ~45 % of the width, the zone bar the rest.
     val valueW = if (wide) innerW * 0.45f else innerW
     val cellValue = (hDp * 0.22f).coerceIn(14f, 30f)
-    val barH = (hDp * 0.12f).coerceIn(8f, 16f)
+    // Thicker when the right column has no W′ row under it (HR field).
+    val barH = if (wide && !frame.showWPrime) (hDp * 0.18f).coerceIn(10f, 22f) else (hDp * 0.12f).coerceIn(8f, 16f)
+    val tagSp = (small * 1.45f).coerceAtMost(cellValue) // zone tag was hard to read
     // The value gets the height the other rows leave; a big line needs ~1.4 em or its top is clipped (seen on device).
     val otherRows = 4f + (small * 1.2f + cellValue * 1.2f + 3f) +
         (if (frame.showWPrime && !wide) small * 1.9f + 3f else 0f) + (if (!wide && frame.segments.isNotEmpty()) barH else 0f)
@@ -212,7 +214,7 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
         if (frame.zoneLabel != null && frame.zoneColor != null) {
             Box(modifier = GlanceModifier.cornerRadius(8.dp).background(Color(frame.zoneColor)).padding(horizontal = 6.dp, vertical = 1.dp)) {
                 Text(frame.zoneLabel, maxLines = 1, style = TextStyle(color = ColorProvider(Color.Black),
-                    fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = BOLD_FONT))
+                    fontSize = tagSp.sp, fontWeight = FontWeight.Bold, fontFamily = BOLD_FONT))
             }
         }
     }
@@ -245,7 +247,7 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
                 Column(horizontalAlignment = Alignment.End) {
                     if (frame.segments.isNotEmpty()) {
                         // Zone tag beside the bar, not above it: the W′ row below needs that height.
-                        val tagW = if (frame.zoneLabel != null) small * 0.65f * frame.zoneLabel.length + 18f else 0f
+                        val tagW = if (frame.zoneLabel != null) tagSp * 0.65f * frame.zoneLabel.length + 18f else 0f
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             ZoneTag()
                             if (tagW > 0f) Spacer(modifier = GlanceModifier.width(4.dp))

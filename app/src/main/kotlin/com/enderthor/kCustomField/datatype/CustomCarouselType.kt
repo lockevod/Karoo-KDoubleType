@@ -48,10 +48,17 @@ private class ChildSlot(private val frames: MutableStateFlow<Any?>, private val 
     private var gen = 0
     private var closed = false
     private var cancel: (() -> Unit)? = null
+    // Last frame of each view: shown at once on a switch, so a tap shows up at the next 1 Hz slot instead of
+    // after the new child has started and got its data (re-taps were skipping views).
+    private val lastFrame = HashMap<String, RemoteViews>()
 
-    fun start(child: SinkView, context: Context, config: ViewConfig) {
+    fun start(id: String, child: SinkView, context: Context, config: ViewConfig, placeholder: String) {
         stop()
-        val proxy = synchronized(lock) { if (closed) return; Proxy(++gen) }
+        val proxy = synchronized(lock) {
+            if (closed) return
+            frames.value = lastFrame[id] ?: placeholder
+            Proxy(++gen, id)
+        }
         try {
             child.startInto(context, config, proxy)
         } catch (e: Exception) {
@@ -74,11 +81,13 @@ private class ChildSlot(private val frames: MutableStateFlow<Any?>, private val 
         try { c?.invoke() } catch (e: Exception) { Timber.e(e, "CAROUSEL child cancel failed") }
     }
 
-    private inner class Proxy(private val g: Int) : ViewSink {
+    private inner class Proxy(private val g: Int, private val id: String) : ViewSink {
         override fun onNext(event: ViewEvent) = Unit // the carousel owns header/stream state
 
         override fun updateView(view: RemoteViews) {
-            val current = synchronized(lock) { (g == gen && !closed).also { if (it) frames.value = view } }
+            val current = synchronized(lock) {
+                (g == gen && !closed).also { if (it) { frames.value = view; lastFrame[id] = view } }
+            }
             if (current) Diag.input(diagKey)
         }
 
@@ -166,7 +175,7 @@ class CustomCarouselType(
                         // Bases keep one previewScope per instance: a shared child would cancel another preview.
                         frames.value = if (child == null) EmptyFrame else
                             "${context.getString(carouselTitleRes(carouselIndex))}\n${context.getString(carouselViewLabel(id))}"
-                    } else if (child == null) slot.showEmpty() else slot.start(child, context, config)
+                    } else if (child == null) slot.showEmpty() else slot.start(id, child, context, config, context.getString(carouselViewLabel(id)))
                 }
         }
 
@@ -222,18 +231,19 @@ class CustomCarouselType(
     }
 
     private suspend fun compose(context: Context, frame: Any, preview: Boolean, nextLabel: String): RemoteViews {
-        // The child's own RemoteViews nested in a plain layout: never nest Glance in Glance (see carousel_frame.xml).
-        if (frame is RemoteViews) return RemoteViews(context.packageName, R.layout.carousel_frame).apply {
-            addView(R.id.carousel_content, frame)
+        val inner = frame as? RemoteViews ?: withContext(Dispatchers.Main) {
+            glance.compose(context, DpSize.Unspecified) {
+                NotSupported(frame as? String ?: context.getString(R.string.carousel_empty), 21)
+            }.remoteViews
+        }
+        // Every frame (text placeholders too) is nested in a plain layout under the tap layer: without it, taps
+        // before a child's first frame were lost. Never nest Glance in Glance (see carousel_frame.xml).
+        return RemoteViews(context.packageName, R.layout.carousel_frame).apply {
+            addView(R.id.carousel_content, inner)
             if (!preview) {
                 setOnClickPendingIntent(R.id.carousel_tap, CarouselTapReceiver.pendingIntent(context, carouselIndex))
                 setContentDescription(R.id.carousel_tap, nextLabel)
             }
-        }
-        return withContext(Dispatchers.Main) {
-            glance.compose(context, DpSize.Unspecified) {
-                NotSupported(frame as? String ?: context.getString(R.string.carousel_empty), 21)
-            }.remoteViews
         }
     }
 }
