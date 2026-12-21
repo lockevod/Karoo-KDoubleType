@@ -185,7 +185,7 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
     // In wide/low slots the value takes ~45 % of the width, the zone bar the rest.
     val valueW = if (wide) innerW * 0.45f else innerW
     val cellValue = (hDp * 0.22f).coerceIn(14f, 30f)
-    val barH = (hDp * 0.09f).coerceIn(6f, 14f)
+    val barH = (hDp * 0.12f).coerceIn(8f, 16f)
     // The value gets all the height the other rows leave (a line is ~1.2 em high).
     val otherRows = 4f + (small * 1.2f + cellValue * 1.2f + 3f) +
         (if (frame.showWPrime && !wide) small * 1.25f + 3f else 0f) + (if (!wide && frame.segments.isNotEmpty()) barH else 0f)
