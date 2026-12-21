@@ -511,7 +511,7 @@ class CustomClimbProfileType(
     private companion object {
         /** Translucent field background behind the overlay text, so it reads over the coloured profile. */
         val CONDENSED = androidx.glance.text.FontFamily("sans-serif-condensed")
-        val labelGrey = androidx.glance.color.ColorProvider(day = Color(0xFF616161.toInt()), night = Color(0xFFB0B0B0.toInt()))
+        val labelGrey = androidx.glance.color.ColorProvider(day = Color(0xFF424242.toInt()), night = Color.White)
         val OVERLAY_BACK = androidx.glance.color.ColorProvider(day = Color(0x99FFFFFF.toInt()), night = Color(0x99000000.toInt()))
         val PREVIEW_GRADES = listOf(4.0, 6.0, 7.5, 9.0, 6.5, 11.0, 8.0, 12.5, 7.0, 5.0)
         val PREVIEW_STRIP = listOf(245.0, 152.0, 88.0)

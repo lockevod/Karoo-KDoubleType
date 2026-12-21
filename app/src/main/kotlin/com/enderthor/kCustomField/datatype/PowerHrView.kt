@@ -134,7 +134,8 @@ data class PowerHrFrame(
 
 // Day/night pairs, resolved by the Karoo when it draws the field (follows its light/dark theme).
 private val TEXT = TextDayNight
-private val GREY = androidx.glance.color.ColorProvider(day = Color(0xFF616161.toInt()), night = Color(0xFF9E9E9E.toInt()))
+// Labels and units: white at night for contrast, dark grey by day (still a step below the black values).
+private val GREY = androidx.glance.color.ColorProvider(day = Color(0xFF424242.toInt()), night = Color.White)
 private val TRACK = androidx.glance.color.ColorProvider(day = Color(0xFFCFCFCF.toInt()), night = Color(0xFF5A5A5A.toInt()))
 
 private val CONDENSED = androidx.glance.text.FontFamily("sans-serif-condensed")
