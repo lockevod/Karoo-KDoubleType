@@ -430,8 +430,9 @@ class CustomClimbProfileType(
         }
         val general = cfg?.general ?: GeneralSettings()
         val profileDp = geom.profileH / geom.density
-        val big = (profileDp * 0.36f).coerceIn(20f, 48f)
-        val small = (big * 0.45f).coerceIn(12f, 20f)
+        // Karoo 3 slots are ~100 dp high: the grade gets half of the profile area, the right rows a fifth.
+        val big = (profileDp * 0.55f).coerceIn(20f, 56f)
+        val small = (profileDp * 0.19f).coerceIn(12f, 20f)
         val message = when (frame.mode) {
             ProfileMode.NO_ROUTE -> context.getString(R.string.climb_profile_no_route)
             ProfileMode.LOADING -> context.getString(R.string.climb_profile_loading)
@@ -469,7 +470,7 @@ class CustomClimbProfileType(
                                         if (value.isEmpty()) return
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(context.getString(label), maxLines = 1, style = TextStyle(color = labelGrey,
-                                                fontSize = (small * 0.75f).sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                                                fontSize = (small * 0.7f).sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
                                             Text(" $value", maxLines = 1, style = TextStyle(color = white, fontSize = small.sp,
                                                 fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
                                         }
@@ -479,7 +480,6 @@ class CustomClimbProfileType(
                                         if (frame.inClimb) {
                                             Stat(R.string.climb_lbl_top, frame.overlay.dist)
                                             Stat(R.string.climb_lbl_gain, frame.overlay.elev)
-                                            Stat(R.string.climb_lbl_avg, frame.overlay.avg.removePrefix("Ø "))
                                             Stat(R.string.climb_lbl_time, frame.overlay.time)
                                         } else {
                                             Stat(R.string.climb_lbl_end, frame.overlay.dist)

@@ -171,13 +171,16 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
     val pad = 4f
     val innerW = (wDp - 2 * pad).coerceAtLeast(1f)
     val wide = isWideLow(wDp, hDp)
-    val small = (hDp * 0.09f).coerceIn(10f, 16f)
+    val small = (hDp * 0.11f).coerceIn(11f, 16f)
     val digits = if (frame.unit == "W") 4 else 3
     // In wide/low slots the value takes ~45 % of the width, the zone bar the rest.
     val valueW = if (wide) innerW * 0.45f else innerW
-    val big = mainFontSp(valueW, hDp * (if (wide) 0.5f else 0.4f), digits, frame.unit.length, small, DIGIT_EM)
-    val cellValue = (hDp * 0.17f).coerceIn(14f, 30f)
+    val cellValue = (hDp * 0.22f).coerceIn(14f, 30f)
     val barH = (hDp * 0.09f).coerceIn(6f, 14f)
+    // The value gets all the height the other rows leave (a line is ~1.2 em high).
+    val otherRows = 4f + (small * 1.2f + cellValue * 1.2f + 3f) +
+        (if (frame.showWPrime && !wide) small * 1.25f + 3f else 0f) + (if (!wide && frame.segments.isNotEmpty()) barH else 0f)
+    val big = mainFontSp(valueW, (hDp - otherRows) / 1.2f, digits, frame.unit.length, small, DIGIT_EM)
     val markerW = 3f / d
 
     @Composable
@@ -197,14 +200,37 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
         }
     }
 
+    /** W′ battery: bold label and value, contrasting rounded track (readable in both themes). */
+    @Composable
+    fun WPrime(width: Float) {
+        val wpH = (hDp * 0.08f).coerceIn(6f, 12f)
+        val labelW = small * 1.6f
+        val pctW = small * 3f // "100%" in condensed plus margin
+        val trackW = (width - labelW - pctW).coerceAtLeast(1f)
+        Row(modifier = GlanceModifier.width(width.dp).padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("W′", maxLines = 1, modifier = GlanceModifier.width(labelW.dp),
+                style = TextStyle(color = TEXT, fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+            Box(modifier = GlanceModifier.width(trackW.dp).height(wpH.dp).cornerRadius((wpH / 2).dp).background(TRACK)) {
+                val fill = ((frame.wprime ?: 0).coerceIn(0, 100) / 100f) * trackW
+                if (fill > 0f) Box(modifier = GlanceModifier.width(fill.dp).fillMaxHeight().cornerRadius((wpH / 2).dp)
+                    .background(Color(frame.wprimeColor))) {}
+            }
+            Text(frame.wprime?.let { "$it%" } ?: "--", maxLines = 1, modifier = GlanceModifier.width(pctW.dp).padding(start = 4.dp),
+                style = TextStyle(color = TEXT, fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+        }
+    }
+
     Column(modifier = GlanceModifier.fillMaxSize().padding(horizontal = pad.dp, vertical = 2.dp)) {
         if (wide) {
             Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
                 Value(GlanceModifier.width(valueW.dp))
-                if (frame.segments.isNotEmpty()) Column(horizontalAlignment = Alignment.End) {
-                    ZoneTag()
-                    Spacer(modifier = GlanceModifier.height(2.dp))
-                    ZoneBar(frame, innerW - valueW, barH, markerW)
+                Column(horizontalAlignment = Alignment.End) {
+                    if (frame.segments.isNotEmpty()) {
+                        ZoneTag()
+                        Spacer(modifier = GlanceModifier.height(2.dp))
+                        ZoneBar(frame, innerW - valueW, barH, markerW)
+                    }
+                    if (frame.showWPrime) WPrime(innerW - valueW)
                 }
             }
         } else {
@@ -214,24 +240,7 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
             }
             if (frame.segments.isNotEmpty()) ZoneBar(frame, innerW, barH, markerW)
         }
-        if (frame.showWPrime) {
-            // Label and value in bold, a contrasting track and a taller bar: readable on both themes.
-            val wpH = (hDp * 0.08f).coerceIn(6f, 12f)
-            val labelW = small * 1.6f
-            val pctW = small * 3f // "100%" in condensed plus margin
-            val trackW = (innerW - labelW - pctW).coerceAtLeast(1f)
-            Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("W′", maxLines = 1, modifier = GlanceModifier.width(labelW.dp),
-                    style = TextStyle(color = TEXT, fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
-                Box(modifier = GlanceModifier.width(trackW.dp).height(wpH.dp).cornerRadius((wpH / 2).dp).background(TRACK)) {
-                    val fill = ((frame.wprime ?: 0).coerceIn(0, 100) / 100f) * trackW
-                    if (fill > 0f) Box(modifier = GlanceModifier.width(fill.dp).fillMaxHeight().cornerRadius((wpH / 2).dp)
-                        .background(Color(frame.wprimeColor))) {}
-                }
-                Text(frame.wprime?.let { "$it%" } ?: "--", maxLines = 1, modifier = GlanceModifier.width(pctW.dp).padding(start = 4.dp),
-                    style = TextStyle(color = TEXT, fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
-            }
-        }
+        if (frame.showWPrime && !wide) WPrime(innerW)
         // Secondaries: small uppercase label over a large condensed value, thin dividers between cells.
         val cellH = small * 1.3f + cellValue * 1.25f
         Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
