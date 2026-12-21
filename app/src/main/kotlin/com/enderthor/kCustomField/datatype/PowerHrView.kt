@@ -166,7 +166,9 @@ private fun ZoneBar(frame: PowerHrFrame, barW: Float, barH: Float, markerW: Floa
         Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             frame.segments.forEachIndexed { i, c ->
                 if (i > 0) Spacer(modifier = GlanceModifier.width(gap.dp))
-                val h = if (i == cur) barH else barH * 0.65f
+                // Never thicker than ~70 % of a segment's width: thick short segments looked like dots.
+                val full = minOf(barH, segW * 0.7f)
+                val h = if (i == cur) full else full * 0.65f
                 Box(modifier = GlanceModifier.width(segW.dp).height(h.dp).cornerRadius((h / 2).dp).background(Color(c))) {}
             }
         }
@@ -191,7 +193,7 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
     val small = (hDp * 0.11f).coerceIn(11f, 16f)
     val digits = if (frame.unit == "W") 4 else 3
     // In wide/low slots the value takes ~45 % of the width, the zone bar the rest.
-    val valueW = if (wide) innerW * 0.45f else innerW
+    val valueMaxW = if (wide) innerW * 0.45f else innerW
     val cellValue = (hDp * 0.22f).coerceIn(14f, 30f)
     // Thicker when the right column has no W′ row under it (HR field).
     val barH = if (wide && !frame.showWPrime) (hDp * 0.18f).coerceIn(10f, 22f) else (hDp * 0.12f).coerceIn(8f, 16f)
@@ -199,7 +201,9 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
     // The value gets the height the other rows leave; a big line needs ~1.4 em or its top is clipped (seen on device).
     val otherRows = 4f + (small * 1.2f + cellValue * 1.2f + 3f) +
         (if (frame.showWPrime && !wide) small * 1.9f + 3f else 0f) + (if (!wide && frame.segments.isNotEmpty()) barH else 0f)
-    val big = mainFontSp(valueW, (hDp - otherRows) / 1.4f, digits, frame.unit.length, small, DIGIT_EM)
+    val big = mainFontSp(valueMaxW, (hDp - otherRows) / 1.4f, digits, frame.unit.length, small, DIGIT_EM)
+    // The value takes only what it needs (digits + unit); in wide slots the zone bar gets the rest.
+    val valueW = if (wide) minOf(valueMaxW, digits * DIGIT_EM * big + (frame.unit.length + 1) * 0.6f * small + 6f) else innerW
     val markerW = 3f / d
 
     @Composable
