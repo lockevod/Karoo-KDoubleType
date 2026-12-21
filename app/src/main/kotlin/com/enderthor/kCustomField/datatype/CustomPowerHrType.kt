@@ -138,6 +138,8 @@ class CustomPowerHrType(
                     val actions = (listOf(main) + (if (showWPrime) listOf(KarooAction.WPRIME_BALANCE) else emptyList()) +
                         secondaries.filter { it != KarooAction.COUPLING }).distinct()
                     Diag.fieldConfig(diagKey, actions, "wprime=$showWPrime")
+                    // Zone colours change only with the config/profile: resolved here, not per frame.
+                    val segments = zones[userZonesOf(cfg).size]?.map { colorOf(context, it, cfg.general.ispalettezwift) } ?: emptyList()
                     val noWind = flowOf(StreamHeadWindData(0.0, 0.0))
                     val flows = actions.map {
                         karooSystem.getFieldFlow(DoubleFieldType(it, false), noWind, cfg.general, context,
@@ -145,7 +147,7 @@ class CustomPowerHrType(
                     }
                     combine(combine(flows) { it.toList() }, coupling) { states, snap ->
                         val values = actions.zip(states).associate { (a, s) -> a to climbRawValue(s, a) }
-                        buildFrame(context, cfg, main, secondaries, showWPrime, values, snap)
+                        buildFrame(context, cfg, segments, main, secondaries, showWPrime, values, snap)
                     }
                 }
                 .retryWhen { cause, attempt ->
@@ -189,13 +191,14 @@ class CustomPowerHrType(
     private fun colorOf(context: Context, zone: com.enderthor.kCustomField.extensions.Zone, zwift: Boolean): Int =
         ContextCompat.getColor(context, if (zwift) zone.colorZwift else zone.colorResource)
 
+    private fun userZonesOf(cfg: PowerHrCfg) = if (kind == Kind.POWER) cfg.profile.powerZones else cfg.profile.heartRateZones
+
     private fun buildFrame(
-        context: Context, cfg: PowerHrCfg, main: KarooAction, secondaries: List<KarooAction>,
+        context: Context, cfg: PowerHrCfg, segments: List<Int>, main: KarooAction, secondaries: List<KarooAction>,
         showWPrime: Boolean, values: Map<KarooAction, Double?>, snap: CouplingSnapshot,
     ): PowerHrFrame {
         val zwift = cfg.general.ispalettezwift
-        val userZones = if (kind == Kind.POWER) cfg.profile.powerZones else cfg.profile.heartRateZones
-        val segments = zones[userZones.size]?.map { colorOf(context, it, zwift) } ?: emptyList()
+        val userZones = userZonesOf(cfg)
         val value = values[main]
         val zi = value?.let { zoneIndexOf(it, userZones) }?.takeIf { it < segments.size }
         val wp = if (showWPrime) values[KarooAction.WPRIME_BALANCE] else null
