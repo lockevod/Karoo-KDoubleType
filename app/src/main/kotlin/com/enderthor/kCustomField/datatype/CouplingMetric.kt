@@ -6,9 +6,14 @@ import com.enderthor.kCustomField.datatype.coupling.DisplayState
 import io.hammerhead.karooext.models.DataPoint
 import io.hammerhead.karooext.models.DataType
 
-/** Coupling % shown in a field; null while there is nothing to show. */
-fun couplingStreamValue(s: CouplingSnapshot): Double? =
-    if (s.state == DisplayState.NO_VALUE) null else s.percent?.toDouble()
+/**
+ * Coupling % a generic field shows; NaN ("--") unless the value is current. Generic cells cannot grey
+ * their text, so a RETAINED value shows "--" there (the graphical Power/HR fields show it in grey).
+ */
+fun couplingStreamValue(s: CouplingSnapshot): Double = when (s.state) {
+    DisplayState.CURRENT_CAL, DisplayState.CURRENT_PERSONAL -> s.percent?.toDouble() ?: Double.NaN
+    DisplayState.NO_VALUE, DisplayState.RETAINED -> Double.NaN
+}
 
 /** ARGB band colour, only for a personal model; null = default field colour. */
 fun couplingBandColor(s: CouplingSnapshot): Int? {
@@ -40,12 +45,24 @@ fun couplingColorFromCode(code: Int): Int? = when (code) {
 /** Whether the slot paints a zone colour (otherwise default text/icon colours are used). */
 fun couplingHasZoneColor(code: Int): Boolean = code != 0
 
-fun couplingDataPoint(s: CouplingSnapshot): DataPoint? = couplingStreamValue(s)?.let {
-    DataPoint("COUPLING", mapOf(DataType.Field.SINGLE to it, COUPLING_BAND_FIELD to couplingBandCode(s).toDouble()))
-}
+/** Extra DataPoint fields: display state (ordinal) and FTP warning (0/1), so state-only changes re-render. */
+const val COUPLING_STATE_FIELD = "COUPLING_STATE"
+const val COUPLING_FTP_FIELD = "COUPLING_FTP"
 
-/** Signed integer percent ("+4", "-3", "0"); no unit, like HRPERCENT. */
+/** Always Streaming-able: "no value" is a NaN SINGLE, not a missing stream (that would hit the sticky / show 0). */
+fun couplingDataPoint(s: CouplingSnapshot): DataPoint = DataPoint(
+    "COUPLING",
+    mapOf(
+        DataType.Field.SINGLE to couplingStreamValue(s),
+        COUPLING_BAND_FIELD to couplingBandCode(s).toDouble(),
+        COUPLING_STATE_FIELD to s.state.ordinal.toDouble(),
+        COUPLING_FTP_FIELD to if (s.ftpWarning) 1.0 else 0.0,
+    ),
+)
+
+/** Signed integer percent ("+4", "-3", "0"); no unit, like HRPERCENT. "--" when there is no value (NaN). */
 fun formatCoupling(value: Double): String {
+    if (!value.isFinite()) return "--"
     val v = value.toInt() // already an integer percent from the engine
     return if (v > 0) "+$v" else v.toString()
 }

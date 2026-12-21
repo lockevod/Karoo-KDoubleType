@@ -111,6 +111,8 @@ internal class StickyEmitter(
         // pasan tal cual, sin sticky. El sticky extendido solo puentea el
         // Searching transitorio de la re-suscripción tras timeout.
         val processedState = when {
+            // In-process StateFlow, not a sensor: nothing to bridge, and the sticky could freeze an old value.
+            actionName == KarooAction.COUPLING.name -> state
             isStickyExtStream && (state is StreamState.Idle || state is StreamState.NotAvailable) -> {
                 // Estado "sin dato" deliberado: limpia el sticky para que el
                 // Searching de la re-suscripción tras el timeout no muestre el
@@ -554,9 +556,7 @@ fun KarooSystemService.getFieldFlow(
 
                     action.name == "COUPLING" ->
                         // StateFlow never completes: no timeout needed
-                        CouplingHub.snapshot.map { s ->
-                            couplingDataPoint(s)?.let { StreamState.Streaming(it) } ?: StreamState.Searching
-                        }.distinctUntilChanged()
+                        CouplingHub.snapshot.map { s -> StreamState.Streaming(couplingDataPoint(s)) }.distinctUntilChanged()
 
                     action.name == "WPRIME_BALANCE" -> {
                         combine(

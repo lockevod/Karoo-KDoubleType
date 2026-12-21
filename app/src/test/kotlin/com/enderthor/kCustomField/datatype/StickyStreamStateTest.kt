@@ -69,4 +69,13 @@ class StickyStreamStateTest {
         assertEquals(StreamState.Idle, e.next(StreamState.Idle))
         assertEquals(StreamState.Searching, e.next(StreamState.Searching))
     }
+
+    // COUPLING comes from an in-process StateFlow: the sticky must never hold an old value.
+    @Test fun couplingBypassesSticky() {
+        val e = StickyEmitter(KarooAction.COUPLING.name, isStickyExtStream = false, extStickyTimeoutMs = 15000, stickyTimeoutMs = 7000)
+        assertEquals(x, e.next(x))
+        assertEquals(StreamState.Searching, e.next(StreamState.Searching))
+        assertEquals(null, e.next(StreamState.Searching))
+        assertEquals(StreamState.Searching, StickyStreamState.process(StreamState.Searching, KarooAction.COUPLING.name, 7000))
+    }
 }
