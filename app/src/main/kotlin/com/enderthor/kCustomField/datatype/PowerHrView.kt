@@ -98,9 +98,8 @@ fun couplingText(s: CouplingSnapshot): String {
 fun couplingLabel(s: CouplingSnapshot): String =
     if (s.ftpWarning) "${KarooAction.COUPLING.label} FTP?" else KarooAction.COUPLING.label
 
-/** Coupling text colour: grey when retained, band colour when personal; null = default colour. */
-fun couplingColor(s: CouplingSnapshot): Int? =
-    if (s.state == DisplayState.RETAINED) COUPLING_RETAINED_COLOR else couplingBandColor(s)
+/** Coupling band colour (drawn as a tag behind black text), only when personalised; null = plain text. The retained value is plain text too: grey was hard to read. */
+fun couplingColor(s: CouplingSnapshot): Int? = couplingBandColor(s)
 
 /** Short strip label for a secondary metric. */
 fun secondaryLabel(a: KarooAction): String = when (a) {
@@ -190,7 +189,7 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
     val barH = (hDp * 0.12f).coerceIn(8f, 16f)
     // The value gets the height the other rows leave; a big line needs ~1.4 em or its top is clipped (seen on device).
     val otherRows = 4f + (small * 1.2f + cellValue * 1.2f + 3f) +
-        (if (frame.showWPrime && !wide) small * 1.25f + 3f else 0f) + (if (!wide && frame.segments.isNotEmpty()) barH else 0f)
+        (if (frame.showWPrime && !wide) small * 1.9f + 3f else 0f) + (if (!wide && frame.segments.isNotEmpty()) barH else 0f)
     val big = mainFontSp(valueW, (hDp - otherRows) / 1.4f, digits, frame.unit.length, small, DIGIT_EM)
     val markerW = 3f / d
 
@@ -214,20 +213,21 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
     /** W′ battery: bold label and value, contrasting rounded track (readable in both themes). */
     @Composable
     fun WPrime(width: Float) {
-        val wpH = (hDp * 0.08f).coerceIn(6f, 12f)
-        val labelW = small * 1.6f
-        val pctW = small * 3.8f // "100%" with room for the wider Karoo 2 font
+        val wpH = (hDp * 0.1f).coerceIn(8f, 14f)
+        val pctSp = (small * 1.5f).coerceAtMost(cellValue) // the percentage was too small to read
+        val labelW = pctSp * 1.4f
+        val pctW = pctSp * 2.9f // "100%" with room for the wider Karoo 2 font
         val trackW = (width - labelW - pctW).coerceAtLeast(1f)
         Row(modifier = GlanceModifier.width(width.dp).padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("W′", maxLines = 1, modifier = GlanceModifier.width(labelW.dp),
-                style = TextStyle(color = TEXT, fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                style = TextStyle(color = TEXT, fontSize = pctSp.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
             Box(modifier = GlanceModifier.width(trackW.dp).height(wpH.dp).cornerRadius((wpH / 2).dp).background(TRACK)) {
                 val fill = ((frame.wprime ?: 0).coerceIn(0, 100) / 100f) * trackW
                 if (fill > 0f) Box(modifier = GlanceModifier.width(fill.dp).fillMaxHeight().cornerRadius((wpH / 2).dp)
                     .background(Color(frame.wprimeColor))) {}
             }
             Text(frame.wprime?.let { "$it%" } ?: "--", maxLines = 1, modifier = GlanceModifier.width(pctW.dp).padding(start = 4.dp),
-                style = TextStyle(color = TEXT, fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                style = TextStyle(color = TEXT, fontSize = pctSp.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
         }
     }
 
@@ -260,10 +260,14 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
                 Column(modifier = GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(c.label.uppercase(), maxLines = 1,
                         style = TextStyle(color = GREY, fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
-                    Text(c.text, maxLines = 1, style = TextStyle(
-                        color = c.color?.let { ColorProvider(Color(it)) } ?: TEXT,
-                        fontSize = cellValue.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED,
-                    ))
+                    if (c.color != null) {
+                        // Band colour as a tag with black text: pale colours as text did not read on white.
+                        Box(modifier = GlanceModifier.cornerRadius(6.dp).background(Color(c.color)).padding(horizontal = 4.dp)) {
+                            Text(c.text, maxLines = 1, style = TextStyle(color = ColorProvider(Color.Black),
+                                fontSize = cellValue.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                        }
+                    } else Text(c.text, maxLines = 1, style = TextStyle(color = TEXT,
+                        fontSize = cellValue.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
                 }
             }
         }

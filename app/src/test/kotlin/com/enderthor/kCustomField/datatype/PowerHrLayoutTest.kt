@@ -59,7 +59,7 @@ class PowerHrLayoutTest {
     }
 
     @Test fun `coupling colour`() {
-        assertEquals(COUPLING_RETAINED_COLOR, couplingColor(snap(DisplayState.RETAINED, 5, null)))
+        assertNull(couplingColor(snap(DisplayState.RETAINED, 5, null))) // plain text, not grey
         assertEquals(0xFFFE581F.toInt(), couplingColor(snap(DisplayState.CURRENT_PERSONAL, 9, Band.HARD)))
         assertNull(couplingColor(snap(DisplayState.CURRENT_PERSONAL, 1, Band.NORMAL)))
         assertNull(couplingColor(snap(DisplayState.CURRENT_CAL, 9, Band.HARD)))
