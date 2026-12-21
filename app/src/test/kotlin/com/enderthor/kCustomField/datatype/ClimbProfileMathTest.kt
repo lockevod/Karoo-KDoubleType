@@ -152,4 +152,15 @@ class ProfileFrameKeyTest {
         // too gentle: not a climb
         assertTrue(detectClimbs(b.map { it.copy(grade = if (it.grade > 0) 2.5 else 0.0) }).isEmpty())
     }
+
+    @Test fun currentClimbFollowsTheKaroosDistanceToTop() {
+        val b = (0 until 30).map { i -> ProfileBlock(i * 100.0, 100.0, if (i in 10..19) 6.0 else 0.0, 100.0) }
+        // listed climb holding the top
+        assertEquals(ClimbSpan(1000.0, 1000.0), currentClimb(listOf(ClimbSpan(1000.0, 1000.0)), b, 1500.0, 500.0))
+        // no list: start walked back over the uphill blocks
+        assertEquals(ClimbSpan(1000.0, 1000.0), currentClimb(emptyList(), b, 1500.0, 500.0))
+        // no distance to top: falls back to the list
+        assertEquals(ClimbSpan(1000.0, 1000.0), currentClimb(listOf(ClimbSpan(1000.0, 1000.0)), b, 1500.0, null))
+        assertNull(currentClimb(emptyList(), b, 2500.0, 0.0))
+    }
 }

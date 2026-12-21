@@ -255,3 +255,27 @@ fun gainBetween(blocks: List<ProfileBlock>, fromM: Double, toM: Double): Double 
     val e = minOf(b.startM + b.lengthM, toM)
     if (e <= s) 0.0 else b.grade * (e - s) / 100.0
 }
+
+/**
+ * The climb the rider is on. The Karoo's own "distance to top" (> 0 only on a climb, what KClimb uses) wins:
+ * its top is pos + [distToTopM], its start comes from a listed climb that holds that top, else from walking
+ * back from [posM] over uphill blocks. Without it, a listed or detected climb holding [posM].
+ */
+fun currentClimb(climbs: List<ClimbSpan>, blocks: List<ProfileBlock>, posM: Double, distToTopM: Double?): ClimbSpan? {
+    if (distToTopM != null && distToTopM > 0) {
+        // Rounded to 50 m so the window (and the bitmap) does not change on every tick.
+        val top = kotlin.math.round((posM + distToTopM) / 50.0) * 50.0
+        climbs.firstOrNull { top >= it.startM && top <= it.startM + it.lengthM + 50.0 }?.let { c ->
+            val start = minOf(c.startM, posM)
+            return ClimbSpan(start, maxOf(c.startM + c.lengthM, top) - start)
+        }
+        var start = posM
+        for (b in blocks.asReversed()) {
+            if (b.startM >= posM) continue
+            if (b.grade < 1.0 && posM - (b.startM + b.lengthM) > 0) break
+            start = b.startM
+        }
+        return ClimbSpan(start, top - start)
+    }
+    return climbs.firstOrNull { posM >= it.startM && posM <= it.startM + it.lengthM }
+}

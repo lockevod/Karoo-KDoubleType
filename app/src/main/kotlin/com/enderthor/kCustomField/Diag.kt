@@ -95,6 +95,17 @@ object Diag {
         if (on) emit("COUPLING $line")
     }
 
+    /** Decisión subida/no subida del perfil; solo se escribe cuando cambia. */
+    private var lastClimbLine: String? = null
+    fun climbProfile(line: () -> String) {
+        if (!on) return
+        val l = line()
+        // pos changes every tick: compare only the decision part
+        val decision = l.substringAfter("->").substringBefore("+")
+        synchronized(lock) { if (decision == lastClimbLine) return; lastClimbLine = decision }
+        emit("CLIMBPROFILE $l")
+    }
+
     /** Toques y cambios de vista del carrusel (solo eventos, nunca por frame). */
     fun carousel(line: () -> String) {
         if (on) emit("CAROUSEL ${line()}")

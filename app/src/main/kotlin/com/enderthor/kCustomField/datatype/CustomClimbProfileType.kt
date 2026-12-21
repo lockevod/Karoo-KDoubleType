@@ -306,11 +306,13 @@ class CustomClimbProfileType(
             val trusted = isTrustedRemaining(route.rejoining, dtd)
             if (trusted && dtd != null) lastGoodPos = (route.routeDistance - dtd).coerceIn(0.0, route.routeDistance)
             val pos = lastGoodPos ?: 0.0
-            val climb = route.climbs.firstOrNull { pos >= it.startM && pos <= it.startM + it.lengthM }
+            // On a climb when the Karoo streams a distance to the top (as KClimb decides), else by the climb list.
+            val climb = currentClimb(route.climbs, route.blocks, pos, dtt)
             val inClimb = climb != null
+            Diag.climbProfile { "pos=${pos.roundToInt()} dtt=${dtt?.roundToInt()} climbs=${route.climbs.size} -> ${climb?.let { "${it.startM.roundToInt()}+${it.lengthM.roundToInt()}" } ?: "none"}" }
             val bm = cfg.settings.blockMeters
             val window = when {
-                inClimb -> profileWindow(route.blocks, route.climbs, pos, route.routeDistance, true)
+                inClimb -> profileWindow(route.blocks, listOf(climb!!), pos, route.routeDistance, true)
                 // Off-climb the window starts at the rider: snap it to the block so the bitmap redraws once per block.
                 cfg.settings.showRouteOffClimb ->
                     profileWindow(route.blocks, emptyList(), floor(pos / bm) * bm, route.routeDistance, true)
