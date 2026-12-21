@@ -7,16 +7,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.enderthor.kCustomField.R
 import com.enderthor.kCustomField.datatype.*
@@ -68,61 +65,29 @@ fun CarouselCard(ctx: Context, index: Int) {
     val timeChoices = listOf(carouselOffTime) + defaultRollingTimes
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        c.views.forEachIndexed { vi, id ->
-            key(vi, id) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    var open by remember { mutableStateOf(false) }
-                    ExposedDropdownMenuBox(
-                        expanded = open,
-                        onExpandedChange = { open = it },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        OutlinedTextField(
-                            value = stringResource(carouselViewLabel(id)),
-                            onValueChange = {},
-                            readOnly = true,
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth()
-                        )
-                        ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                            CAROUSEL_ALLOWED_VIEWS.forEach { opt ->
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(carouselViewLabel(opt))) },
-                                    onClick = {
-                                        c = c.copy(views = c.views.toMutableList().also { it[vi] = opt })
-                                        open = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    IconButton(
-                        enabled = vi > 0,
-                        onClick = { c = c.copy(views = c.views.swap(vi, vi - 1)) }
-                    ) { Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.carousel_move_up)) }
-                    IconButton(
-                        enabled = vi < c.views.lastIndex,
-                        onClick = { c = c.copy(views = c.views.swap(vi, vi + 1)) }
-                    ) { Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.carousel_move_down)) }
-                    IconButton(
-                        onClick = { c = c.copy(views = c.views.filterIndexed { i, _ -> i != vi }) }
-                    ) { Icon(Icons.Default.Close, stringResource(R.string.carousel_remove_view)) }
-                }
+        // Tap order = carousel order; tap a selected field again to remove it.
+        fun toggle(id: String) {
+            c = c.copy(views = if (id in c.views) c.views - id else if (c.views.size < CAROUSEL_MAX_VIEWS) c.views + id else c.views)
+        }
+        Text(stringResource(R.string.carousel_pick_help))
+        CAROUSEL_GROUPS.forEach { (label, ids) ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(label), modifier = Modifier.weight(1.3f))
+                ids.forEachIndexed { i, id -> ViewButton("${i + 1}", id, c.views, Modifier.weight(1f)) { toggle(id) } }
             }
         }
-
-        if (c.views.size < CAROUSEL_MAX_VIEWS) {
-            OutlinedButton(
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                onClick = {
-                    val next = CAROUSEL_ALLOWED_VIEWS.firstOrNull { it !in c.views } ?: CAROUSEL_ALLOWED_VIEWS.first()
-                    c = c.copy(views = c.views + next)
-                }
-            ) {
-                Icon(Icons.Default.Add, null)
-                Spacer(Modifier.width(5.dp))
-                Text(stringResource(R.string.carousel_add_view))
+        CAROUSEL_SINGLES.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                pair.forEach { id -> ViewButton(stringResource(carouselViewLabel(id)), id, c.views, Modifier.weight(1f)) { toggle(id) } }
             }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                c.views.mapIndexed { i, id -> "${i + 1}. ${stringResource(carouselViewLabel(id))}" }.joinToString("\n")
+                    .ifEmpty { stringResource(R.string.carousel_no_views) },
+                modifier = Modifier.weight(1f)
+            )
+            if (c.views.isNotEmpty()) TextButton(onClick = { c = c.copy(views = emptyList()) }) { Text(stringResource(R.string.carousel_clear)) }
         }
 
         Text(stringResource(R.string.carousel_auto_label))
@@ -157,5 +122,23 @@ fun CarouselCard(ctx: Context, index: Int) {
     }
 }
 
-private fun List<String>.swap(a: Int, b: Int): List<String> =
-    toMutableList().also { val t = it[a]; it[a] = it[b]; it[b] = t }
+private val CAROUSEL_GROUPS = listOf(
+    R.string.carousel_group_double to listOf("custom-one", "custom-two", "custom-three"),
+    R.string.carousel_group_vertical to listOf("vertical-one", "vertical-two", "vertical-three"),
+    R.string.carousel_group_triple to listOf("triple-one", "triple-two", "triple-three"),
+    R.string.carousel_group_sextuple to listOf("sextuple-one", "sextuple-two", "sextuple-three"),
+    R.string.carousel_group_rolling to listOf("rolling-one", "rolling-two", "rolling-three"),
+)
+private val CAROUSEL_SINGLES = listOf("climb-one", "climbprofile-one", "power-one", "hr-one")
+
+/** Selected: filled, with its position in the carousel. Full carousel: unselected buttons are disabled. */
+@Composable
+private fun ViewButton(label: String, id: String, views: List<String>, modifier: Modifier, onClick: () -> Unit) {
+    val pos = views.indexOf(id)
+    val m = modifier.heightIn(min = 48.dp)
+    if (pos >= 0) Button(onClick = onClick, modifier = m, contentPadding = PaddingValues(4.dp)) {
+        Text("$label  #${pos + 1}", maxLines = 2, textAlign = TextAlign.Center)
+    } else OutlinedButton(onClick = onClick, enabled = views.size < CAROUSEL_MAX_VIEWS, modifier = m, contentPadding = PaddingValues(4.dp)) {
+        Text(label, maxLines = 2, textAlign = TextAlign.Center)
+    }
+}
