@@ -11,6 +11,18 @@ import androidx.datastore.preferences.preferencesDataStore
 import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.extension.DataTypeImpl
 import io.hammerhead.karooext.extension.KarooExtension
+import io.hammerhead.karooext.models.OnNavigationState
+import com.enderthor.kCustomField.datatype.carouselRetryDelayMs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 import com.enderthor.kCustomField.BuildConfig
 import com.enderthor.kCustomField.datatype.BellActionDataType
@@ -43,6 +55,11 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
 
     lateinit var karooSystem: KarooSystemService
 
+    // One service-scoped OnNavigationState consumer; views read its latest state (null = no event yet).
+    // A state snapshot fed by a live consumer, not a cached data stream, so the "never shareIn" rule does not apply.
+    private val navigationState = MutableStateFlow<OnNavigationState.NavigationState?>(null)
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     companion object {
         lateinit var instance: KarooCustomFieldExtension
             private set
@@ -67,8 +84,8 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
             CustomRollingType(karooSystem,  "rolling-two", 1),
             CustomRollingType(karooSystem,  "rolling-three", 2),
             CustomClimbType(karooSystem,  "climb-one", 0),
-            CustomClimbProfileType(karooSystem, "climbprofile-one", 0),
-            CustomClimbProfileType(karooSystem, "climbprofile-two", 1),
+            CustomClimbProfileType(karooSystem, "climbprofile-one", 0, navigationState),
+            CustomClimbProfileType(karooSystem, "climbprofile-two", 1, navigationState),
             BellActionDataType( "custom-bell"),
             // Children are looked up lazily (on view start), so referencing `types` here is safe.
             CustomCarouselType(0, "carousel-one") { id -> types.firstOrNull { it.typeId == id } as? SinkView },
@@ -81,6 +98,17 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
         super.onCreate()
         instance = this
         karooSystem = KarooSystemService(applicationContext)
+        serviceScope.launch {
+            karooSystem.streamNavigationState()
+                .retryWhen { cause, attempt ->
+                    if (cause is CancellationException) return@retryWhen false
+                    Timber.w("CLIMBPROFILE navigation stream ended ($cause), retry $attempt")
+                    delay(carouselRetryDelayMs(attempt))
+                    true
+                }
+                .catch { e -> Timber.e(e, "CLIMBPROFILE navigation stream stopped") }
+                .collect { navigationState.value = it }
+        }
 
         Timber.d("Service KDouble created")
         karooSystem.connect { connected ->
@@ -91,6 +119,7 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
     }
 
     override fun onDestroy() {
+        serviceScope.cancel() // awaitClose removes the navigation consumer
         karooSystem.disconnect()
         super.onDestroy()
     }

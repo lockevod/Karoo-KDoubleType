@@ -338,25 +338,15 @@ fun KarooSystemService.streamDataFlow(dataTypeId: String): Flow<StreamState> {
     }
 }
 
-/** Last navigation state (Idle included) seen by any consumer in this process. */
-object NavigationSnapshot {
-    @Volatile var last: OnNavigationState.NavigationState? = null
-}
-
 /**
  * Navigation state, one consumer per collection. A stream terminal removes the consumer inside karoo-ext,
  * so onError/onComplete close the flow with a cause the caller's retryWhen can see and re-subscribe on.
  */
 fun KarooSystemService.streamNavigationState(): Flow<OnNavigationState.NavigationState> = callbackFlow {
-    // The Karoo may only send on change: replay the last state any view saw, then the live consumer.
-    NavigationSnapshot.last?.let { trySend(it) }
     val listenerId = addConsumer<OnNavigationState>(
         onError = { msg -> close(IllegalStateException("navigation stream error: $msg")) },
         onComplete = { close(IllegalStateException("navigation stream completed")) },
-    ) { event ->
-        NavigationSnapshot.last = event.state
-        trySend(event.state)
-    }
+    ) { event -> trySend(event.state) }
     awaitClose { removeConsumer(listenerId) }
 }.buffer(Channel.CONFLATED)
 

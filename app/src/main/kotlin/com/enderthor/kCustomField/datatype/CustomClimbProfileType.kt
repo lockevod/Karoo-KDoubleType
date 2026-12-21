@@ -31,7 +31,6 @@ import com.enderthor.kCustomField.Diag
 import com.enderthor.kCustomField.R
 import com.enderthor.kCustomField.extensions.streamClimbProfileSettings
 import com.enderthor.kCustomField.extensions.streamGeneralSettings
-import com.enderthor.kCustomField.extensions.streamNavigationState
 import com.enderthor.kCustomField.extensions.streamUserProfile
 import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.extension.DataTypeImpl
@@ -52,6 +51,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
@@ -122,6 +123,12 @@ private val NUMBER_FIELDS = listOf(
 // Bitmaps travel by Binder in every updateView: cap the pixels (~240 KB in RGB_565), the Image scales it up.
 private const val MAX_BITMAP_PIXELS = 120_000.0
 private const val SMALL_SLOT_PX = 140
+/** Raw metric value in SI units (m, %, m/h); null when not streaming or the payload is empty, never 0 for missing. */
+internal fun climbRawValue(state: Any?, action: KarooAction): Double? =
+    (state as? StreamState.Streaming)?.takeIf { it.dataPoint.values.isNotEmpty() }?.let {
+        convertValue(it, "none", UserProfile.PreferredUnit.UnitType.METRIC, action.action)
+    }?.takeIf { it.isFinite() }
+
 private const val NAV_FALLBACK_MS = 5000L
 
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
@@ -129,6 +136,8 @@ class CustomClimbProfileType(
     private val karooSystem: KarooSystemService,
     datatype: String,
     private val index: Int,
+    // Service-scoped navigation state (null = no event yet), fed by one live consumer in the extension.
+    private val navigation: StateFlow<NavigationState?>,
 ) : DataTypeImpl("kcustomfield", datatype), SinkView {
 
     private val glance = GlanceRemoteViews()
@@ -221,19 +230,13 @@ class CustomClimbProfileType(
             var climbsIn: List<NavigationState.Climb>? = null
             var climbs: List<ClimbSpan> = emptyList()
             var ready: ReadyRoute? = null
-            var gotEvent = false
             return merge(
-                karooSystem.streamNavigationState()
-                    .retryWhen { cause, attempt ->
-                        Timber.w("CLIMBPROFILE navigation stream ended ($cause), retry $attempt")
-                        retryOrStop(cause, attempt)
-                    },
-                // null = no navigation event within NAV_FALLBACK_MS: the Karoo may only send on change, so assume no route.
-                flow<NavigationState?> { delay(NAV_FALLBACK_MS); emit(null) },
+                navigation.filterNotNull(),
+                // null = still no navigation event after NAV_FALLBACK_MS: assume no route.
+                flow<NavigationState?> { delay(NAV_FALLBACK_MS); if (navigation.value == null) emit(null) },
             )
                 .mapNotNull { s ->
-                    if (s == null) return@mapNotNull if (gotEvent) null else NoRoute
-                    gotEvent = true
+                    if (s == null) return@mapNotNull NoRoute
                     if (s !is NavigationState.NavigatingRoute) {
                         key = null; points = emptyList(); blocks = emptyList(); climbsIn = null; ready = null
                         return@mapNotNull NoRoute
@@ -273,11 +276,11 @@ class CustomClimbProfileType(
         }
 
         fun buildFrame(cfg: ProfileCfg, route: RouteInfo, states: List<Any>): ProfileFrame {
-            val grade = rawValue(states[0], KarooAction.SLOPE)
-            val vam = rawValue(states[1], KarooAction.AVERAGE_VAM)
-            val dtt = rawValue(states[2], KarooAction.DISTANCE_TO_TOP)
-            val ett = rawValue(states[3], KarooAction.ELEVATION_TO_TOP)
-            val dtd = rawValue(states[4], KarooAction.DISTANCE_REMAIN)
+            val grade = climbRawValue(states[0], KarooAction.SLOPE)
+            val vam = climbRawValue(states[1], KarooAction.AVERAGE_VAM)
+            val dtt = climbRawValue(states[2], KarooAction.DISTANCE_TO_TOP)
+            val ett = climbRawValue(states[3], KarooAction.ELEVATION_TO_TOP)
+            val dtd = climbRawValue(states[4], KarooAction.DISTANCE_REMAIN)
             val imperial = cfg.profile.preferredUnit.distance == UserProfile.PreferredUnit.UnitType.IMPERIAL
             val strip = if (geom.small) emptyList() else states.subList(NUMBER_FIELDS.size, states.size).toList()
             if (route !is ReadyRoute) {
@@ -376,11 +379,6 @@ class CustomClimbProfileType(
         return ProfileGeometry((w * scale).toInt(), (ph * scale).toInt(), stripPx, density.coerceAtLeast(0.1f), ph)
     }
 
-    /** Raw metric value in SI units (m, %, m/h); null when not streaming, never 0 for missing. */
-    private fun rawValue(state: Any?, action: KarooAction): Double? =
-        (state as? StreamState.Streaming)?.let {
-            convertValue(it, "none", UserProfile.PreferredUnit.UnitType.METRIC, action.action)
-        }?.takeIf { it.isFinite() }
 
     private suspend fun previewView(
         context: Context, settings: ClimbProfileSettings, geom: ProfileGeometry,
