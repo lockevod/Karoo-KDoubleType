@@ -27,3 +27,15 @@ class CouplingStatusTest {
         assert(st is CouplingStatus.Personal || st is CouplingStatus.Rejected) { st.toString() }
     }
 }
+
+class CouplingStatusLiveTest {
+    private fun t(m: String, reason: String? = null) = com.enderthor.kCustomField.datatype.coupling.TypeStatus(m, 3, reason, false, false)
+
+    @Test fun mapsEveryModel() {
+        assertEquals(CouplingStatus.Personal, couplingStatusOf(t("personal")))
+        assertEquals(CouplingStatus.PersonalPendingProfile, couplingStatusOf(t("personal_prior_slope")))
+        assertEquals(CouplingStatus.Rejected("slope"), couplingStatusOf(t("rejected", "slope")))
+        assertEquals(CouplingStatus.Calibrating(3), couplingStatusOf(t("calibrating")))
+        assertEquals(CouplingStatus.Calibrating(3), couplingStatusOf(t("calibrating", "profile")))
+    }
+}

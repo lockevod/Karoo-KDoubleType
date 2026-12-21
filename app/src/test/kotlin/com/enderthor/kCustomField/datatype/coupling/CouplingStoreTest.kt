@@ -86,6 +86,14 @@ class CouplingStoreTest {
         assertTrue(File(dir(), "models.bak.json").exists())
     }
 
+    @Test fun readOnlyNeverCopiesCorruptFiles() {
+        File(dir(), "models.json").writeText("{bad")
+        File(dir(), "models.bak.json").writeText("{bad")
+        val r = CouplingStore(dir(), Json, readOnly = true)
+        assertTrue(r.corruptionNotice)
+        assertEquals(0, dir().list()!!.count { ".corrupt-" in it })
+    }
+
     @Test fun futureSchemaIsCorruption() {
         File(dir(), "models.json").writeText("""{"schema":2}""")
         val r = store()

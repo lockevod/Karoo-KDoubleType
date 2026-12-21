@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import com.enderthor.kCustomField.R
 import com.enderthor.kCustomField.datatype.*
 import com.enderthor.kCustomField.datatype.coupling.COUPLING_DIR
+import com.enderthor.kCustomField.datatype.coupling.CouplingHub
+import com.enderthor.kCustomField.datatype.coupling.CouplingSnapshot
 import com.enderthor.kCustomField.datatype.coupling.CouplingStore
 import com.enderthor.kCustomField.datatype.coupling.FtpWarningState
 import com.enderthor.kCustomField.datatype.coupling.RESET_INDOOR_MARKER
@@ -149,27 +151,28 @@ private class CouplingView(
     val history: List<RideSummary>, val ftp: FtpWarningState, val resetPending: Boolean,
 )
 
-private class CouplingSnapshot(val indoor: CouplingView, val outdoor: CouplingView, val corruption: Boolean)
+private class CouplingFiles(val indoor: CouplingView, val outdoor: CouplingView, val corruption: Boolean)
 
 /** Read-only: the store is only read; resets go through marker files consumed by the runner. */
-private fun loadCoupling(dir: File): CouplingSnapshot {
-    val store = CouplingStore(dir, jsonWithUnknownKeys)
+private fun loadCoupling(dir: File): CouplingFiles {
+    val store = CouplingStore(dir, jsonWithUnknownKeys, readOnly = true)
     fun view(indoor: Boolean) = CouplingView(
         store.history(indoor), store.ftpWarnings(indoor),
         File(dir, if (indoor) RESET_INDOOR_MARKER else RESET_OUTDOOR_MARKER).exists()
     )
-    return CouplingSnapshot(view(true), view(false), store.corruptionNotice)
+    return CouplingFiles(view(true), view(false), store.corruptionNotice)
 }
 
 @Composable
 private fun CouplingCard(ctx: Context) {
     val dir = remember { File(ctx.filesDir, COUPLING_DIR) }
-    var snap by remember { mutableStateOf<CouplingSnapshot?>(null) }
+    var snap by remember { mutableStateOf<CouplingFiles?>(null) }
     var confirm by remember { mutableStateOf<Boolean?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(reload) { snap = withContext(Dispatchers.IO) { loadCoupling(dir) } }
 
+    val live by CouplingHub.snapshot.collectAsState()
     val s = snap ?: return
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (s.corruption) Text(stringResource(R.string.coupling_corruption), color = MaterialTheme.colorScheme.error)
@@ -179,9 +182,11 @@ private fun CouplingCard(ctx: Context) {
                 stringResource(if (indoor) R.string.coupling_indoor else R.string.coupling_outdoor),
                 style = MaterialTheme.typography.titleSmall
             )
-            Text(couplingStatusText(couplingStatus(v.history, null, System.currentTimeMillis())))
-            if (v.ftp.high) Text(stringResource(R.string.coupling_ftp_high))
-            if (v.ftp.low) Text(stringResource(R.string.coupling_ftp_low))
+            val liveType = if (live == CouplingSnapshot.EMPTY) null else if (indoor) live.status.indoor else live.status.outdoor
+            val st = liveType?.let { couplingStatusOf(it) } ?: couplingStatus(v.history, null, System.currentTimeMillis())
+            Text(couplingStatusText(st))
+            if (liveType?.ftpHigh ?: v.ftp.high) Text(stringResource(R.string.coupling_ftp_high))
+            if (liveType?.ftpLow ?: v.ftp.low) Text(stringResource(R.string.coupling_ftp_low))
             if (v.resetPending) Text(stringResource(R.string.coupling_reset_pending))
             OutlinedButton(onClick = { confirm = indoor }) { Text(stringResource(R.string.coupling_reset)) }
         }
@@ -214,6 +219,11 @@ private fun couplingStatusText(st: CouplingStatus): String = when (st) {
     is CouplingStatus.Calibrating -> stringResource(R.string.coupling_calibrating, st.rides, com.enderthor.kCustomField.datatype.coupling.CouplingConfig.MIN_RIDES)
     CouplingStatus.Personal -> stringResource(R.string.coupling_personal)
     CouplingStatus.PersonalPendingProfile -> stringResource(R.string.coupling_personal_pending)
-    is CouplingStatus.Rejected -> stringResource(R.string.coupling_rejected, st.reason)
+    is CouplingStatus.Rejected -> stringResource(R.string.coupling_rejected, stringResource(when (st.reason) {
+        "low" -> R.string.coupling_reason_low
+        "slope" -> R.string.coupling_reason_slope
+        "high" -> R.string.coupling_reason_high
+        else -> R.string.coupling_reason_other
+    }))
     is CouplingStatus.Rides -> stringResource(R.string.coupling_unknown, st.rides)
 }

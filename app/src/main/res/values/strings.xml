@@ -194,4 +194,8 @@
     <string name="coupling_reset">Reset learning</string>
     <string name="coupling_reset_pending">Will reset on the next ride</string>
     <string name="coupling_reset_confirm">Delete what Coupling has learned from your rides (%1$s)?</string>
+    <string name="coupling_reason_low">HR too low for the power</string>
+    <string name="coupling_reason_slope">implausible slope</string>
+    <string name="coupling_reason_high">HR too high for the power</string>
+    <string name="coupling_reason_other">invalid data</string>
 </resources>

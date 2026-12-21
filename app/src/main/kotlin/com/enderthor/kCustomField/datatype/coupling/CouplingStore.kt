@@ -29,7 +29,7 @@ private const val KEEP_SESSIONS = 50
  * every write as `*.tmp` + rename. Access error (IOException) on load: inactive for this process, nothing touched.
  * Corruption: use the backup; if it is bad too, copy both to `*.corrupt-<ms>` and start empty.
  */
-class CouplingStore(private val dir: File, json: Json) : CouplingStorePort {
+class CouplingStore(private val dir: File, json: Json, private val readOnly: Boolean = false) : CouplingStorePort {
     private val codec = Json(from = json) { ignoreUnknownKeys = true }
     private val models = File(dir, "models.json")
     private val bak = File(dir, "models.bak.json")
@@ -67,6 +67,7 @@ class CouplingStore(private val dir: File, json: Json) : CouplingStorePort {
     }
 
     private fun quarantine(vararg files: File) {
+        if (readOnly) return // settings UI: never copy or touch files
         val stamp = System.currentTimeMillis()
         for (f in files) if (f.exists()) f.copyTo(File(dir, "${f.name}.corrupt-$stamp"), overwrite = true)
     }

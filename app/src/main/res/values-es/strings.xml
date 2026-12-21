@@ -180,4 +180,8 @@
     <string name="coupling_reset">Reiniciar aprendizaje</string>
     <string name="coupling_reset_pending">Se reiniciará en la próxima salida</string>
     <string name="coupling_reset_confirm">¿Borrar lo que Coupling ha aprendido de tus salidas (%1$s)?</string>
+    <string name="coupling_reason_low">pulso demasiado bajo para la potencia</string>
+    <string name="coupling_reason_slope">pendiente no plausible</string>
+    <string name="coupling_reason_high">pulso demasiado alto para la potencia</string>
+    <string name="coupling_reason_other">datos no válidos</string>
 </resources>
