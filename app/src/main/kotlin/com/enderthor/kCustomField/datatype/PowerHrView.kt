@@ -244,9 +244,13 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
                 Value(GlanceModifier.width(valueW.dp))
                 Column(horizontalAlignment = Alignment.End) {
                     if (frame.segments.isNotEmpty()) {
-                        ZoneTag()
-                        Spacer(modifier = GlanceModifier.height(2.dp))
-                        ZoneBar(frame, innerW - valueW, barH, markerW)
+                        // Zone tag beside the bar, not above it: the W′ row below needs that height.
+                        val tagW = if (frame.zoneLabel != null) small * 0.65f * frame.zoneLabel.length + 18f else 0f
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ZoneTag()
+                            if (tagW > 0f) Spacer(modifier = GlanceModifier.width(4.dp))
+                            ZoneBar(frame, (innerW - valueW - tagW - 4f).coerceAtLeast(1f), barH, markerW)
+                        }
                     }
                     if (frame.showWPrime) WPrime(innerW - valueW)
                 }
