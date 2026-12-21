@@ -279,3 +279,11 @@ fun currentClimb(climbs: List<ClimbSpan>, blocks: List<ProfileBlock>, posM: Doub
     }
     return climbs.firstOrNull { posM >= it.startM && posM <= it.startM + it.lengthM }
 }
+
+/** Route grade (%) of the block holding [posM]; null outside the route. */
+fun gradeAt(blocks: List<ProfileBlock>, posM: Double): Double? =
+    blocks.firstOrNull { posM >= it.startM && posM < it.startM + it.lengthM }?.grade
+
+/** Section length for a climb of [spanM]: about 10 sections, whole hundreds of metres, never under [blockM]. */
+fun climbSectionM(spanM: Double, blockM: Double = 100.0): Double =
+    maxOf(blockM, kotlin.math.ceil(spanM / 10.0 / 100.0) * 100.0)

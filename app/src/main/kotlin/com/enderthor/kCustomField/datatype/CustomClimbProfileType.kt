@@ -323,10 +323,13 @@ class CustomClimbProfileType(
             val top = climb?.let { it.startM + it.lengthM }
             val dttOrProfile = dtt?.takeIf { it > 0 } ?: top?.let { it - pos }
             val ettOrProfile = ett?.takeIf { it > 0 } ?: top?.let { gainBetween(route.blocks, pos, it) }
-            val overlay = climbOverlay(grade, vam, next, inClimb, dttOrProfile, ettOrProfile, dtd.takeIf { trusted }, remainingGainM(route.blocks, pos), imperial)
-            if (window == null) return ProfileFrame(ProfileMode.TEXT, null, null, overlay, grade, inClimb, strip, cfg)
+            // On a climb, the route's grade where the rider is when the live grade is missing or exactly 0
+            // (no barometer, replays): the Karoo's climb panel also shows the section grade.
+            val shownGrade = if (inClimb && (grade == null || kotlin.math.abs(grade) < 0.05)) gradeAt(route.blocks, pos) ?: grade else grade
+            val overlay = climbOverlay(shownGrade, vam, next, inClimb, dttOrProfile, ettOrProfile, dtd.takeIf { trusted }, remainingGainM(route.blocks, pos), imperial)
+            if (window == null) return ProfileFrame(ProfileMode.TEXT, null, null, overlay, shownGrade, inClimb, strip, cfg)
             val key = ProfileFrameKey(window.fromM, window.toM, markerPx(window, geom.bmpW), geom.bmpW, geom.bmpH, bm, route.gen, !trusted)
-            return ProfileFrame(ProfileMode.PROFILE, key, next?.let { pos + it.metresUntil }, overlay, grade, inClimb, strip, cfg)
+            return ProfileFrame(ProfileMode.PROFILE, key, next?.let { pos + it.metresUntil }, overlay, shownGrade, inClimb, strip, cfg)
                 .also { it.window = window }
         }
 

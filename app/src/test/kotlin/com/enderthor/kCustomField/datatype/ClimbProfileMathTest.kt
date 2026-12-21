@@ -163,4 +163,13 @@ class ProfileFrameKeyTest {
         assertEquals(ClimbSpan(1000.0, 1000.0), currentClimb(listOf(ClimbSpan(1000.0, 1000.0)), b, 1500.0, null))
         assertNull(currentClimb(emptyList(), b, 2500.0, 0.0))
     }
+
+    @Test fun climbSectionsAndGradeAt() {
+        assertEquals(100.0, climbSectionM(800.0), 0.0)
+        assertEquals(300.0, climbSectionM(2900.0), 0.0)
+        assertEquals(200.0, climbSectionM(900.0, 200.0), 0.0)
+        val b = listOf(ProfileBlock(0.0, 100.0, 2.0, 0.0), ProfileBlock(100.0, 100.0, 7.0, 2.0))
+        assertEquals(7.0, gradeAt(b, 150.0)!!, 0.0)
+        assertNull(gradeAt(b, 250.0))
+    }
 }
