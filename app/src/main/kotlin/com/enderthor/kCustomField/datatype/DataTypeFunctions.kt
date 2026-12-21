@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.mapNotNull
+import com.enderthor.kCustomField.datatype.coupling.CouplingHub
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onCompletion
@@ -36,7 +37,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import com.enderthor.kCustomField.datatype.coupling.CouplingHub
 import timber.log.Timber
 
 
@@ -554,9 +554,7 @@ fun KarooSystemService.getFieldFlow(
                     action.name == "COUPLING" ->
                         // StateFlow never completes: no timeout needed
                         CouplingHub.snapshot.map { s ->
-                            couplingStreamValue(s)?.let {
-                                StreamState.Streaming(DataPoint("COUPLING", mapOf(DataType.Field.SINGLE to it)))
-                            } ?: StreamState.Searching
+                            couplingDataPoint(s)?.let { StreamState.Streaming(it) } ?: StreamState.Searching
                         }.distinctUntilChanged()
 
                     action.name == "WPRIME_BALANCE" -> {
@@ -762,6 +760,12 @@ fun updateFieldState(
     //Timber.d("updateFieldState: fieldSettings: $fieldSettings, kaction: ${kaction.name}, iszone: $iszone")
     val (value, valueRight) = if (kaction.powerField) {
         multipleStreamValues(fieldState, kaction)
+    } else if (kaction == KarooAction.COUPLING) {
+        // valueRight carries the band code, so checkRealZone and the colour read the same data as the value
+        Pair(
+            convertValue(fieldState, kaction.convert, userProfile.preferredUnit.distance, kaction.action),
+            ((fieldState as? StreamState.Streaming)?.dataPoint?.values?.get(COUPLING_BAND_FIELD) ?: 0.0)
+        )
     } else {
         // aquí se llama convertValue con kaction.convert y la unidad del usuario
         Pair(
@@ -784,7 +788,7 @@ fun updateFieldState(
     val colorZone = if ((kaction.zone in listOf("heartRateZones", "powerZones", "slopeZones")) && iszone) {
         getColorZone(context, kaction.zone, value, userProfile, isPaletteZwift)
     } else if (kaction.zone == "couplingZones" && iszone) {
-        couplingBandColor(CouplingHub.snapshot.value)?.let { ColorProvider(Color(it), Color(it)) }
+        couplingColorFromCode(valueRight.toInt())?.let { ColorProvider(Color(it), Color(it)) }
             ?: ColorProvider(Color.White, Color.Black)
     } else if (shouldUseWPrimeZones) {
         getColorZone(context, kaction.zone, value, userProfile, isPaletteZwift)

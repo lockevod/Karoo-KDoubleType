@@ -726,6 +726,7 @@ fun RollingFieldScreen(
 
 fun checkRealZone(action: KarooAction, iszone: Boolean, dNumber: Double, secondValue: Double): Boolean {
 
+    if (action == KarooAction.COUPLING) return couplingHasZoneColor(secondValue.toInt())
     return if( isPedalBalanceAction(action.name) && iszone && action.powerField)
             !((dNumber > secondValue * 0.85 && dNumber < secondValue * 1.07) || (dNumber == 0.0))
         else true
