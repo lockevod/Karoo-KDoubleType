@@ -1056,6 +1056,14 @@ fun SextupleScreenSelector(
 // Una celda del campo triple: valor (y segundo valor para pares L/R), métrica y colores.
 data class TripleCell(val value: Double, val valueRight: Double, val field: DoubleFieldType, val iconColor: ColorProvider, val zoneColor: ColorProvider, val state: StreamState?)
 
+/** A strip cell's text, formatted like the triple field; "--" when the stream has no value. */
+fun stripCellNumber(cell: TripleCell, distanceWithDecimals: Boolean): String {
+    if (cell.state != null && cell.state !is StreamState.Streaming) return "--"
+    val k = cell.field.kaction
+    val isInt = isIntField(k, k.powerField, false, distanceWithDecimals)
+    return trimCell(formatCellNumber(k, cell.state, cell.value, cell.valueRight, isInt), k, isInt)
+}
+
 // Celda ya formateada, lista para pintar.
 private data class TripleCellView(val number: String, val icon: Int, val iconColor: ColorProvider, val zoneColor: ColorProvider, val iszone: Boolean, val isHeadwind: Boolean, val isPair: Boolean, val thousandsSuffix: Char)
 

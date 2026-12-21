@@ -10,6 +10,9 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceModifier
+import androidx.glance.layout.width
+import androidx.glance.layout.size
+import androidx.glance.ColorFilter
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
@@ -431,7 +434,7 @@ class CustomClimbProfileType(
         val general = cfg?.general ?: GeneralSettings()
         val profileDp = geom.profileH / geom.density
         // Karoo 3 slots are ~100 dp high: the grade gets half of the profile area, the right rows a fifth.
-        val big = (profileDp * 0.55f).coerceIn(20f, 56f)
+        val big = (profileDp * 0.42f).coerceIn(20f, 48f) // leaves room for the VAM line under it
         val small = (profileDp * 0.19f).coerceIn(12f, 20f)
         val message = when (frame.mode) {
             ProfileMode.NO_ROUTE -> context.getString(R.string.climb_profile_no_route)
@@ -455,7 +458,13 @@ class CustomClimbProfileType(
                             // Left: current grade, large and condensed, coloured by its zone; VAM under it.
                             Column(modifier = GlanceModifier.defaultWeight()) {
                                 Column(modifier = GlanceModifier.cornerRadius(6.dp).background(OVERLAY_BACK).padding(horizontal = 4.dp)) {
-                                    Text(frame.overlay.grade, maxLines = 1, style = TextStyle(color = gradeColor, fontSize = big.sp,
+                                    if (cfg != null && frame.grade != null) {
+                                        // Zone colour as a pill with black text: pale zone colours were unreadable on a light background.
+                                        Box(modifier = GlanceModifier.cornerRadius(6.dp).background(gradeColor).padding(horizontal = 4.dp)) {
+                                            Text(frame.overlay.grade, maxLines = 1, style = TextStyle(color = ColorProvider(Color.Black),
+                                                fontSize = big.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                                        }
+                                    } else Text(frame.overlay.grade, maxLines = 1, style = TextStyle(color = white, fontSize = big.sp,
                                         fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
                                     if (!geom.small) Text(frame.overlay.vam, maxLines = 1, style = TextStyle(color = white,
                                         fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
@@ -496,11 +505,21 @@ class CustomClimbProfileType(
                         }
                     }
                     if (cells.size == 3) {
-                        Box(modifier = GlanceModifier.fillMaxWidth().height(stripDp.dp)) {
-                            TripleScreenSelector(
-                                cells, true, stripSize, isKaroo, general.iscenteralign, general.isdivider,
-                                general.distanceWithDecimals, windText, windDiff, baseBitmap,
-                            )
+                        // Icon and value on one line (the triple layout puts the icon above and the value
+                        // did not fit in this ~32 dp strip), condensed digits, dividers between cells.
+                        val stripFont = (stripDp * 0.6f).coerceIn(14f, 32f)
+                        val iconDp = (stripFont * 0.75f).coerceIn(12f, 24f)
+                        Row(modifier = GlanceModifier.fillMaxWidth().height(stripDp.dp), verticalAlignment = Alignment.CenterVertically) {
+                            cells.forEachIndexed { i, cell ->
+                                if (i > 0) Box(modifier = GlanceModifier.width(1.dp).height((stripDp * 0.7f).dp).background(white)) {}
+                                Row(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Image(ImageProvider(cell.field.kaction.icon), contentDescription = null,
+                                        modifier = GlanceModifier.size(iconDp.dp), colorFilter = ColorFilter.tint(cell.iconColor))
+                                    Text(" " + stripCellNumber(cell, general.distanceWithDecimals), maxLines = 1, style = TextStyle(
+                                        color = white, fontSize = stripFont.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                                }
+                            }
                         }
                     }
                 }
