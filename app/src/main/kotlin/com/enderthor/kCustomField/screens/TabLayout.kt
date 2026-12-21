@@ -1456,6 +1456,9 @@ fun ConfGeneral() {
                 }
             }, onClose = { showBackupPicker = false })
 
+            TopAppBar(title = { Text(stringResource(R.string.coupling_card)) })
+            CouplingCard(ctx)
+
             Spacer(modifier = Modifier.height(2.dp))
             TopAppBar(title = { Text(stringResource(R.string.file_logging_title)) })
             Row(verticalAlignment = Alignment.CenterVertically) {

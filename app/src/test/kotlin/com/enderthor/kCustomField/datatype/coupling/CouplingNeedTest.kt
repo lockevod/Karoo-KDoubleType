@@ -44,7 +44,7 @@ class CouplingNeedTest {
         val all = listOf(
             "custom-one", "custom-two", "custom-three", "vertical-one", "vertical-two", "vertical-three",
             "sextuple-one", "sextuple-two", "sextuple-three", "triple-one", "triple-two", "triple-three",
-            "rolling-one", "rolling-two", "rolling-three", "climb-one", "climbprofile-one", "climbprofile-two",
+            "rolling-one", "rolling-two", "rolling-three", "climb-one", "climbprofile-one",
             "power-one", "hr-one", "carousel-one", "carousel-two", "custom-bell",
         )
         assertFalse(needed(none, *all.toTypedArray()))
@@ -81,9 +81,9 @@ class CouplingNeedTest {
     }
 
     @Test fun climbProfileStrip() {
-        val s = none.copy(climbProfile = listOf(ClimbProfileSettings(0), ClimbProfileSettings(1, strip = listOf("HR", "COUPLING", "CADENCE"))))
-        assertTrue(needed(s, "climbprofile-two"))
-        assertFalse(needed(s, "climbprofile-one"))
+        val s = none.copy(climbProfile = listOf(ClimbProfileSettings(0, strip = listOf("HR", "COUPLING", "CADENCE")), ClimbProfileSettings(1)))
+        assertTrue(needed(s, "climbprofile-one"))
+        assertFalse(needed(none, "climbprofile-one"))
     }
 
     @Test fun powerAndHrSecondaries() {

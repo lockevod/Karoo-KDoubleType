@@ -29,7 +29,7 @@ KDoubleType allows you to use custom fields with double types (HR, Power, etc.),
 | **KRolling** (×3) | 1 slot | Cycles automatically between up to 3 metrics |
 | **KSextuple** (×3) | 1 slot (large) | Six metrics in a 2×3 grid — ideal for a single full-width slot |
 | **Smart Climb** (×1) | 1 slot | Adaptive climb field: 4 standard metrics + 1 smart center that switches between start-of-climb / on-climb metrics |
-| **Climb profile** (×2) | 1 slot | Graphical elevation profile: the climb you are on, or the rest of the route when off a climb, with a configurable metric strip underneath |
+| **Climb profile** | 1 slot | Graphical elevation profile: the climb you are on, or the rest of the route when off a climb, with a configurable metric strip underneath |
 | **Power** (×1) and **HR** (×1) | 1 slot | Graphical power and heart-rate fields with a main value and three secondary metrics you choose |
 | **Carousel** (×2) | 1 slot | Shows one of your configured fields (Double, Triple, Rolling, Sextuple, Smart Climb, Climb profile, Power or HR) at a time; tap to switch views |
 | **Bell** (×1) | action | Tap-to-buzz action field |
@@ -60,7 +60,7 @@ KDoubleType allows you to use custom fields with double types (HR, Power, etc.),
 - **Rolling fields** — *Extra Time* option: when enabled the first metric gets 3× the display time of the others.
 - **Headwind field**: reads data from the [timklge Headwind extension](https://github.com/timklge?tab=repositories). You must install and configure that app separately, and also add its headwind field to the same profile.
 - **Show KPower / Show KGhost fields** (General tab): toggles whether the KPower (`KPW…`) and KGhost (`Ghost…`) metrics appear in the field pickers. Both default ON; turn one OFF to declutter the pickers if you don't use that extension. Existing configured fields are left untouched.
-- **Climb profile**: configure it in the Special tab (climb section). Choose the block length (100 or 200 m), the 3 strip metrics, and whether to show the rest of the route when you are not on a climb. Two fields are available.
+- **Climb profile**: configure it in the Special tab (climb section). Choose the block length (100 or 200 m), the 3 strip metrics, and whether to show the rest of the route when you are not on a climb.
 - **Carousel**: configure it in the Special tab. Pick the views (they are your existing fields, so set those up first) and, if you want, an automatic advance time. Two carousels are available.
 - **Sextuple fields** have 6 independently configurable metric slots. Each of the 3 sextuple field instances (One / Two / Three) stores its own configuration.
 
@@ -98,7 +98,7 @@ In the Power and HR fields the cell shows the full state:
 - **+3 %** with a band colour (yellow, orange or blue) once it is personalised to you; no colour while it is normal.
 - **+3 % cal**: still calibrating. Until it has learned enough from your rides, it compares you against a starting profile built from your FTP and heart-rate settings. No colour while calibrating.
 - **Grey**: the last value, kept for a while when there is no current one (for example during a pause).
-- **FTP?**: shown after the value (even after "--") when your FTP looks too high or too low compared with your rides. The Special tab says which.
+- **FTP?**: shown after the value (even after "--") when your FTP looks too high or too low compared with your rides. The Coupling section of the Config tab says which.
 
 In other fields (Double, Triple, Rolling, Sextuple) it shows just the signed number (**+3**, **-4**): **--** when there is no current value (a value kept from before a pause also shows **--** there), no "cal" and no "FTP?". The band colour appears only once it is personalised and zone colouring is on for that slot.
 
@@ -106,7 +106,9 @@ Limitations: heat and deep fatigue also raise heart rate, so a high value is not
 
 ## Special tab
 
-The **Special** tab (**Especiales** in Spanish) holds the settings for the Carousel, Climb profile, Power and HR fields, plus a Coupling card showing its live status (calibrating or personalised, per indoor/outdoor) with a reset for each type (a reset takes effect at the next ride).
+The **Special** tab (**Especiales** in Spanish) holds the settings for the Carousel, Climb profile, Power (graphic) and Heart rate (graphic) fields. Tap a button at the top to pick the field; only its settings are shown. The two carousels are picked with a 1 | 2 switch.
+
+The Coupling status (calibrating or personalised, per indoor/outdoor) and its reset for each type (a reset takes effect at the next ride) are in the **Config** tab, under "Coupling (learning)".
 
 ## Fields from other extensions (KSafe, KGhost & KPower)
 

@@ -16,7 +16,7 @@ val CAROUSEL_ALLOWED_VIEWS: List<String> = listOf(
     "triple-one", "triple-two", "triple-three",
     "rolling-one", "rolling-two", "rolling-three",
     "climb-one",
-    "climbprofile-one", "climbprofile-two",
+    "climbprofile-one",
     "power-one", "hr-one",
 )
 const val CAROUSEL_MAX_VIEWS = 4

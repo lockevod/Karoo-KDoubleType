@@ -107,12 +107,6 @@
         icon="@drawable/ic_field"
         typeId="climbprofile-one" />
     <DataType
-        description="@string/climb_profile_description"
-        displayName="@string/climb_profile_two"
-        graphical="true"
-        icon="@drawable/ic_field"
-        typeId="climbprofile-two" />
-    <DataType
         description="@string/custom_bell_description1"
         displayName="@string/custom_bell"
         graphical="true"

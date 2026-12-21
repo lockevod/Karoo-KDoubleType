@@ -87,7 +87,6 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
             CustomRollingType(karooSystem,  "rolling-three", 2),
             CustomClimbType(karooSystem,  "climb-one", 0),
             CustomClimbProfileType(karooSystem, "climbprofile-one", 0, navigationState),
-            CustomClimbProfileType(karooSystem, "climbprofile-two", 1, navigationState),
             CustomPowerHrType(karooSystem, "power-one", CustomPowerHrType.Kind.POWER),
             CustomPowerHrType(karooSystem, "hr-one", CustomPowerHrType.Kind.HR),
             BellActionDataType( "custom-bell"),

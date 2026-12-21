@@ -2,16 +2,15 @@ package com.enderthor.kCustomField.screens
 
 import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -37,8 +36,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+private enum class SpecialPage(val label: Int) {
+    CAROUSEL(R.string.carousel_short), CLIMB(R.string.climb_profile_one), POWER(R.string.power_field), HR(R.string.hr_field)
+}
+
 @Composable
 fun ConfSpecial(ctx: Context) {
+    var page by rememberSaveable { mutableStateOf(SpecialPage.CAROUSEL) }
+    var carousel by rememberSaveable { mutableIntStateOf(0) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -47,34 +52,41 @@ fun ConfSpecial(ctx: Context) {
             .padding(5.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        SpecialCard(stringResource(R.string.carousel_one), startOpen = true) { CarouselCard(ctx, 0) }
-        SpecialCard(stringResource(R.string.carousel_two)) { CarouselCard(ctx, 1) }
-        SpecialCard(stringResource(R.string.climb_profile_one)) { ClimbProfileCard(ctx, 0) }
-        SpecialCard(stringResource(R.string.climb_profile_two)) { ClimbProfileCard(ctx, 1) }
-        SpecialCard(stringResource(R.string.power_field)) { PowerCard(ctx) }
-        SpecialCard(stringResource(R.string.hr_field)) { HrCard(ctx) }
-        SpecialCard(stringResource(R.string.coupling_card)) { CouplingCard(ctx) }
+        // 2x2 picker: one tap switches field, only the chosen field's settings are shown.
+        SpecialPage.entries.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { p ->
+                    PickButton(stringResource(p.label), page == p, Modifier.weight(1f)) { page = p }
+                }
+            }
+        }
+        HorizontalDivider()
+        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                when (page) {
+                    SpecialPage.CAROUSEL -> {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(R.string.carousel_one, R.string.carousel_two).forEachIndexed { i, label ->
+                                PickButton(stringResource(label), carousel == i, Modifier.weight(1f)) { carousel = i }
+                            }
+                        }
+                        key(carousel) { CarouselCard(ctx, carousel) }
+                    }
+                    SpecialPage.CLIMB -> ClimbProfileCard(ctx, 0)
+                    SpecialPage.POWER -> PowerCard(ctx)
+                    SpecialPage.HR -> HrCard(ctx)
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun SpecialCard(title: String, startOpen: Boolean = false, content: @Composable () -> Unit) {
-    var open by remember { mutableStateOf(startOpen) }
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(10.dp)) {
-            Row(
-                Modifier.fillMaxWidth().clickable { open = !open },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null)
-            }
-            if (open) {
-                Spacer(Modifier.height(8.dp))
-                content()
-            }
-        }
-    }
+private fun PickButton(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val m = modifier.heightIn(min = 48.dp)
+    val text = @Composable { Text(label, maxLines = 2, textAlign = TextAlign.Center) }
+    if (selected) Button(onClick = onClick, modifier = m) { text() }
+    else OutlinedButton(onClick = onClick, modifier = m) { text() }
 }
 
 /** Dropdown over [allowed] built with the shared alphabetical/gated helper; returns the picked KarooAction name. */
@@ -165,7 +177,7 @@ private fun loadCoupling(dir: File): CouplingFiles {
 }
 
 @Composable
-private fun CouplingCard(ctx: Context) {
+fun CouplingCard(ctx: Context) {
     val dir = remember { File(ctx.filesDir, COUPLING_DIR) }
     var snap by remember { mutableStateOf<CouplingFiles?>(null) }
     var confirm by remember { mutableStateOf<Boolean?>(null) }

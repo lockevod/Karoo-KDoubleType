@@ -31,7 +31,7 @@ private val DOUBLE_IDS = listOf("custom-one", "custom-two", "custom-three", "ver
 private val SEXTUPLE_IDS = listOf("sextuple-one", "sextuple-two", "sextuple-three")
 private val TRIPLE_IDS = listOf("triple-one", "triple-two", "triple-three")
 private val ROLLING_IDS = listOf("rolling-one", "rolling-two", "rolling-three")
-private val CLIMB_PROFILE_IDS = listOf("climbprofile-one", "climbprofile-two")
+private val CLIMB_PROFILE_IDS = listOf("climbprofile-one")
 private val CAROUSEL_IDS = listOf("carousel-one", "carousel-two")
 
 private fun Iterable<DoubleFieldType>.anyCoupling() = any { it.kaction == KarooAction.COUPLING }
