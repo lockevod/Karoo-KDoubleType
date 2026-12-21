@@ -6,7 +6,7 @@
   "latestVersion": "5.0.0",
   "latestVersionCode": 202612211,
   "developer": "github.com/lockevod",
-  "description": "This extension for Karoo adds custom data fields: double, triple and sextuple fields (HR, power, etc.) with vertical and horizontal layouts, rolling fields, a carousel that shows your fields one at a time, a graphical climb profile, smart climb field, W prime, FTP and a bell option",
+  "description": "This extension for Karoo adds custom data fields: double, triple and sextuple fields (HR, power, etc.) with vertical and horizontal layouts, rolling fields, a carousel that shows your fields one at a time, a graphical climb profile, graphical power and heart rate fields, a Coupling metric (heart rate vs power), smart climb field, W prime, FTP and a bell option",
   "releaseNotes": "New Carousel field: shows your KDouble fields one at a time, tap to go to the next (up to 4 views, optional auto-advance). New Climb profile field: the climb or the rest of the route coloured by grade, with next block, average remaining grade, VAM and time to the top. New graphical Power and Heart rate fields, and the Coupling metric: your heart rate against what is normal for you at that power, learned from your rides. Their settings live in the new Special tab. Also from 4.7: Flight Attendant fixes and Lap Power.",
   "tags": ["entertainment","health","performance"]
 }
