@@ -86,7 +86,7 @@ Configure your W′ Balance parameters in the **W′BAL** tab:
 
 ## Coupling
 
-Coupling tells you how your heart rate compares with what is normal for you at the power you are riding. It is a metric you can pick in any field (and as a secondary metric in the Power and HR fields). It needs a power meter and a heart-rate strap.
+Coupling tells you how your heart rate compares with what is normal for you at the power you are riding. It is a metric you can pick in any field (and as a secondary metric in the Power and HR fields). It needs a power meter and a heart-rate strap. It only learns during rides whose ride profile has a field showing Coupling (directly, as a Power/HR secondary, in the climb-profile strip or inside a Carousel).
 
 - **+6 %**: your heart rate is 6 % above what is normal for you at this power. It is costing you more than usual.
 - **−4 %**: 4 % below normal. You are going better than usual.
