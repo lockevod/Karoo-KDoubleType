@@ -147,7 +147,7 @@ class CouplingStore(
         return files.mapNotNull { f ->
             val text = try { f.readText() } catch (e: IOException) { unreadable += f.name; return@mapNotNull null }
             val cp = try { codec.decodeFromString<Checkpoint>(text) } catch (e: IllegalArgumentException) {
-                try { quarantine(f); f.delete() } catch (e: IOException) { unreadable += f.name } // copy failed: leave it
+                try { quarantine(f); if (!f.delete()) unreadable += f.name } catch (e: IOException) { unreadable += f.name } // copy failed: leave it
                 return@mapNotNull null
             }
             (f to cp).takeIf { cp.sessionId != openSession }

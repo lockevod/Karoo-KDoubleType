@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -321,6 +322,22 @@ class CouplingStoreTest {
         assertEquals(listOf("b"), ids())
         assertTrue(bad.exists())
         assertEquals(0, dir().list()!!.count { ".corrupt-" in it })
+    }
+
+    // Copy succeeds but delete fails (macOS immutable flag): only one .corrupt- copy, not one per call.
+    @Test fun undeletableCorruptCheckpointIsQuarantinedOnce() {
+        val bad = File(dir(), "checkpoint-x.json").also { it.writeText("{bad") }
+        fun flag(f: String) = ProcessBuilder("chflags", f, bad.path).start().waitFor() == 0
+        assumeTrue(flag("uchg"))
+        try {
+            val s = store()
+            s.closeLeftovers()
+            Thread.sleep(5) // a repeat copy would get a different ms stamp
+            s.close(cp("b"))
+            s.closeLeftovers()
+        } finally { flag("nouchg") }
+        assertTrue(bad.exists())
+        assertEquals(1, dir().list()!!.count { ".corrupt-" in it })
     }
 
     @Test fun closedLeftoverIsNotReappliedAfterManySessions() {
