@@ -376,4 +376,16 @@ class CouplingStoreTest {
             assertTrue(s.pendingCheckpoints().isEmpty())
         } finally { flag("nouchg") }
     }
+
+    // A shared store whose first load failed (inactive) is rebuilt at the next runner start; an active one is reused.
+    @Test fun processStoreRebuildsOnlyWhenInactive() {
+        val m = File(dir(), "models.json").also { it.mkdir() } // reading a directory throws IOException
+        val first = CouplingProcess.storeFor { store() }
+        assertTrue(first.inactive)
+        m.delete()
+        val second = CouplingProcess.storeFor { store() }
+        assertFalse(second === first)
+        assertFalse(second.inactive)
+        assertTrue(CouplingProcess.storeFor { error("must reuse") } === second)
+    }
 }

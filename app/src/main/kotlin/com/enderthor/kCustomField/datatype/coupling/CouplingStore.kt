@@ -52,7 +52,9 @@ class CouplingStore(
     }
 
     private var data = CouplingData()
-    private var inactive = false
+    /** Load hit an access error: nothing is read or written in this instance. */
+    var inactive = false
+        private set
     /** models.json on disk is known good, so it may become the backup. */
     private var modelsGood = false
     /** Session whose checkpoint is being written (the ride in progress): never closed as a leftover. */

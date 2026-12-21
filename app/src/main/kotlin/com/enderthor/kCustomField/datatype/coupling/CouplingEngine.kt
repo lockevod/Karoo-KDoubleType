@@ -177,6 +177,7 @@ class CouplingEngine(
 
     fun onPower(watts: Double?, nowMono: Long) {
         advanceTo(nowMono)
+        if (kind == RideKind.IDLE) return // a sample queued past the ride's end must not count for the next ride
         lastPower = watts ?: Double.NaN
         lastPowerAt = nowMono
         if (watts != null && !powerSeen) { powerSeen = true; tryOpen(nowMono) }
@@ -184,6 +185,7 @@ class CouplingEngine(
 
     fun onHr(bpm: Double?, nowMono: Long) {
         advanceTo(nowMono)
+        if (kind == RideKind.IDLE) return
         lastHr = bpm ?: Double.NaN
         lastHrAt = nowMono
         if (bpm != null && !hrSeen) { hrSeen = true; tryOpen(nowMono) }

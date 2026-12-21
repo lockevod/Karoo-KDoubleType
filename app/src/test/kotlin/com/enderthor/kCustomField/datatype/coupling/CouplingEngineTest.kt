@@ -478,4 +478,21 @@ class CouplingEngineTest {
         assertEquals(1, store.closes.size)
         assertEquals(active, store.warn[true])
     }
+
+    // A sample queued when the ride ends must not count as "seen" for the next ride.
+    @Test fun staleSamplesAfterIdleDoNotOpenNextRide() {
+        start()
+        ride(10, 200.0)
+        engine.onRideState(RideKind.IDLE, nowMs)
+        engine.onHr(140.0, nowMs); engine.onPower(200.0, nowMs) // late samples of the ended ride
+        engine.onRideState(RideKind.RECORDING, nowMs)
+        ride(300, null) // HR only in the new ride
+        assertFalse(engine.sessionOpen)
+        engine.onRideState(RideKind.IDLE, nowMs)
+        engine.onHr(140.0, nowMs)
+        engine.onRideState(RideKind.RECORDING, nowMs)
+        ride(300, 200.0, null) // power only
+        assertFalse(engine.sessionOpen)
+        assertEquals(1, store.closes.size)
+    }
 }

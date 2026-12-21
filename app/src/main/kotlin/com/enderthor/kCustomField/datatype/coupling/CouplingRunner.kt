@@ -107,12 +107,16 @@ private fun <T> Flow<T>.retrying(what: String, timeoutMs: Long? = null, isData: 
  * One store and one serialized loop per process: a service recreated while the process lives must not run a
  * second writer on the same files (lost writes, interleaved `.tmp`). The settings UI keeps its own read-only store.
  */
-private object CouplingProcess {
+internal object CouplingProcess {
     @OptIn(ExperimentalCoroutinesApi::class)
     val loop = Dispatchers.IO.limitedParallelism(1)
     /** Only touched on [loop]. */
     var store: CouplingStore? = null
     var job: Job? = null
+
+    /** The shared store, rebuilt when its load failed (inactive) so a new runner retries, as a new service did. */
+    fun storeFor(create: () -> CouplingStore): CouplingStore =
+        store?.takeUnless { it.inactive } ?: create().also { store = it }
 }
 
 /**
@@ -132,7 +136,7 @@ class CouplingRunner(private val karoo: KarooSystemService, private val context:
             val store: CouplingStore
             try {
                 dir.mkdirs()
-                store = CouplingProcess.store ?: CouplingStore(dir, Json).also { CouplingProcess.store = it }
+                store = CouplingProcess.storeFor { CouplingStore(dir, Json) }
                 store.forgetOpenSession()
                 engine = CouplingEngine(store, System::currentTimeMillis, { UUID.randomUUID().toString() }, needed = false)
             } catch (e: Exception) {
