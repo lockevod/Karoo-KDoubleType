@@ -287,3 +287,28 @@ fun gradeAt(blocks: List<ProfileBlock>, posM: Double): Double? =
 /** Section length for a climb of [spanM]: about 10 sections, whole hundreds of metres, never under [blockM]. */
 fun climbSectionM(spanM: Double, blockM: Double = 100.0): Double =
     maxOf(blockM, kotlin.math.ceil(spanM / 10.0 / 100.0) * 100.0)
+
+/**
+ * Moving window on a climb, as the Karoo's climb panel: up to [maxLenM] (the whole climb if shorter), a
+ * quarter behind the rider and the rest ahead, kept inside the climb; snapped to 50 m so it redraws in steps.
+ */
+fun climbWindow(blocks: List<ProfileBlock>, climb: ClimbSpan, posM: Double, maxLenM: Double = 2000.0): ProfileWindow {
+    val top = climb.startM + climb.lengthM
+    val len = minOf(maxLenM, climb.lengthM)
+    var from = kotlin.math.floor((posM - len * 0.25) / 50.0) * 50.0
+    from = from.coerceIn(climb.startM, maxOf(climb.startM, top - len))
+    val to = minOf(top, from + len)
+    return ProfileWindow(blocks.mapNotNull { it.clip(from, to) }, from, to, posM, true)
+}
+
+/** Grades (%) of the next [count] sections of [sectionM] from [posM], stopping at [untilM]. */
+fun sectionsAhead(blocks: List<ProfileBlock>, posM: Double, untilM: Double, sectionM: Double, count: Int = 5): List<Double> {
+    val out = ArrayList<Double>()
+    var s = posM
+    while (out.size < count && s < untilM - 1.0) {
+        val e = minOf(untilM, s + sectionM)
+        out += gainBetween(blocks, s, e) / (e - s) * 100.0
+        s = e
+    }
+    return out
+}

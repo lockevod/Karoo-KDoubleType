@@ -172,4 +172,16 @@ class ProfileFrameKeyTest {
         assertEquals(7.0, gradeAt(b, 150.0)!!, 0.0)
         assertNull(gradeAt(b, 250.0))
     }
+
+    @Test fun climbWindowMovesWithTheRiderAndSectionsAhead() {
+        val b = (0 until 60).map { i -> ProfileBlock(i * 100.0, 100.0, 5.0 + (i % 3), 0.0) }
+        val climb = ClimbSpan(0.0, 5000.0)
+        val w = climbWindow(b, climb, 2000.0)
+        assertTrue(w.inClimb); assertEquals(1500.0, w.fromM, 0.0); assertEquals(3500.0, w.toM, 0.0)
+        assertEquals(3000.0, climbWindow(b, climb, 4900.0).fromM, 0.0) // never past the top
+        assertEquals(0.0, climbWindow(b, climb, 100.0).fromM, 0.0)     // never before the start
+        val s = sectionsAhead(b, 2000.0, 5000.0, 400.0)
+        assertEquals(5, s.size)
+        assertEquals(2, sectionsAhead(b, 4500.0, 5000.0, 400.0).size) // stops at the top
+    }
 }

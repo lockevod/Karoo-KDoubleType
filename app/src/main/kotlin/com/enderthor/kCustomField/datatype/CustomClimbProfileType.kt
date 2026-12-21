@@ -27,6 +27,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -120,6 +121,8 @@ private data class ProfileFrame(
     val inClimb: Boolean,
     val strip: List<Any>,
     val cfg: ProfileCfg?,
+    /** On a climb: grades of the next sections, shown as coloured boxes under the graph. */
+    val sections: List<Double> = emptyList(),
 ) {
     // Not part of equality: the key already captures what the bitmap shows.
     var window: ProfileWindow? = null
@@ -312,7 +315,7 @@ class CustomClimbProfileType(
             Diag.climbProfile { "pos=${pos.roundToInt()} dtt=${dtt?.roundToInt()} climbs=${route.climbs.size} -> ${climb?.let { "${it.startM.roundToInt()}+${it.lengthM.roundToInt()}" } ?: "none"}" }
             val bm = cfg.settings.blockMeters
             val window = when {
-                inClimb -> profileWindow(route.blocks, listOf(climb!!), pos, route.routeDistance, true)
+                inClimb -> climbWindow(route.blocks, climb!!, pos)
                 // Off-climb the window starts at the rider: snap it to the block so the bitmap redraws once per block.
                 cfg.settings.showRouteOffClimb ->
                     profileWindow(route.blocks, emptyList(), floor(pos / bm) * bm, route.routeDistance, true)
@@ -329,7 +332,11 @@ class CustomClimbProfileType(
             val overlay = climbOverlay(shownGrade, vam, next, inClimb, dttOrProfile, ettOrProfile, dtd.takeIf { trusted }, remainingGainM(route.blocks, pos), imperial)
             if (window == null) return ProfileFrame(ProfileMode.TEXT, null, null, overlay, shownGrade, inClimb, strip, cfg)
             val key = ProfileFrameKey(window.fromM, window.toM, markerPx(window, geom.bmpW), geom.bmpW, geom.bmpH, bm, route.gen, !trusted)
-            return ProfileFrame(ProfileMode.PROFILE, key, next?.let { pos + it.metresUntil }, overlay, shownGrade, inClimb, strip, cfg)
+            // Section grades rounded to 0.1 so the frame only changes when a box would.
+            val sections = if (climb == null) emptyList() else
+                sectionsAhead(route.blocks, pos, climb.startM + climb.lengthM, climbSectionM(window.toM - window.fromM, bm.toDouble()) * 2)
+                    .map { kotlin.math.round(it * 10.0) / 10.0 }
+            return ProfileFrame(ProfileMode.PROFILE, key, next?.let { pos + it.metresUntil }, overlay, shownGrade, inClimb, strip, cfg, sections)
                 .also { it.window = window }
         }
 
@@ -519,6 +526,29 @@ class CustomClimbProfileType(
                         if (message != null) {
                             Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Text(message, maxLines = 1, style = TextStyle(color = white, fontSize = valueSp.sp))
+                            }
+                        }
+                        // On a climb: the next sections' grades as coloured boxes (as the Karoo's climb panel),
+                        // over the solid bottom of the profile so the drawing is not squashed.
+                        if (frame.sections.isNotEmpty() && message == null) {
+                            val boxSp = (headerDp * 0.42f).coerceIn(11f, 18f)
+                            Column(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
+                                Row(modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp)) {
+                                    frame.sections.forEachIndexed { i, g ->
+                                        if (i > 0) Spacer(modifier = GlanceModifier.width(2.dp))
+                                        val z = getZone(slopeZones, g)
+                                        val bg = when {
+                                            z == null -> Color.LightGray
+                                            cfg?.general?.ispalettezwift == true -> Color(ContextCompat.getColor(context, z.colorZwift))
+                                            else -> Color(com.enderthor.kCustomField.extensions.graphicZoneColor(context, z))
+                                        }
+                                        Box(modifier = GlanceModifier.defaultWeight().cornerRadius(4.dp).background(bg),
+                                            contentAlignment = Alignment.Center) {
+                                            Text(String.format(java.util.Locale.US, "%.1f", g), maxLines = 1, style = TextStyle(
+                                                color = ColorProvider(Color.Black), fontSize = boxSp.sp, fontWeight = FontWeight.Bold, fontFamily = BOLD_FONT))
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

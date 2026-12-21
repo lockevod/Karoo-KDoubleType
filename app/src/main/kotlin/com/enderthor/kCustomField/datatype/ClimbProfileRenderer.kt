@@ -26,9 +26,6 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val path = Path()
-    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD
-    }
     private val zoneColors = IntArray(Zone.entries.size)
 
     fun render(
@@ -86,15 +83,17 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
         // On a climb: ~10 sections like the Karoo's climb panel, each labelled with its grade ahead of the rider.
         val minLen = if (window.inClimb) maxOf(span * 4.0 / w, climbSectionM(span)) else span * 4.0 / w
         val sections = mergeBlocks(window.blocks, minLen)
+        // Ridden part: on a climb its own colour faded (as the Karoo's climb panel), on the whole route grey.
+        fun done(color: Int) = if (window.inClimb) (color and 0x00FFFFFF) or 0x66000000 else DONE
         for (b in sections) {
             val end = b.startM + b.lengthM
             val color = getZone(slopeZones, b.grade)?.let { zoneColors[it.ordinal] } ?: fallback
             if (end <= window.posM) {
-                drawBlock(b, b.startM, end, DONE, ::xOf, ::yOf, ::trapezoid)
+                drawBlock(b, b.startM, end, done(color), ::xOf, ::yOf, ::trapezoid)
             } else if (b.startM >= window.posM) {
                 drawBlock(b, b.startM, end, color, ::xOf, ::yOf, ::trapezoid)
             } else {
-                drawBlock(b, b.startM, window.posM, DONE, ::xOf, ::yOf, ::trapezoid)
+                drawBlock(b, b.startM, window.posM, done(color), ::xOf, ::yOf, ::trapezoid)
                 drawBlock(b, window.posM, end, color, ::xOf, ::yOf, ::trapezoid)
             }
         }
@@ -106,24 +105,6 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
                 // black under white: visible on both the light and the dark background
                 outlined(h * 0.012f + 1f) { c.drawRect(xOf(nb.startM), 1f, xOf(nb.startM + nb.lengthM), h - 1f, stroke) }
                 stroke.pathEffect = null
-            }
-        }
-
-        if (window.inClimb) {
-            text.textSize = (h * 0.24f).coerceAtLeast(12f)
-            for (b in sections) {
-                val end = b.startM + b.lengthM
-                if (end <= window.posM) continue
-                val x0 = xOf(maxOf(b.startM, window.posM)); val x1 = xOf(end)
-                val label = "${b.grade.roundToInt()}%"
-                if (x1 - x0 < text.measureText(label) + 4f) continue
-                val top = minOf(yOf(b.elevStartM), yOf(b.elevStartM + b.grade * b.lengthM / 100.0))
-                val y = (top - 3f).coerceAtLeast(text.textSize + 1f)
-                // black outline under white: readable on both themes and over any section colour
-                text.style = Paint.Style.STROKE; text.strokeWidth = text.textSize * 0.18f; text.color = Color.BLACK
-                c.drawText(label, (x0 + x1) / 2f, y, text)
-                text.style = Paint.Style.FILL; text.color = Color.WHITE
-                c.drawText(label, (x0 + x1) / 2f, y, text)
             }
         }
 
