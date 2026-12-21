@@ -9,7 +9,9 @@ import android.content.Intent
 class CarouselTapReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val n = intent.getIntExtra(EXTRA_CAROUSEL, -1)
-        if (n >= 0) CarouselState.step(n, 1)
+        if (n < 0) return
+        CarouselState.step(n, 1)
+        com.enderthor.kCustomField.Diag.carousel { "TAP #$n -> index ${CarouselState.index(n).value}" }
     }
 
     companion object {

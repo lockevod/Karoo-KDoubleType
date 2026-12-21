@@ -161,6 +161,7 @@ class CustomCarouselType(
                 .collectLatest { id ->
                     val child = resolveChild(id)
                     Timber.d("CAROUSEL $dataTypeId -> '$id'")
+                    if (!config.preview) Diag.carousel { "SHOW $diagKey -> $id" }
                     if (config.preview) {
                         // Bases keep one previewScope per instance: a shared child would cancel another preview.
                         frames.value = if (child == null) EmptyFrame else

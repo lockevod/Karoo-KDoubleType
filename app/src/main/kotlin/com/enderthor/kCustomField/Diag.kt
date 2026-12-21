@@ -95,6 +95,11 @@ object Diag {
         if (on) emit("COUPLING $line")
     }
 
+    /** Toques y cambios de vista del carrusel (solo eventos, nunca por frame). */
+    fun carousel(line: () -> String) {
+        if (on) emit("CAROUSEL ${line()}")
+    }
+
     /** Clave única de una vista: tipo#índice/vN. Null en preview (el editor no interesa). */
     fun viewKey(type: String, index: Int, preview: Boolean): String? =
         if (preview) null else "$type#$index/v${viewIds.incrementAndGet()}"
