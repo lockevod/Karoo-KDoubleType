@@ -187,9 +187,9 @@ class CustomPowerHrType(
         (if (kind == Kind.POWER) s.power.secondaries else s.hr.secondaries)
             .mapNotNull { n -> KarooAction.entries.firstOrNull { it.name == n } }
 
-    /** Zwift palette when chosen, else the brighter graphic palette (the classic one is pastel). */
+    /** Official Karoo zone colours (as in every KDouble field), or the Zwift palette when chosen. */
     private fun colorOf(context: Context, zone: com.enderthor.kCustomField.extensions.Zone, zwift: Boolean): Int =
-        if (zwift) ContextCompat.getColor(context, zone.colorZwift) else com.enderthor.kCustomField.extensions.vividZoneColor(zone)
+        ContextCompat.getColor(context, if (zwift) zone.colorZwift else zone.colorResource)
 
     private fun userZonesOf(cfg: PowerHrCfg) = if (kind == Kind.POWER) cfg.profile.powerZones else cfg.profile.heartRateZones
 

@@ -1,7 +1,6 @@
 package com.enderthor.kCustomField.datatype
 
 import android.content.Context
-import com.enderthor.kCustomField.extensions.vividZoneColor
 import com.enderthor.kCustomField.extensions.slopeZones
 import com.enderthor.kCustomField.extensions.getZone
 import androidx.core.content.ContextCompat
@@ -447,10 +446,10 @@ class CustomClimbProfileType(
             else -> null
         }
         val stripDp = geom.stripPx / geom.density
-        // Grade pill in the bright graphic palette (pale zone colours were unreadable on a light background).
+        // Grade pill in the official Karoo grade colours, black text on top (readable in both themes).
         val pillColor = frame.grade?.takeIf { cfg != null }?.let { g ->
             getZone(slopeZones, g)?.let { z ->
-                if (cfg!!.general.ispalettezwift) Color(ContextCompat.getColor(context, z.colorZwift)) else Color(vividZoneColor(z))
+                if (cfg!!.general.ispalettezwift) Color(ContextCompat.getColor(context, z.colorZwift)) else Color(ContextCompat.getColor(context, z.colorResource))
             }
         }
         val stats = if (message != null) emptyList() else if (frame.inClimb) listOf(

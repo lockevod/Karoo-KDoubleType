@@ -157,19 +157,3 @@ inline fun <reified T> getZone(userZones: List<T>, value: Double): Zone? {
 
     return closestZone ?: Zone.Zone3
 }
-
-/**
- * Brighter zone colours for the graphical fields (power/HR zone bars, climb profile): the classic palette
- * is pastel and looked washed out there. Order: blue, teal, green, yellow, orange, red, purple.
- */
-fun vividZoneColor(zone: Zone): Int = when (zone) {
-    Zone.Zone0 -> 0xFF9E9E9E
-    Zone.Zone1 -> 0xFF1E88E5
-    Zone.Zone2 -> 0xFF00BFA5
-    Zone.Zone3 -> 0xFF43A047
-    Zone.Zone4 -> 0xFFFDD835
-    Zone.Zone5 -> 0xFFFB8C00
-    Zone.Zone6 -> 0xFFE53935
-    Zone.Zone7 -> 0xFF8E24AA
-    Zone.Zone8 -> 0xFF6A1B9A
-}.toInt()
