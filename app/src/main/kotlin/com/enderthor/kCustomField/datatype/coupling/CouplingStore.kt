@@ -143,7 +143,8 @@ class CouplingStore(
     /** Saved checkpoints of sessions other than the open one, oldest first. Corrupt ones are quarantined. */
     private fun leftovers(): List<Pair<File, Checkpoint>> {
         if (inactive || readOnly) return emptyList()
-        val files = dir.listFiles { f -> isCheckpoint(f.name) && f.name !in unreadable } ?: return emptyList()
+        val own = openSession?.let { checkpointFile(it).name }
+        val files = dir.listFiles { f -> isCheckpoint(f.name) && f.name != own && f.name !in unreadable } ?: return emptyList()
         return files.mapNotNull { f ->
             val text = try { f.readText() } catch (e: IOException) { unreadable += f.name; return@mapNotNull null }
             val cp = try { codec.decodeFromString<Checkpoint>(text) } catch (e: IllegalArgumentException) {
@@ -167,7 +168,7 @@ class CouplingStore(
                 (found.firstOrNull { it.second.sessionId == extra.sessionId }?.first to extra)
         for ((file, cp) in all.sortedBy { it.second.startEpochMs }) {
             if (!applyClose(cp)) return
-            file?.delete()
+            if (file != null && !file.delete()) unreadable += file.name // closed already: do not re-read it every sweep
         }
     }
 

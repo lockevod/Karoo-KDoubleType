@@ -69,24 +69,30 @@ fun consumeResetMarkers(dir: File, reset: (Boolean) -> Boolean) {
 }
 
 /**
- * Resubscribe delay. A silent stream (timeout) comes back after 1 s, because a 30 s gap would reset the
- * engine's filter; errors back off 1, 2, 4 .. 30 s; any emission clears the error count.
+ * Resubscribe delay. A silent stream (timeout) comes back after 1 s for the first 3 timeouts, because a
+ * 30 s gap would reset the engine's filter; after that (a missing sensor) 2, 4 .. 60 s. Errors back off
+ * 1, 2, 4 .. 30 s. A data emission clears both counts.
  */
 internal class RetryBackoff {
     private var errors = 0
+    private var timeouts = 0
 
-    fun onEmit() { errors = 0 }
+    fun onEmit() { errors = 0; timeouts = 0 }
 
     fun nextDelayMs(timedOut: Boolean): Long =
-        if (timedOut) 1000L else (1000L shl errors.coerceAtMost(5)).coerceAtMost(30_000L).also { errors++ }
+        if (timedOut) (1000L shl (timeouts++ - 2).coerceIn(0, 6)).coerceAtMost(60_000L)
+        else (1000L shl errors.coerceAtMost(5)).coerceAtMost(30_000L).also { errors++ }
 }
 
-/** Retry with [RetryBackoff]; with [timeoutMs], a stream silent that long is resubscribed (and re-seeded). */
+/**
+ * Retry with [RetryBackoff]; with [timeoutMs], a stream silent that long is resubscribed (and re-seeded).
+ * Only emissions for which [isData] holds reset the backoff (a missing sensor re-seeds "no value").
+ */
 @OptIn(FlowPreview::class)
-private fun <T> Flow<T>.retrying(what: String, timeoutMs: Long? = null): Flow<T> {
+private fun <T> Flow<T>.retrying(what: String, timeoutMs: Long? = null, isData: (T) -> Boolean = { true }): Flow<T> {
     val backoff = RetryBackoff()
     val source = if (timeoutMs == null) this else timeout(timeoutMs.milliseconds)
-    return source.onEach { backoff.onEmit() }.retryWhen { cause, attempt ->
+    return source.onEach { if (isData(it)) backoff.onEmit() }.retryWhen { cause, attempt ->
         val timedOut = cause is TimeoutCancellationException
         if (!timedOut && cause is CancellationException) return@retryWhen false
         if (!timedOut) Timber.w("COUPLING $what stream ended ($cause), retry $attempt")
@@ -226,7 +232,7 @@ class CouplingRunner(private val karoo: KarooSystemService, private val context:
 
     private fun raw(type: String): Flow<Double?> =
         karoo.streamDataFlow(type).map { (it as? StreamState.Streaming)?.dataPoint?.singleValue }
-            .retrying(type, STREAM_TIMEOUT)
+            .retrying(type, STREAM_TIMEOUT) { it != null }
 
     private fun now() = SystemClock.elapsedRealtime()
 }

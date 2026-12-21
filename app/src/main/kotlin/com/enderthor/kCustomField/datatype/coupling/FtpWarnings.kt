@@ -28,7 +28,8 @@ class RideFtpStats() {
         state.ring.forEachIndexed { i, v -> if (i < WINDOW) ring[i] = v }
     }
 
-    fun state() = RideFtpStatsState(pedalTicks, pedalBelow, best20, contiguous, sum, ring.toList())
+    // Slots past `contiguous` are overwritten before they are read: only the first min(contiguous, WINDOW) are saved.
+    fun state() = RideFtpStatsState(pedalTicks, pedalBelow, best20, contiguous, sum, ring.copyOf(minOf(contiguous, WINDOW)).toList())
 
     fun onDataTick(watts: Double, belowFloor: Boolean) {
         if (watts > 0) { pedalTicks++; if (belowFloor) pedalBelow++ }

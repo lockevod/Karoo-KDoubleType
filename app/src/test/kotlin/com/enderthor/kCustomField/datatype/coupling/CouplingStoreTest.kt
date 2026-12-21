@@ -350,4 +350,30 @@ class CouplingStoreTest {
         assertFalse("s1" in ids())
         assertTrue(cpFiles().isEmpty())
     }
+
+    // The open session's own checkpoint is skipped by name: never read, so never quarantined.
+    @Test fun openSessionCheckpointIsNotRead() {
+        val s = store()
+        s.writeCheckpoint(cp("open"))
+        val own = File(dir(), "checkpoint-open.json").also { it.writeText("{bad") }
+        s.closeLeftovers()
+        assertTrue(s.pendingCheckpoints().isEmpty())
+        assertTrue(own.exists())
+        assertEquals(0, dir().list()!!.count { ".corrupt-" in it })
+    }
+
+    // A closed leftover whose delete fails is not read again on every sweep.
+    @Test fun undeletableClosedLeftoverIsNotReread() {
+        val f = File(dir(), "checkpoint-x.json")
+        f.writeText(Json.encodeToString(Checkpoint.serializer(), cp("x")))
+        fun flag(v: String) = ProcessBuilder("chflags", v, f.path).start().waitFor() == 0
+        assumeTrue(flag("uchg"))
+        try {
+            val s = store()
+            s.closeLeftovers()
+            assertEquals(listOf("x"), ids())
+            assertTrue(f.exists())
+            assertTrue(s.pendingCheckpoints().isEmpty())
+        } finally { flag("nouchg") }
+    }
 }

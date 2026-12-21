@@ -36,4 +36,27 @@ class FtpWarningsTest {
         assertEquals(a.best20, b.best20)
         assertTrue(b.best20 != null)
     }
+
+    // Only the slots that can still be read are saved; restoring them gives the same best20 later on.
+    @Test fun statsStateKeepsOnlyLiveSlots() {
+        val a = RideFtpStats()
+        repeat(700) { a.onDataTick(150.0 + it % 7, false) }
+        assertEquals(700, a.state().ring.size)
+        repeat(800) { a.onDataTick(180.0 + it % 11, false) } // wrapped: 1500 contiguous
+        assertEquals(1200, a.state().ring.size)
+        val wrapped = RideFtpStats(a.state())
+        a.onBreak()
+        assertEquals(0, a.state().ring.size)
+        repeat(300) { a.onDataTick(240.0 + it % 5, false) }
+        assertEquals(300, a.state().ring.size)
+        val afterBreak = RideFtpStats(a.state())
+        repeat(1000) { a.onDataTick(250.0 + it % 13, false); afterBreak.onDataTick(250.0 + it % 13, false) }
+        assertEquals(a.best20, afterBreak.best20)
+
+        val ref = RideFtpStats()
+        repeat(700) { ref.onDataTick(150.0 + it % 7, false) }
+        repeat(800) { ref.onDataTick(180.0 + it % 11, false) }
+        repeat(900) { ref.onDataTick(300.0 - it % 17, false); wrapped.onDataTick(300.0 - it % 17, false) }
+        assertEquals(ref.best20, wrapped.best20)
+    }
 }

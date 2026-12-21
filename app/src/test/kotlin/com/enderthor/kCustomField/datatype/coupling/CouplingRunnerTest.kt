@@ -47,6 +47,17 @@ class CouplingRunnerTest {
         assertEquals(listOf(1000L, 2000L, 4000L, 8000L, 16000L, 30000L, 30000L), (0..6).map { b.nextDelayMs(timedOut = false) })
     }
 
+    // A silent sensor: three fast retries (a stalled working sensor recovers well inside 30 s), then 2..60 s.
+    @Test fun silentStreamBacksOffAfterThreeTimeouts() {
+        val b = RetryBackoff()
+        assertEquals(
+            listOf(1000L, 1000L, 1000L, 2000L, 4000L, 8000L, 16000L, 32000L, 60000L, 60000L),
+            (0..9).map { b.nextDelayMs(timedOut = true) },
+        )
+        b.onEmit()
+        assertEquals(1000L, b.nextDelayMs(timedOut = true))
+    }
+
     @Test fun timeoutRetriesAfterOneSecondWithoutGrowing() {
         val b = RetryBackoff()
         b.nextDelayMs(timedOut = false)
