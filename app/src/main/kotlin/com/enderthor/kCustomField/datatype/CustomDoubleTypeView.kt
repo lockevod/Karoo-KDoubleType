@@ -187,7 +187,9 @@ fun formatGhostGap(action: KarooAction, value: Double): String? = when (action) 
 fun ghostOrNumber(
     action: KarooAction, value: Double, isInt: Boolean, isTime: Boolean = false,
     isCivil: Boolean = false, isClimb: Boolean = false, thousandsSuffix: Char = 'k'
-): String = formatGhostGap(action, value) ?: formatNumber(truncateDistance(action, value, isInt, isClimb), isInt, isTime, isCivil, isClimb, thousandsSuffix)
+): String = formatGhostGap(action, value)
+    ?: (if (action == KarooAction.COUPLING) formatCoupling(value) else null)
+    ?: formatNumber(truncateDistance(action, value, isInt, isClimb), isInt, isTime, isCivil, isClimb, thousandsSuffix)
 
 // Distancia se TRUNCA a la precisión mostrada (como el campo nativo de Karoo): con redondeo,
 // 12.6 km salía "13" y el campo iba medio km por delante de lo recorrido. formatNumber luego

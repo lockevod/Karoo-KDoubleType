@@ -177,6 +177,7 @@ enum class KarooAction(val action: String, val label: String, val icon: Int, val
     VAM(DataType.Type.VERTICAL_SPEED, "VAM3s", R.drawable.ic_vam, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "none"),
     VO2MAX(DataType.dataTypeId("vo2", "VO2max"), "VO2max", R.drawable.ic_vo2max, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "none"),
     WPRIME_BALANCE(DataType.dataTypeId("WPRIME_BALANCE", "WPRIME_BALANCE"), "W Bal %", R.drawable.ic_battery_charging_60, R.color.hh_success_green_700, R.color.hh_success_green_400, "wprimeZones", "none"),
+    COUPLING(DataType.dataTypeId("coupling", "COUPLING"), "Coupling", R.drawable.ic_hr, R.color.hh_success_green_700, R.color.hh_success_green_400, "couplingZones", "none"),
     // Streams publicados por la extensión KPower (inter-extension, como KSafe/KGhost): si
     // KPower no está instalado, o no hay medidor habilitado / no se está grabando, el campo
     // queda en Searching/blank como cualquier sensor ausente. Cada DataPoint trae un único

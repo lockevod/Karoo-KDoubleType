@@ -36,6 +36,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import com.enderthor.kCustomField.datatype.coupling.CouplingHub
 import timber.log.Timber
 
 
@@ -550,6 +551,14 @@ fun KarooSystemService.getFieldFlow(
                             .timeout(STREAM_TIMEOUT.milliseconds)
                     }
 
+                    action.name == "COUPLING" ->
+                        // StateFlow never completes: no timeout needed
+                        CouplingHub.snapshot.map { s ->
+                            couplingStreamValue(s)?.let {
+                                StreamState.Streaming(DataPoint("COUPLING", mapOf(DataType.Field.SINGLE to it)))
+                            } ?: StreamState.Searching
+                        }.distinctUntilChanged()
+
                     action.name == "WPRIME_BALANCE" -> {
                         combine(
                             // onStart: sin medidor el stream de POWER puede no emitir nunca y el
@@ -774,6 +783,9 @@ fun updateFieldState(
 
     val colorZone = if ((kaction.zone in listOf("heartRateZones", "powerZones", "slopeZones")) && iszone) {
         getColorZone(context, kaction.zone, value, userProfile, isPaletteZwift)
+    } else if (kaction.zone == "couplingZones" && iszone) {
+        couplingBandColor(CouplingHub.snapshot.value)?.let { ColorProvider(Color(it), Color(it)) }
+            ?: ColorProvider(Color.White, Color.Black)
     } else if (shouldUseWPrimeZones) {
         getColorZone(context, kaction.zone, value, userProfile, isPaletteZwift)
     } else if( isPedalBalanceAction(kaction.name) && iszone && kaction.powerField)
