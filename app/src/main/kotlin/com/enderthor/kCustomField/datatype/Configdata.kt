@@ -467,3 +467,41 @@ val fieldSizeRanges = listOf(
     FieldSizeRange(FieldSize.LARGE, 16, 18),
     FieldSizeRange(FieldSize.EXTRA_LARGE, 19, Int.MAX_VALUE)
 )
+// Power / HR field settings. Names are KarooAction enum names (strings, so a renamed one cannot fail the decode).
+val DEFAULT_POWER_SECONDARIES = listOf("POWER30s", "POWER_NORMALIZED", "COUPLING")
+val DEFAULT_HR_SECONDARIES = listOf("AVERAGE_HR", "HRPERCENT", "COUPLING")
+
+@Serializable
+data class PowerFieldSettings(
+    val main: String = "POWER3s",
+    val secondaries: List<String> = DEFAULT_POWER_SECONDARIES,
+    val showWPrime: Boolean = true
+)
+
+@Serializable
+data class HrFieldSettings(val secondaries: List<String> = DEFAULT_HR_SECONDARIES)
+
+@Serializable
+data class PowerHrSettings(val power: PowerFieldSettings = PowerFieldSettings(), val hr: HrFieldSettings = HrFieldSettings())
+
+val POWER_MAIN_OPTIONS = listOf(KarooAction.POWER, KarooAction.POWER3s, KarooAction.POWER5s)
+val POWER_SECONDARY_OPTIONS = listOf(
+    KarooAction.POWER, KarooAction.POWER3s, KarooAction.POWER5s, KarooAction.POWER30s, KarooAction.POWER20m,
+    KarooAction.AVERAGE_POWER, KarooAction.POWER_LAP, KarooAction.POWER_NORMALIZED, KarooAction.IF,
+    KarooAction.TSS, KarooAction.WPRIME_BALANCE, KarooAction.COUPLING
+)
+val HR_SECONDARY_OPTIONS = listOf(KarooAction.AVERAGE_HR, KarooAction.HRPERCENT, KarooAction.HR_ZONE, KarooAction.COUPLING)
+
+/** Exactly 3 names, each allowed or replaced by the default at its position. */
+private fun sanitizeSecondaries(names: List<String>, allowed: List<KarooAction>, defaults: List<String>): List<String> {
+    val ok = allowed.map { it.name }.toSet()
+    return List(3) { i -> names.getOrNull(i)?.takeIf { it in ok } ?: defaults[i] }
+}
+
+fun PowerHrSettings.sanitized() = PowerHrSettings(
+    power = power.copy(
+        main = if (POWER_MAIN_OPTIONS.any { it.name == power.main }) power.main else PowerFieldSettings().main,
+        secondaries = sanitizeSecondaries(power.secondaries, POWER_SECONDARY_OPTIONS, DEFAULT_POWER_SECONDARIES)
+    ),
+    hr = hr.copy(secondaries = sanitizeSecondaries(hr.secondaries, HR_SECONDARY_OPTIONS, DEFAULT_HR_SECONDARIES))
+)

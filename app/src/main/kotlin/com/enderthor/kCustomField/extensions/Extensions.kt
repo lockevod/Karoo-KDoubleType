@@ -16,6 +16,8 @@ import com.enderthor.kCustomField.datatype.ClimbProfileSettings
 import com.enderthor.kCustomField.datatype.defaultClimbProfileSettings
 import com.enderthor.kCustomField.datatype.padClimbProfileSettings
 import com.enderthor.kCustomField.datatype.GeneralSettings
+import com.enderthor.kCustomField.datatype.PowerHrSettings
+import com.enderthor.kCustomField.datatype.sanitized
 import com.enderthor.kCustomField.datatype.OneFieldSettings
 import com.enderthor.kCustomField.datatype.SmartFieldSettings
 import com.enderthor.kCustomField.datatype.defaultClimbFieldSettings
@@ -73,6 +75,7 @@ val doublefieldKey = stringPreferencesKey("doublefieldsettings")
 val sextuplefieldKey = stringPreferencesKey("sextuplefieldsettings")
 val triplefieldKey = stringPreferencesKey("triplefieldsettings")
 val carouselKey = stringPreferencesKey("carouselsettings")
+val powerHrKey = stringPreferencesKey("powerhrsettings")
 val climbProfileKey = stringPreferencesKey("climbprofilesettings")
 val onefieldKey = stringPreferencesKey("onefieldsettings")
 val smartfieldKey = stringPreferencesKey("smartfieldsettings")
@@ -432,6 +435,25 @@ fun Context.streamClimbProfileSettings(): Flow<List<ClimbProfileSettings>> {
         } catch (e: Throwable) {
             Timber.tag("KarooDualTypeExtension").e(e, "Failed to read climb profile settings")
             padClimbProfileSettings(emptyList())
+        }
+    }.distinctUntilChanged()
+}
+
+
+suspend fun savePowerHrSettings(context: Context, s: PowerHrSettings) {
+    context.dataStore.edit { t ->
+        t[powerHrKey] = jsonPersist.encodeToString(s.sanitized())
+    }
+}
+
+fun Context.streamPowerHrSettings(): Flow<PowerHrSettings> {
+    return dataStore.data.map { settingsJson ->
+        try {
+            settingsJson[powerHrKey]?.let { jsonWithUnknownKeys.decodeFromString<PowerHrSettings>(it) }
+                ?.sanitized() ?: PowerHrSettings()
+        } catch (e: Throwable) {
+            Timber.tag("KarooDualTypeExtension").e(e, "Failed to read power/HR settings")
+            PowerHrSettings()
         }
     }.distinctUntilChanged()
 }
