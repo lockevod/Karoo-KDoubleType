@@ -1,6 +1,6 @@
 # KDouble Field Extension
 
-KDoubleType allows you to use custom fields with double types (HR, Power, etc.), plus a carousel that shows your fields one at a time and a graphical climb profile.
+KDoubleType allows you to use custom fields with double types (HR, Power, etc.), plus a carousel that shows your fields one at a time, a graphical climb profile, graphical power and heart-rate fields, and a Coupling metric.
 
 ## Requirements
 - Karoo (tested on latest firmware) with version 1.527 or later
@@ -30,7 +30,8 @@ KDoubleType allows you to use custom fields with double types (HR, Power, etc.),
 | **KSextuple** (×3) | 1 slot (large) | Six metrics in a 2×3 grid — ideal for a single full-width slot |
 | **Smart Climb** (×1) | 1 slot | Adaptive climb field: 4 standard metrics + 1 smart center that switches between start-of-climb / on-climb metrics |
 | **Climb profile** (×2) | 1 slot | Graphical elevation profile: the climb you are on, or the rest of the route when off a climb, with a configurable metric strip underneath |
-| **Carousel** (×2) | 1 slot | Shows one of your configured fields (Double, Triple, Rolling, Sextuple, Smart Climb or Climb profile) at a time; tap to switch views |
+| **Power** (×1) and **HR** (×1) | 1 slot | Graphical power and heart-rate fields with a main value and three secondary metrics you choose |
+| **Carousel** (×2) | 1 slot | Shows one of your configured fields (Double, Triple, Rolling, Sextuple, Smart Climb, Climb profile, Power or HR) at a time; tap to switch views |
 | **Bell** (×1) | action | Tap-to-buzz action field |
 
 ## Instructions
@@ -43,6 +44,7 @@ KDoubleType allows you to use custom fields with double types (HR, Power, etc.),
 - **Smart Climb field**: designed for the Karoo map page (1×2 large space). Displays 4 configurable metrics plus a smart center panel that shows a *start-of-climb* metric by default and automatically switches to an *on-climb* metric (e.g. distance-to-top) when a climb is detected. The field respects the reduced slot size inside the Karoo climber screen.
 - **Climb profile field**: a graphic of the elevation ahead, coloured by grade like the Grade field. On a climb it shows that climb; off a climb it shows the rest of the route (optional). Below the graphic is a strip of 3 metrics you choose. It needs a route loaded on the Karoo (it shows "No route" otherwise), and the strip is hidden when the slot is too small. It also works inside a Carousel.
 - **Carousel field**: one slot that swaps between up to 4 of the fields you have already configured (Double, Triple, Rolling, Sextuple, Smart Climb, Climb profile), so you can fit more data on the map page. Tap anywhere on the field to show the next view. Optionally it advances by itself every 5–30 s. Bell and other carousels can't be added.
+- **Power and HR fields**: graphical fields for power and heart rate. Pick the main value and three secondary metrics for each in the Especiales tab. Coupling is one of the secondary choices. They also work inside a Carousel.
 - **Bell field**: emulates a bell sound using the Karoo buzzer. Sound must be enabled on the device.
 - **W′ Balance field**: tracks your anaerobic energy reserve in real-time based on power output above Critical Power (CP).
 
@@ -58,8 +60,8 @@ KDoubleType allows you to use custom fields with double types (HR, Power, etc.),
 - **Rolling fields** — *Extra Time* option: when enabled the first metric gets 3× the display time of the others.
 - **Headwind field**: reads data from the [timklge Headwind extension](https://github.com/timklge?tab=repositories). You must install and configure that app separately, and also add its headwind field to the same profile.
 - **Show KPower / Show KGhost fields** (General tab): toggles whether the KPower (`KPW…`) and KGhost (`Ghost…`) metrics appear in the field pickers. Both default ON; turn one OFF to declutter the pickers if you don't use that extension. Existing configured fields are left untouched.
-- **Climb profile**: configure it in the Climb tab (Subida in Spanish). Choose the block length (100 or 200 m), the 3 strip metrics, and whether to show the rest of the route when you are not on a climb. Two fields are available.
-- **Carousel**: configure it in the Carousel tab. Pick the views (they are your existing fields, so set those up first) and, if you want, an automatic advance time. Two carousels are available.
+- **Climb profile**: configure it in the Especiales tab (climb section). Choose the block length (100 or 200 m), the 3 strip metrics, and whether to show the rest of the route when you are not on a climb. Two fields are available.
+- **Carousel**: configure it in the Especiales tab. Pick the views (they are your existing fields, so set those up first) and, if you want, an automatic advance time. Two carousels are available.
 - **Sextuple fields** have 6 independently configurable metric slots. Each of the 3 sextuple field instances (One / Two / Three) stores its own configuration.
 
 ### W′ Balance Configuration
@@ -81,6 +83,23 @@ Configure your W′ Balance parameters in the **W′BAL** tab:
 **Manual testing:**
 - Perform 3-minute and 12-minute all-out efforts on separate days and use the calculators above.
 - A 20-minute FTP test result can be used as an approximation for CP.
+
+## Coupling
+
+Coupling tells you how your heart rate compares with what is normal for you at the power you are riding. It is a metric you can pick in any field (and as a secondary metric in the Power and HR fields). It needs a power meter and a heart-rate strap.
+
+- **+6 %**: your heart rate is 6 % above what is normal for you at this power. It is costing you more than usual.
+- **−4 %**: 4 % below normal. You are going better than usual.
+- **cal**: still calibrating. Until it has learned enough from your rides, it compares you against a profile built from your zones.
+- Colour (when zone colouring is on) only appears once it is personalised to you.
+- It learns separately for indoor and outdoor ride profiles, so a trainer session does not distort your road numbers.
+- It may also warn you when your FTP looks too high or too low compared with your rides.
+
+Limitations: heat and deep fatigue also raise heart rate, so a high value is not always a fitness problem. It has been validated on one rider only. A ride split by an app restart counts as two rides for learning.
+
+## Especiales tab
+
+The **Especiales** tab replaces the old Carousel and Climb tabs. It holds the settings for the Carousel, Climb profile, Power and HR fields, plus a Coupling card showing its live status (calibrating or personalised, per indoor/outdoor) with a reset for each type.
 
 ## Fields from other extensions (KSafe, KGhost & KPower)
 
