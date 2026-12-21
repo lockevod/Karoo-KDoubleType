@@ -6,6 +6,7 @@ import com.enderthor.kCustomField.datatype.coupling.DisplayState
 import io.hammerhead.karooext.models.UserProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PowerHrLayoutTest {
@@ -82,5 +83,13 @@ class PowerHrLayoutTest {
         val v = convertValue(io.hammerhead.karooext.models.StreamState.Streaming(dp), "none",
             UserProfile.PreferredUnit.UnitType.METRIC, KarooAction.COUPLING.action)
         assertEquals(7.0, v, 0.0)
+    }
+
+    @Test fun `main font fits the row and grows with height`() {
+        val narrow = mainFontSp(150f, 120f, 4, 1, 12f)
+        // 4 bold digits + unit + pill must fit in 150 dp
+        assertTrue(4 * 0.62f * narrow + 2 * 0.6f * 12f + (2 * 0.62f * 12f + 16f) + 8f <= 150f + 0.01f)
+        assertTrue(mainFontSp(400f, 200f, 3, 3, 14f) > mainFontSp(400f, 100f, 3, 3, 14f))
+        assertEquals(16f, mainFontSp(20f, 20f, 4, 1, 12f), 0f)
     }
 }

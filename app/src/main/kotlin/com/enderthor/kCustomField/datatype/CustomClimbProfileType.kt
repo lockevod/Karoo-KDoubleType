@@ -428,8 +428,8 @@ class CustomClimbProfileType(
         }
         val general = cfg?.general ?: GeneralSettings()
         val profileDp = geom.profileH / geom.density
-        val big = (profileDp * 0.28f).coerceIn(16f, 34f)
-        val small = (big * 0.5f).coerceIn(11f, 18f)
+        val big = (profileDp * 0.32f).coerceIn(18f, 40f)
+        val small = (big * 0.6f).coerceIn(13f, 22f)
         val message = when (frame.mode) {
             ProfileMode.NO_ROUTE -> context.getString(R.string.climb_profile_no_route)
             ProfileMode.LOADING -> context.getString(R.string.climb_profile_loading)
@@ -450,12 +450,14 @@ class CustomClimbProfileType(
                         }
                         Row(modifier = GlanceModifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 2.dp)) {
                             Column(modifier = GlanceModifier.defaultWeight()) {
+                                Column(modifier = GlanceModifier.background(OVERLAY_BACK).padding(horizontal = 3.dp)) {
                                 Text(frame.overlay.grade, maxLines = 1,
                                     style = TextStyle(color = gradeColor, fontSize = big.sp, fontWeight = FontWeight.Bold))
                                 if (!geom.small) Text(frame.overlay.vam, maxLines = 1, style = TextStyle(color = white, fontSize = small.sp))
+                                }
                             }
                             if (message == null) {
-                                Column(horizontalAlignment = Alignment.End) {
+                                Column(modifier = GlanceModifier.background(OVERLAY_BACK).padding(horizontal = 3.dp), horizontalAlignment = Alignment.End) {
                                     Text(frame.overlay.next, maxLines = 1,
                                         style = TextStyle(color = white, fontSize = small.sp, fontWeight = FontWeight.Bold))
                                     if (!geom.small) {
@@ -485,6 +487,8 @@ class CustomClimbProfileType(
     }
 
     private companion object {
+        /** Translucent black behind the overlay text: white text stays readable over light profile colours. */
+        val OVERLAY_BACK = Color(0x99000000.toInt())
         val PREVIEW_GRADES = listOf(4.0, 6.0, 7.5, 9.0, 6.5, 11.0, 8.0, 12.5, 7.0, 5.0)
         val PREVIEW_STRIP = listOf(245.0, 152.0, 88.0)
     }

@@ -54,6 +54,16 @@ fun markerFraction(value: Double?, zones: List<UserProfile.Zone>): Float? {
 fun markerOffset(fraction: Float, innerW: Float, markerW: Float): Float =
     (fraction * innerW - markerW / 2).coerceIn(0f, max(0f, innerW - markerW))
 
+/**
+ * Main value font (sp), as large as the height allows but never wider than the row: [mainChars] digits,
+ * the unit and the zone pill must fit in [wDp] (bold digits ≈ 0.62 em, small text ≈ 0.6 em).
+ */
+fun mainFontSp(wDp: Float, hDp: Float, mainChars: Int, unitChars: Int, small: Float): Float {
+    val side = (unitChars + 1) * 0.6f * small + (2 * 0.62f * small + 16f) + 8f
+    val byWidth = (wDp - side) / (mainChars * 0.62f)
+    return minOf(hDp * 0.36f, byWidth).coerceIn(16f, 64f)
+}
+
 /** Coupling presentation: "+3 %", "+3 % cal" while calibrating, "--" without a value; " FTP?" is appended (even to "--") when the FTP looks wrong. */
 fun couplingText(s: CouplingSnapshot): String {
     val p = s.percent
@@ -110,7 +120,7 @@ data class PowerHrFrame(
 
 private val WHITE = ColorProvider(Color.White)
 private val GREY = ColorProvider(Color(0xFF9E9E9E.toInt()))
-private val TRACK = Color(0xFF333333.toInt())
+private val TRACK = Color(0xFF5A5A5A.toInt())
 
 /** Style A: value + unit and zone pill, zone bar with marker, optional W′ battery, strip of secondaries. */
 @Composable
@@ -119,9 +129,10 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
     val wDp = widthPx / d
     val hDp = heightPx / d
     val pad = 4f
-    val big = (hDp * 0.28f).coerceIn(18f, 44f)
-    val small = (big * 0.4f).coerceIn(10f, 16f)
-    val cellValue = (hDp * 0.14f).coerceIn(12f, 24f)
+    val small = (hDp * 0.09f).coerceIn(11f, 18f)
+    // Fixed digit count per field (4 for watts, 3 for bpm) so the size does not jump with the value.
+    val big = mainFontSp(wDp - 2 * pad, hDp, if (frame.unit == "W") 4 else 3, frame.unit.length, small)
+    val cellValue = (hDp * 0.15f).coerceIn(13f, 26f)
     val barH = (hDp * 0.07f).coerceIn(4f, 10f)
     val innerW = (wDp - 2 * pad).coerceAtLeast(1f)
     val markerW = 3f / d
@@ -154,17 +165,20 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
             }
         }
         if (frame.showWPrime) {
-            val labelW = small * 2f
-            val pctW = small * 3f
+            // Label and value in bold white, a lighter track and a taller bar: readable on black.
+            val wpH = (hDp * 0.09f).coerceIn(6f, 14f)
+            val labelW = small * 1.8f
+            val pctW = small * 3.4f // "100%" plus margin
             val trackW = (innerW - labelW - pctW).coerceAtLeast(1f)
             Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("W′", maxLines = 1, modifier = GlanceModifier.width(labelW.dp), style = TextStyle(color = GREY, fontSize = small.sp))
-                Box(modifier = GlanceModifier.width(trackW.dp).height(barH.dp).background(TRACK)) {
+                Text("W′", maxLines = 1, modifier = GlanceModifier.width(labelW.dp),
+                    style = TextStyle(color = WHITE, fontSize = small.sp, fontWeight = FontWeight.Bold))
+                Box(modifier = GlanceModifier.width(trackW.dp).height(wpH.dp).background(TRACK)) {
                     val fill = ((frame.wprime ?: 0).coerceIn(0, 100) / 100f) * trackW
                     if (fill > 0f) Box(modifier = GlanceModifier.width(fill.dp).fillMaxHeight().background(Color(frame.wprimeColor))) {}
                 }
-                Text(frame.wprime?.let { " $it %" } ?: " --", maxLines = 1, modifier = GlanceModifier.width(pctW.dp),
-                    style = TextStyle(color = WHITE, fontSize = small.sp))
+                Text(frame.wprime?.let { "$it%" } ?: "--", maxLines = 1, modifier = GlanceModifier.width(pctW.dp).padding(start = 4.dp),
+                    style = TextStyle(color = WHITE, fontSize = small.sp, fontWeight = FontWeight.Bold))
             }
         }
         Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 2.dp)) {
