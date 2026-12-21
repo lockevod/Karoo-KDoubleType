@@ -223,7 +223,8 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
     @Composable
     fun WPrime(width: Float) {
         val wpH = (hDp * 0.1f).coerceIn(8f, 14f)
-        val pctSp = (small * 1.5f).coerceAtMost(cellValue) // the percentage was too small to read
+        // Beside the value (wide slots) the column has height to spare: a larger percentage there.
+        val pctSp = (small * (if (wide) 1.9f else 1.5f)).coerceAtMost(cellValue)
         val labelW = pctSp * 1.4f
         val pctW = pctSp * 2.9f // "100%" with room for the wider Karoo 2 font
         val trackW = (width - labelW - pctW).coerceAtLeast(1f)
