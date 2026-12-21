@@ -10,8 +10,10 @@ class CarouselTapReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val n = intent.getIntExtra(EXTRA_CAROUSEL, -1)
         if (n < 0) return
-        CarouselState.step(n, 1)
-        com.enderthor.kCustomField.Diag.carousel { "TAP #$n -> index ${CarouselState.index(n).value}" }
+        val stepped = CarouselState.tap(n, android.os.SystemClock.elapsedRealtime())
+        com.enderthor.kCustomField.Diag.carousel {
+            if (stepped) "TAP #$n -> index ${CarouselState.index(n).value}" else "TAP #$n ignored (re-tap within ${CarouselState.TAP_GUARD_MS} ms)"
+        }
     }
 
     companion object {

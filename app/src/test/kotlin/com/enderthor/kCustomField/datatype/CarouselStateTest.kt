@@ -79,4 +79,13 @@ class CarouselStateTest {
         assertEquals(Delay.RETRY_SHORT.time * 2, carouselRetryDelayMs(1))
         assertEquals(30_000L, carouselRetryDelayMs(50))
     }
+
+    @Test fun reTapWithinGuardIsIgnored() {
+        CarouselState.setCount(0, 4)
+        org.junit.Assert.assertTrue(CarouselState.tap(0, 10_000))
+        org.junit.Assert.assertFalse(CarouselState.tap(0, 10_800)) // 0.8 s later: still switching
+        assertEquals(1, CarouselState.index(0).value)
+        org.junit.Assert.assertTrue(CarouselState.tap(0, 11_300)) // 1.3 s after the accepted tap
+        assertEquals(2, CarouselState.index(0).value)
+    }
 }
