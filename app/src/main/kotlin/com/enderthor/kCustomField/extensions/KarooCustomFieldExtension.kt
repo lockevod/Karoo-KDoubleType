@@ -34,6 +34,7 @@ import com.enderthor.kCustomField.datatype.CustomSextupleType
 import com.enderthor.kCustomField.datatype.CustomTripleType
 import com.enderthor.kCustomField.datatype.CustomRollingType
 import com.enderthor.kCustomField.datatype.SinkView
+import com.enderthor.kCustomField.datatype.coupling.CouplingRunner
 
 
 import timber.log.Timber
@@ -109,6 +110,7 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
                 .catch { e -> Timber.e(e, "CLIMBPROFILE navigation stream stopped") }
                 .collect { navigationState.value = it }
         }
+        CouplingRunner(karooSystem, filesDir).start(serviceScope)
 
         Timber.d("Service KDouble created")
         karooSystem.connect { connected ->
@@ -119,7 +121,7 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
     }
 
     override fun onDestroy() {
-        serviceScope.cancel() // awaitClose removes the navigation consumer
+        serviceScope.cancel() // awaitClose removes the navigation and coupling consumers
         karooSystem.disconnect()
         super.onDestroy()
     }

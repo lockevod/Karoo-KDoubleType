@@ -33,9 +33,11 @@ import com.enderthor.kCustomField.datatype.RollingTime
 import com.enderthor.kCustomField.datatype.defaultRollingTimes
 
 import io.hammerhead.karooext.KarooSystemService
+import io.hammerhead.karooext.models.ActiveRideProfile
 import io.hammerhead.karooext.models.KarooEvent
 import io.hammerhead.karooext.models.OnNavigationState
 import io.hammerhead.karooext.models.OnStreamState
+import io.hammerhead.karooext.models.RideState
 import io.hammerhead.karooext.models.StreamState
 import io.hammerhead.karooext.models.UserProfile
 
@@ -347,6 +349,24 @@ fun KarooSystemService.streamNavigationState(): Flow<OnNavigationState.Navigatio
         onError = { msg -> close(IllegalStateException("navigation stream error: $msg")) },
         onComplete = { close(IllegalStateException("navigation stream completed")) },
     ) { event -> trySend(event.state) }
+    awaitClose { removeConsumer(listenerId) }
+}.buffer(Channel.CONFLATED)
+
+/** Ride state, one consumer per collection; terminals close the flow so the caller's retryWhen re-subscribes. Not conflated: every transition matters. */
+fun KarooSystemService.streamRideState(): Flow<RideState> = callbackFlow {
+    val listenerId = addConsumer<RideState>(
+        onError = { msg -> close(IllegalStateException("ride state stream error: $msg")) },
+        onComplete = { close(IllegalStateException("ride state stream completed")) },
+    ) { event -> trySend(event) }
+    awaitClose { removeConsumer(listenerId) }
+}
+
+/** Active ride profile, same shape as [streamNavigationState]. */
+fun KarooSystemService.streamActiveRideProfile(): Flow<ActiveRideProfile> = callbackFlow {
+    val listenerId = addConsumer<ActiveRideProfile>(
+        onError = { msg -> close(IllegalStateException("ride profile stream error: $msg")) },
+        onComplete = { close(IllegalStateException("ride profile stream completed")) },
+    ) { event -> trySend(event) }
     awaitClose { removeConsumer(listenerId) }
 }.buffer(Channel.CONFLATED)
 

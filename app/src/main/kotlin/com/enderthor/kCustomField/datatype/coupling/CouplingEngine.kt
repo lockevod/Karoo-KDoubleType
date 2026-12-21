@@ -183,6 +183,9 @@ class CouplingEngine(
 
     fun retainExpiryMono(): Long? = retainExpiry.takeIf { it != NONE }
 
+    /** The store's history of a type was reset outside the engine: refresh the published status. */
+    fun onHistoryReset() = refreshStatus()
+
     private fun tryOpen(nowMono: Long) {
         val fromIdle = pendingOpen ?: return
         val p = profile ?: return
