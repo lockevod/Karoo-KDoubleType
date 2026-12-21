@@ -118,9 +118,10 @@ data class PowerHrFrame(
     val cells: List<PowerHrCell>,
 )
 
-private val WHITE = ColorProvider(Color.White)
-private val GREY = ColorProvider(Color(0xFF9E9E9E.toInt()))
-private val TRACK = Color(0xFF5A5A5A.toInt())
+// Day/night pairs, resolved by the Karoo when it draws the field (follows its light/dark theme).
+private val TEXT = TextDayNight
+private val GREY = androidx.glance.color.ColorProvider(day = Color(0xFF616161.toInt()), night = Color(0xFF9E9E9E.toInt()))
+private val TRACK = androidx.glance.color.ColorProvider(day = Color(0xFFCFCFCF.toInt()), night = Color(0xFF5A5A5A.toInt()))
 
 /** Style A: value + unit and zone pill, zone bar with marker, optional W′ battery, strip of secondaries. */
 @Composable
@@ -137,9 +138,9 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
     val innerW = (wDp - 2 * pad).coerceAtLeast(1f)
     val markerW = 3f / d
 
-    Column(modifier = GlanceModifier.fillMaxSize().background(Color.Black).padding(horizontal = pad.dp, vertical = 2.dp)) {
+    Column(modifier = GlanceModifier.fillMaxSize().padding(horizontal = pad.dp, vertical = 2.dp)) {
         Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-            Text(frame.main, maxLines = 1, style = TextStyle(color = WHITE, fontSize = big.sp, fontWeight = FontWeight.Bold))
+            Text(frame.main, maxLines = 1, style = TextStyle(color = TEXT, fontSize = big.sp, fontWeight = FontWeight.Bold))
             Text(" ${frame.unit}", maxLines = 1, style = TextStyle(color = GREY, fontSize = small.sp))
             Spacer(modifier = GlanceModifier.defaultWeight())
             if (frame.zoneLabel != null && frame.zoneColor != null) {
@@ -159,26 +160,26 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
                 frame.marker?.let { f ->
                     Row(modifier = GlanceModifier.fillMaxSize()) {
                         Spacer(modifier = GlanceModifier.width(markerOffset(f, innerW, markerW).dp))
-                        Box(modifier = GlanceModifier.width(markerW.dp).fillMaxHeight().background(Color.White)) {}
+                        Box(modifier = GlanceModifier.width(markerW.dp).fillMaxHeight().background(TEXT)) {}
                     }
                 }
             }
         }
         if (frame.showWPrime) {
-            // Label and value in bold white, a lighter track and a taller bar: readable on black.
+            // Label and value in bold, a contrasting track and a taller bar: readable on both themes.
             val wpH = (hDp * 0.09f).coerceIn(6f, 14f)
             val labelW = small * 1.8f
             val pctW = small * 3.4f // "100%" plus margin
             val trackW = (innerW - labelW - pctW).coerceAtLeast(1f)
             Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("W′", maxLines = 1, modifier = GlanceModifier.width(labelW.dp),
-                    style = TextStyle(color = WHITE, fontSize = small.sp, fontWeight = FontWeight.Bold))
+                    style = TextStyle(color = TEXT, fontSize = small.sp, fontWeight = FontWeight.Bold))
                 Box(modifier = GlanceModifier.width(trackW.dp).height(wpH.dp).background(TRACK)) {
                     val fill = ((frame.wprime ?: 0).coerceIn(0, 100) / 100f) * trackW
                     if (fill > 0f) Box(modifier = GlanceModifier.width(fill.dp).fillMaxHeight().background(Color(frame.wprimeColor))) {}
                 }
                 Text(frame.wprime?.let { "$it%" } ?: "--", maxLines = 1, modifier = GlanceModifier.width(pctW.dp).padding(start = 4.dp),
-                    style = TextStyle(color = WHITE, fontSize = small.sp, fontWeight = FontWeight.Bold))
+                    style = TextStyle(color = TEXT, fontSize = small.sp, fontWeight = FontWeight.Bold))
             }
         }
         Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 2.dp)) {
@@ -186,7 +187,7 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
                 Column(modifier = GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(c.label, maxLines = 1, style = TextStyle(color = GREY, fontSize = small.sp))
                     Text(c.text, maxLines = 1, style = TextStyle(
-                        color = c.color?.let { ColorProvider(Color(it)) } ?: WHITE,
+                        color = c.color?.let { ColorProvider(Color(it)) } ?: TEXT,
                         fontSize = cellValue.sp, fontWeight = FontWeight.Bold,
                     ))
                 }

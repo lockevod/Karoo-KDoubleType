@@ -43,7 +43,8 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
         var bmp = bitmaps[idx]
         if (bmp == null || bmp.width != widthPx || bmp.height != heightPx) {
             // never recycle: a pending RemoteViews may still parcel the old bitmap; GC frees it
-            bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.RGB_565)
+            // ARGB: a transparent background lets the Karoo's light/dark field background show through
+            bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
             bitmaps[idx] = bmp
             canvases[idx] = Canvas(bmp)
         }
@@ -52,7 +53,7 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
         for (z in Zone.entries) zoneColors[z.ordinal] = ContextCompat.getColor(context, z.colorResource)
         val fallback = ContextCompat.getColor(context, R.color.zone7)
 
-        c.drawColor(Color.BLACK)
+        c.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
         val span = window.toM - window.fromM
         val h = heightPx.toFloat()
         val w = widthPx.toFloat()
@@ -93,10 +94,9 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
         if (nextBlock != null) {
             val nb = window.blocks.firstOrNull { kotlin.math.abs(it.startM - (window.posM + nextBlock.metresUntil)) < 0.5 }
             if (nb != null) {
-                stroke.color = Color.WHITE
-                stroke.strokeWidth = h * 0.012f + 1f
                 stroke.pathEffect = DASH
-                c.drawRect(xOf(nb.startM), 1f, xOf(nb.startM + nb.lengthM), h - 1f, stroke)
+                // black under white: visible on both the light and the dark background
+                outlined(h * 0.012f + 1f) { c.drawRect(xOf(nb.startM), 1f, xOf(nb.startM + nb.lengthM), h - 1f, stroke) }
                 stroke.pathEffect = null
             }
         }
@@ -107,9 +107,7 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
             ?: if (window.posM < window.blocks.first().startM) window.blocks.first() else window.blocks.last()
         val my = yOf(rb.elevStartM + rb.grade * (window.posM - rb.startM) / 100.0).coerceIn(0f, h)
         val r = h * 0.045f + 2f
-        stroke.strokeWidth = h * 0.012f + 1f
-        stroke.color = Color.WHITE; stroke.alpha = alpha
-        c.drawLine(mx, 0f, mx, h, stroke)
+        outlined(h * 0.012f + 1f, alpha) { c.drawLine(mx, 0f, mx, h, stroke) }
         fill.color = Color.WHITE; fill.alpha = alpha
         c.drawCircle(mx, my, r, fill)
         stroke.color = Color.BLACK; stroke.alpha = alpha; stroke.strokeWidth = r * 0.4f
@@ -117,6 +115,14 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
         stroke.alpha = 255
         current = idx
         return bmp
+    }
+
+    /** Draws [draw] twice with [stroke]: a wider black pass, then white on top. */
+    private inline fun outlined(width: Float, alpha: Int = 255, draw: () -> Unit) {
+        stroke.color = Color.BLACK; stroke.alpha = alpha; stroke.strokeWidth = width * 2.2f
+        draw()
+        stroke.color = Color.WHITE; stroke.alpha = alpha; stroke.strokeWidth = width
+        draw()
     }
 
     private inline fun drawBlock(

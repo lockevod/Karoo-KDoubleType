@@ -403,7 +403,7 @@ class CustomClimbProfileType(
         previewActions: List<KarooAction>? = null,
     ): RemoteViews {
         val cfg = frame.cfg
-        val white = ColorProvider(Color.White)
+        val white = TextDayNight // day/night text, like the other KDouble fields
         val gradeColor = if (cfg != null && frame.grade != null)
             getColorZone(context, "slopeZones", frame.grade, cfg.profile, cfg.general.ispalettezwift) else white
         // Strip cells: same formatting and colours as the triple field's small cells.
@@ -440,7 +440,7 @@ class CustomClimbProfileType(
 
         return withContext(Dispatchers.Main) {
             glance.compose(context, DpSize.Unspecified) {
-                Column(modifier = GlanceModifier.fillMaxSize().background(Color.Black)) {
+                Column(modifier = GlanceModifier.fillMaxSize()) {
                     Box(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
                         if (bitmap != null) {
                             Image(
@@ -487,8 +487,8 @@ class CustomClimbProfileType(
     }
 
     private companion object {
-        /** Translucent black behind the overlay text: white text stays readable over light profile colours. */
-        val OVERLAY_BACK = Color(0x99000000.toInt())
+        /** Translucent field background behind the overlay text, so it reads over the coloured profile. */
+        val OVERLAY_BACK = androidx.glance.color.ColorProvider(day = Color(0x99FFFFFF.toInt()), night = Color(0x99000000.toInt()))
         val PREVIEW_GRADES = listOf(4.0, 6.0, 7.5, 9.0, 6.5, 11.0, 8.0, 12.5, 7.0, 5.0)
         val PREVIEW_STRIP = listOf(245.0, 152.0, 88.0)
     }
