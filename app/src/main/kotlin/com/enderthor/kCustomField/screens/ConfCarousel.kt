@@ -13,12 +13,21 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.enderthor.kCustomField.R
 import com.enderthor.kCustomField.datatype.*
-import com.enderthor.kCustomField.extensions.saveCarouselSettings
-import com.enderthor.kCustomField.extensions.streamCarouselSettings
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import com.enderthor.kCustomField.extensions.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -61,33 +70,36 @@ fun CarouselCard(ctx: Context, index: Int) {
         settings.getOrNull(index)?.let { c = it.copy(views = filterCarouselViews(it.views)) }
     }
 
+    var sources by remember { mutableStateOf(CarouselSources()) }
+    var picking by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        sources = CarouselSources(
+            double = ctx.streamDoubleFieldSettings().first(),
+            triple = ctx.streamTripleFieldSettings().first(),
+            sextuple = ctx.streamSextupleFieldSettings().first(),
+            rolling = ctx.streamOneFieldSettings().first(),
+            climb = ctx.streamClimbFieldSettings().first(),
+            climbProfile = ctx.streamClimbProfileSettings().first(),
+            powerHr = ctx.streamPowerHrSettings().first(),
+        )
+    }
+
     val offLabel = stringResource(R.string.carousel_auto_off)
     val timeChoices = listOf(carouselOffTime) + defaultRollingTimes
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Tap order = carousel order; tap a selected field again to remove it.
-        fun toggle(id: String) {
-            c = c.copy(views = if (id in c.views) c.views - id else if (c.views.size < CAROUSEL_MAX_VIEWS) c.views + id else c.views)
-        }
-        Text(stringResource(R.string.carousel_pick_help))
-        CAROUSEL_GROUPS.forEach { (label, ids) ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(label), modifier = Modifier.weight(1.3f))
-                ids.forEachIndexed { i, id -> ViewButton("${i + 1}", id, c.views, Modifier.weight(1f)) { toggle(id) } }
+        c.views.forEachIndexed { i, id ->
+            ViewTile(i + 1, stringResource(carouselViewLabel(id)), carouselViewMetrics(id, sources), MaterialTheme.colorScheme.primaryContainer) {
+                IconButton(onClick = { c = c.copy(views = c.views - id) }) { Icon(Icons.Default.Close, stringResource(R.string.carousel_remove_view)) }
             }
         }
-        CAROUSEL_SINGLES.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                pair.forEach { id -> ViewButton(stringResource(carouselViewLabel(id)), id, c.views, Modifier.weight(1f)) { toggle(id) } }
+        if (c.views.isEmpty()) Text(stringResource(R.string.carousel_no_views))
+        if (c.views.size < CAROUSEL_MAX_VIEWS) {
+            OutlinedButton(modifier = Modifier.fillMaxWidth().height(48.dp), onClick = { picking = true }) {
+                Icon(Icons.Default.Add, null)
+                Spacer(Modifier.width(5.dp))
+                Text(stringResource(R.string.carousel_add_view))
             }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                c.views.mapIndexed { i, id -> "${i + 1}. ${stringResource(carouselViewLabel(id))}" }.joinToString("\n")
-                    .ifEmpty { stringResource(R.string.carousel_no_views) },
-                modifier = Modifier.weight(1f)
-            )
-            if (c.views.isNotEmpty()) TextButton(onClick = { c = c.copy(views = emptyList()) }) { Text(stringResource(R.string.carousel_clear)) }
         }
 
         Text(stringResource(R.string.carousel_auto_label))
@@ -117,6 +129,30 @@ fun CarouselCard(ctx: Context, index: Int) {
         }
     }
 
+    if (picking) {
+        AlertDialog(
+            onDismissRequest = { picking = false },
+            title = { Text(stringResource(R.string.carousel_add_view)) },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CAROUSEL_GROUPS.forEach { (group, ids) ->
+                        item(key = "h$group") { Text(stringResource(group), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp)) }
+                        items(ids, key = { it }) { id ->
+                            val added = id in c.views
+                            ViewTile(
+                                null, stringResource(carouselViewLabel(id)), carouselViewMetrics(id, sources),
+                                if (added) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                onClick = if (added) null else ({ c = c.copy(views = c.views + id); picking = false })
+                            ) { if (added) Icon(Icons.Default.Check, null, Modifier.padding(12.dp)) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel)) } }
+        )
+    }
+
     if (savedDialogVisible) {
         SimpleOkDialog(show = true, onDismiss = { savedDialogVisible = false }, text = { Text(stringResource(R.string.settings_saved)) })
     }
@@ -128,17 +164,29 @@ private val CAROUSEL_GROUPS = listOf(
     R.string.carousel_group_triple to listOf("triple-one", "triple-two", "triple-three"),
     R.string.carousel_group_sextuple to listOf("sextuple-one", "sextuple-two", "sextuple-three"),
     R.string.carousel_group_rolling to listOf("rolling-one", "rolling-two", "rolling-three"),
+    R.string.carousel_group_graphic to listOf("climb-one", "climbprofile-one", "power-one", "hr-one"),
 )
-private val CAROUSEL_SINGLES = listOf("climb-one", "climbprofile-one", "power-one", "hr-one")
 
-/** Selected: filled, with its position in the carousel. Full carousel: unselected buttons are disabled. */
+/** One view: optional position badge, its name, and the metrics it shows (icons + names). */
 @Composable
-private fun ViewButton(label: String, id: String, views: List<String>, modifier: Modifier, onClick: () -> Unit) {
-    val pos = views.indexOf(id)
-    val m = modifier.heightIn(min = 48.dp)
-    if (pos >= 0) Button(onClick = onClick, modifier = m, contentPadding = PaddingValues(4.dp)) {
-        Text("$label  #${pos + 1}", maxLines = 2, textAlign = TextAlign.Center)
-    } else OutlinedButton(onClick = onClick, enabled = views.size < CAROUSEL_MAX_VIEWS, modifier = m, contentPadding = PaddingValues(4.dp)) {
-        Text(label, maxLines = 2, textAlign = TextAlign.Center)
+private fun ViewTile(pos: Int?, title: String, metrics: List<KarooAction>, color: Color, onClick: (() -> Unit)? = null, trailing: @Composable () -> Unit) {
+    val mod = Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }
+    Card(modifier = mod, colors = CardDefaults.cardColors(containerColor = color)) {
+        Row(Modifier.padding(start = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (pos != null) {
+                Box(Modifier.size(28.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
+                    Text("$pos", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.width(10.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    metrics.take(6).forEach { Icon(painterResource(it.icon), null, Modifier.size(16.dp)) }
+                }
+                Text(metrics.joinToString(" · ") { it.label }, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            trailing()
+        }
     }
 }

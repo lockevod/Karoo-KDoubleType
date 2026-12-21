@@ -194,12 +194,13 @@
     <string name="coupling_reason_slope">implausible slope</string>
     <string name="coupling_reason_high">HR too high for the power</string>
     <string name="coupling_reason_other">invalid data</string>
-    <string name="carousel_pick_help">Tap the fields in the order you want them (up to 4). Tap again to remove.</string>
     <string name="carousel_no_views">No views yet.</string>
-    <string name="carousel_clear">Clear</string>
     <string name="carousel_group_double">Double</string>
     <string name="carousel_group_vertical">Vertical</string>
     <string name="carousel_group_triple">Triple</string>
     <string name="carousel_group_sextuple">Sextuple</string>
     <string name="carousel_group_rolling">Rolling</string>
+    <string name="carousel_add_view">Add view</string>
+    <string name="carousel_remove_view">Remove view</string>
+    <string name="carousel_group_graphic">Graphic fields</string>
 </resources>

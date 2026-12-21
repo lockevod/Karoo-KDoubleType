@@ -180,12 +180,13 @@
     <string name="coupling_reason_slope">pendiente no plausible</string>
     <string name="coupling_reason_high">pulso demasiado alto para la potencia</string>
     <string name="coupling_reason_other">datos no válidos</string>
-    <string name="carousel_pick_help">Toca los campos en el orden que quieras (hasta 4). Vuelve a tocar para quitarlo.</string>
     <string name="carousel_no_views">Sin vistas todavía.</string>
-    <string name="carousel_clear">Borrar</string>
     <string name="carousel_group_double">Doble</string>
     <string name="carousel_group_vertical">Vertical</string>
     <string name="carousel_group_triple">Triple</string>
     <string name="carousel_group_sextuple">Séxtuple</string>
     <string name="carousel_group_rolling">Rodar</string>
+    <string name="carousel_add_view">Añadir vista</string>
+    <string name="carousel_remove_view">Quitar vista</string>
+    <string name="carousel_group_graphic">Campos gráficos</string>
 </resources>
