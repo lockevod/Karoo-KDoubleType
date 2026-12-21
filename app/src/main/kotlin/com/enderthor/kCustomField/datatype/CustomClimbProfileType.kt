@@ -382,9 +382,9 @@ class CustomClimbProfileType(
 
     private fun geometry(config: ViewConfig, density: Float): ProfileGeometry {
         val (w, h) = config.viewSize
-        val stripPx = if (h < SMALL_SLOT_PX) 0 else (h * 0.3).roundToInt().coerceIn(60, 110)
+        val stripPx = if (h < SMALL_SLOT_PX) 0 else (h * 0.27).roundToInt().coerceIn(52, 100)
         // Data sit in a header above the graph instead of on top of it (they hid most of the profile).
-        val headerPx = ((h - stripPx) * 0.52).roundToInt().coerceAtLeast(0)
+        val headerPx = ((h - stripPx) * 0.46).roundToInt().coerceAtLeast(0)
         val ph = (h - stripPx - headerPx).coerceAtLeast(0)
         val area = w.toDouble() * ph
         val scale = if (area <= 0) 1.0 else min(1.0, sqrt(MAX_BITMAP_PIXELS / area))
@@ -457,7 +457,6 @@ class CustomClimbProfileType(
             R.string.climb_lbl_time to frame.overlay.time,
         ) else listOf(
             R.string.climb_lbl_end to frame.overlay.dist, R.string.climb_lbl_gain to frame.overlay.elev,
-            R.string.climb_lbl_vam to frame.overlay.vam,
         )
 
         // Number large, unit small beside it ("19.8" + "km"); one size for all cells, the largest that fits.
