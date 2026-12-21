@@ -86,15 +86,17 @@ fun wprimeBatteryColor(pct: Double): Int = when {
 fun currentSegment(marker: Float?, count: Int): Int? =
     if (marker == null || count <= 0) null else (marker * count).toInt().coerceIn(0, count - 1)
 
-/** Coupling presentation: "+3 %", "+3 % cal" while calibrating, "--" without a value; " FTP?" is appended (even to "--") when the FTP looks wrong. */
+/** Coupling value, compact to fit a third of the field: "+3%", "~+3%" while calibrating (estimate), "--" without a value. */
 fun couplingText(s: CouplingSnapshot): String {
     val p = s.percent
-    val base = if (s.state == DisplayState.NO_VALUE || p == null) "--" else {
-        val v = "${formatCoupling(p.toDouble())} %"
-        if (s.state == DisplayState.CURRENT_CAL) "$v cal" else v
-    }
-    return if (s.ftpWarning) "$base FTP?" else base
+    if (s.state == DisplayState.NO_VALUE || p == null) return "--"
+    val v = "${formatCoupling(p.toDouble())}%"
+    return if (s.state == DisplayState.CURRENT_CAL) "~$v" else v
 }
+
+/** Coupling cell label; the FTP warning goes here ("COUPLING FTP?"), the value cell has no room for it. */
+fun couplingLabel(s: CouplingSnapshot): String =
+    if (s.ftpWarning) "${KarooAction.COUPLING.label} FTP?" else KarooAction.COUPLING.label
 
 /** Coupling text colour: grey when retained, band colour when personal; null = default colour. */
 fun couplingColor(s: CouplingSnapshot): Int? =

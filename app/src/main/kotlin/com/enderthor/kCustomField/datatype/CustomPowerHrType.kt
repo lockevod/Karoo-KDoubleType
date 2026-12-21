@@ -214,7 +214,7 @@ class CustomPowerHrType(
             wprime = wp?.roundToInt(),
             wprimeColor = wpColor,
             cells = secondaries.map { a ->
-                if (a == KarooAction.COUPLING) PowerHrCell(a.label, couplingText(snap), couplingColor(snap))
+                if (a == KarooAction.COUPLING) PowerHrCell(couplingLabel(snap), couplingText(snap), couplingColor(snap))
                 else PowerHrCell(secondaryLabel(a), secondaryText(a, values[a]), null)
             },
         )

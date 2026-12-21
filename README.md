@@ -95,12 +95,12 @@ Coupling tells you how your heart rate compares with what is normal for you at t
 
 In the Power and HR fields the cell shows the full state:
 
-- **+3 %** with a band colour (yellow, orange or blue) once it is personalised to you; no colour while it is normal.
-- **+3 % cal**: still calibrating. Until it has learned enough from your rides, it compares you against a starting profile built from your FTP and heart-rate settings. No colour while calibrating.
+- **+3%** with a band colour (yellow, orange or blue) once it is personalised to you; no colour while it is normal.
+- **~+3%**: still calibrating (the **~** marks an estimate). Until it has learned enough from your rides, it compares you against a starting profile built from your FTP and heart-rate settings. No colour while calibrating.
 - **Grey**: the last value, kept for a while when there is no current one (for example during a pause).
-- **FTP?**: shown after the value (even after "--") when your FTP looks too high or too low compared with your rides. The Coupling section of the Config tab says which.
+- **FTP?**: shown in the cell label ("COUPLING FTP?") when your FTP looks too high or too low compared with your rides. The Coupling section of the Config tab says which.
 
-In other fields (Double, Triple, Rolling, Sextuple) it shows just the signed number (**+3**, **-4**): **--** when there is no current value (a value kept from before a pause also shows **--** there), no "cal" and no "FTP?". The band colour appears only once it is personalised and zone colouring is on for that slot.
+In other fields (Double, Triple, Rolling, Sextuple) it shows just the signed number (**+3**, **-4**): **--** when there is no current value (a value kept from before a pause also shows **--** there), no "~" and no "FTP?". The band colour appears only once it is personalised and zone colouring is on for that slot.
 
 Limitations: heat and deep fatigue also raise heart rate, so a high value is not always a fitness problem. A ride split by an app restart counts as two rides for learning.
 

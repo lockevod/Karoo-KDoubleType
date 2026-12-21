@@ -36,17 +36,19 @@ class PowerHrLayoutTest {
     }
 
     @Test fun `coupling text`() {
-        assertEquals("+3 %", couplingText(snap(DisplayState.CURRENT_PERSONAL, 3, Band.NORMAL)))
-        assertEquals("+3 % cal", couplingText(snap(DisplayState.CURRENT_CAL, 3, null)))
-        assertEquals("-4 %", couplingText(snap(DisplayState.RETAINED, -4, null)))
-        assertEquals("0 %", couplingText(snap(DisplayState.CURRENT_PERSONAL, 0, Band.NORMAL)))
+        assertEquals("+3%", couplingText(snap(DisplayState.CURRENT_PERSONAL, 3, Band.NORMAL)))
+        assertEquals("~+3%", couplingText(snap(DisplayState.CURRENT_CAL, 3, null)))
+        assertEquals("-4%", couplingText(snap(DisplayState.RETAINED, -4, null)))
+        assertEquals("0%", couplingText(snap(DisplayState.CURRENT_PERSONAL, 0, Band.NORMAL)))
         assertEquals("--", couplingText(CouplingSnapshot.EMPTY))
     }
 
     @Test fun `ftp warning suffix`() {
-        assertEquals("+3 % FTP?", couplingText(snap(DisplayState.CURRENT_PERSONAL, 3, Band.NORMAL).copy(ftpWarning = true)))
-        assertEquals("+3 % cal FTP?", couplingText(snap(DisplayState.CURRENT_CAL, 3, null).copy(ftpWarning = true)))
-        assertEquals("-- FTP?", couplingText(CouplingSnapshot.EMPTY.copy(ftpWarning = true)))
+        assertEquals("+3%", couplingText(snap(DisplayState.CURRENT_PERSONAL, 3, Band.NORMAL).copy(ftpWarning = true)))
+        assertEquals("Coupling FTP?".uppercase(), couplingLabel(snap(DisplayState.CURRENT_PERSONAL, 3, Band.NORMAL).copy(ftpWarning = true)).uppercase())
+        assertEquals("~+3%", couplingText(snap(DisplayState.CURRENT_CAL, 3, null).copy(ftpWarning = true)))
+        assertEquals("--", couplingText(CouplingSnapshot.EMPTY.copy(ftpWarning = true)))
+        assertEquals(KarooAction.COUPLING.label, couplingLabel(CouplingSnapshot.EMPTY))
     }
 
     @Test fun `marker offset never throws in a bar narrower than the marker`() {
