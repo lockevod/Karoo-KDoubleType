@@ -3,17 +3,8 @@ package com.enderthor.kCustomField.datatype
 import android.content.Context
 import android.widget.RemoteViews
 import androidx.compose.ui.unit.DpSize
-import androidx.glance.GlanceModifier
-import androidx.glance.action.actionParametersOf
-import androidx.glance.action.clickable
-import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
-import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.layout.Box
-import androidx.glance.layout.fillMaxSize
-import androidx.glance.semantics.contentDescription
-import androidx.glance.semantics.semantics
 import com.enderthor.kCustomField.Diag
 import com.enderthor.kCustomField.R
 import com.enderthor.kCustomField.extensions.streamCarouselSettings
@@ -229,22 +220,19 @@ class CustomCarouselType(
         return true
     }
 
-    private suspend fun compose(context: Context, frame: Any, preview: Boolean, nextLabel: String): RemoteViews =
-        withContext(Dispatchers.Main) {
+    private suspend fun compose(context: Context, frame: Any, preview: Boolean, nextLabel: String): RemoteViews {
+        // The child's own RemoteViews nested in a plain layout: never nest Glance in Glance (see carousel_frame.xml).
+        if (frame is RemoteViews) return RemoteViews(context.packageName, R.layout.carousel_frame).apply {
+            addView(R.id.carousel_content, frame)
+            if (!preview) {
+                setOnClickPendingIntent(R.id.carousel_tap, CarouselTapReceiver.pendingIntent(context, carouselIndex))
+                setContentDescription(R.id.carousel_tap, nextLabel)
+            }
+        }
+        return withContext(Dispatchers.Main) {
             glance.compose(context, DpSize.Unspecified) {
-                if (frame is RemoteViews) {
-                    Box(modifier = GlanceModifier.fillMaxSize()) {
-                        AndroidRemoteViews(frame, GlanceModifier.fillMaxSize())
-                        if (!preview) Box(GlanceModifier.fillMaxSize().semantics { contentDescription = nextLabel }.clickable(
-                            actionRunCallback<CarouselTapAction>(actionParametersOf(
-                                CarouselTapAction.CarouselKey to carouselIndex, CarouselTapAction.DirKey to 1))
-                        )) {}
-                    }
-                } else if (frame is String) {
-                    NotSupported(frame, 21)
-                } else {
-                    NotSupported(context.getString(R.string.carousel_empty), 21)
-                }
+                NotSupported(frame as? String ?: context.getString(R.string.carousel_empty), 21)
             }.remoteViews
         }
+    }
 }
