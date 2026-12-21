@@ -1,6 +1,8 @@
 package com.enderthor.kCustomField.datatype
 
 import com.enderthor.kCustomField.extensions.jsonWithUnknownKeys
+import com.enderthor.kCustomField.extensions.jsonPersist
+import com.enderthor.kCustomField.extensions.mergePowerHr
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -40,5 +42,18 @@ class PowerHrSettingsTest {
         val s = PowerHrSettings(PowerFieldSettings("POWER5s", listOf("TSS", "IF", "COUPLING"), false), HrFieldSettings(listOf("HR_ZONE", "HR_ZONE", "COUPLING")))
         assertEquals(s, jsonWithUnknownKeys.decodeFromString<PowerHrSettings>(Json { encodeDefaults = true }.encodeToString(s)))
         assertEquals(s, s.sanitized())
+    }
+
+    // Power and HR saves merge into the stored value: neither overwrites the other, in either order.
+    @Test fun `power and hr updates merge in either order`() {
+        val p = PowerFieldSettings("POWER5s", listOf("TSS", "IF", "COUPLING"), false)
+        val h = HrFieldSettings(listOf("HR_ZONE", "AVERAGE_HR", "HRPERCENT"))
+        val expected = PowerHrSettings(p, h)
+        for (stored in listOf(null, "not json", jsonPersist.encodeToString(PowerHrSettings()))) {
+            val ph = mergePowerHr(mergePowerHr(stored) { it.copy(power = p) }) { it.copy(hr = h) }
+            val hp = mergePowerHr(mergePowerHr(stored) { it.copy(hr = h) }) { it.copy(power = p) }
+            assertEquals(expected, jsonWithUnknownKeys.decodeFromString<PowerHrSettings>(ph))
+            assertEquals(expected, jsonWithUnknownKeys.decodeFromString<PowerHrSettings>(hp))
+        }
     }
 }

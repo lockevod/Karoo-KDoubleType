@@ -27,7 +27,8 @@ import com.enderthor.kCustomField.datatype.coupling.RESET_INDOOR_MARKER
 import com.enderthor.kCustomField.datatype.coupling.RESET_OUTDOOR_MARKER
 import com.enderthor.kCustomField.datatype.coupling.RideSummary
 import com.enderthor.kCustomField.extensions.jsonWithUnknownKeys
-import com.enderthor.kCustomField.extensions.savePowerHrSettings
+import com.enderthor.kCustomField.extensions.updateHrSettings
+import com.enderthor.kCustomField.extensions.updatePowerSettings
 import com.enderthor.kCustomField.extensions.streamGeneralSettings
 import com.enderthor.kCustomField.extensions.streamPowerHrSettings
 import kotlinx.coroutines.Dispatchers
@@ -124,8 +125,8 @@ private fun PowerCard(ctx: Context) {
             Spacer(Modifier.width(10.dp))
             Text(stringResource(R.string.special_wprime))
         }
-        // Merge into the stored settings: the Pulso card saves independently.
-        SaveButton { scope.launch { savePowerHrSettings(ctx, ctx.streamPowerHrSettings().first().copy(power = s)) } }
+        // Merged into the stored settings in one transaction: the Pulso card saves independently.
+        SaveButton { scope.launch { updatePowerSettings(ctx, s) } }
     }
 }
 
@@ -143,7 +144,7 @@ private fun HrCard(ctx: Context) {
                 s = s.copy(secondaries = s.secondaries.mapIndexed { j, n -> if (j == i) pick else n })
             }
         }
-        SaveButton { scope.launch { savePowerHrSettings(ctx, ctx.streamPowerHrSettings().first().copy(hr = s)) } }
+        SaveButton { scope.launch { updateHrSettings(ctx, s) } }
     }
 }
 

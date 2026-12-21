@@ -17,6 +17,8 @@ import com.enderthor.kCustomField.datatype.defaultClimbProfileSettings
 import com.enderthor.kCustomField.datatype.padClimbProfileSettings
 import com.enderthor.kCustomField.datatype.GeneralSettings
 import com.enderthor.kCustomField.datatype.PowerHrSettings
+import com.enderthor.kCustomField.datatype.PowerFieldSettings
+import com.enderthor.kCustomField.datatype.HrFieldSettings
 import com.enderthor.kCustomField.datatype.sanitized
 import com.enderthor.kCustomField.datatype.OneFieldSettings
 import com.enderthor.kCustomField.datatype.SmartFieldSettings
@@ -444,6 +446,23 @@ suspend fun savePowerHrSettings(context: Context, s: PowerHrSettings) {
     context.dataStore.edit { t ->
         t[powerHrKey] = jsonPersist.encodeToString(s.sanitized())
     }
+}
+
+/** Decodes [stored] (absent or unreadable → defaults), applies [update] and encodes the sanitized result. */
+fun mergePowerHr(stored: String?, update: (PowerHrSettings) -> PowerHrSettings): String {
+    val current = try {
+        stored?.let { jsonWithUnknownKeys.decodeFromString<PowerHrSettings>(it) } ?: PowerHrSettings()
+    } catch (e: Exception) { PowerHrSettings() }
+    return jsonPersist.encodeToString(update(current.sanitized()).sanitized())
+}
+
+// Read and write in one DataStore transaction: the Power and HR cards save independently.
+suspend fun updatePowerSettings(context: Context, p: PowerFieldSettings) {
+    context.dataStore.edit { t -> t[powerHrKey] = mergePowerHr(t[powerHrKey]) { it.copy(power = p) } }
+}
+
+suspend fun updateHrSettings(context: Context, h: HrFieldSettings) {
+    context.dataStore.edit { t -> t[powerHrKey] = mergePowerHr(t[powerHrKey]) { it.copy(hr = h) } }
 }
 
 fun Context.streamPowerHrSettings(): Flow<PowerHrSettings> {
