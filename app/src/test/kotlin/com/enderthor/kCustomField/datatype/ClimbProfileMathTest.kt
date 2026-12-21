@@ -119,4 +119,17 @@ class ProfileFrameKeyTest {
     }
     @Test fun degenerateWindowIsZero() =
         assertEquals(0, markerPx(ProfileWindow(emptyList(), 5.0, 5.0, 5.0, true), 400))
+
+    @Test fun mergeBlocksKeepsElevationAndLength() {
+        // 4 x 100 m: +5 %, +5 %, -5 %, +15 % -> two 200 m blocks of +5 % and +5 %
+        val b = listOf(
+            ProfileBlock(0.0, 100.0, 5.0, 100.0), ProfileBlock(100.0, 100.0, 5.0, 105.0),
+            ProfileBlock(200.0, 100.0, -5.0, 110.0), ProfileBlock(300.0, 100.0, 15.0, 105.0),
+        )
+        val m = mergeBlocks(b, 200.0)
+        assertEquals(2, m.size)
+        assertEquals(200.0, m[0].lengthM, 1e-9); assertEquals(5.0, m[0].grade, 1e-9); assertEquals(100.0, m[0].elevStartM, 1e-9)
+        assertEquals(200.0, m[1].startM, 1e-9); assertEquals(5.0, m[1].grade, 1e-9)
+        assertEquals(b, mergeBlocks(b, 50.0)) // already long enough: untouched
+    }
 }

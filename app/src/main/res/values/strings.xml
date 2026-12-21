@@ -213,4 +213,5 @@
     <string name="climb_lbl_avg">AVG</string>
     <string name="climb_lbl_time">TIME</string>
     <string name="climb_lbl_end">TO END</string>
+    <string name="climb_lbl_vam">VAM</string>
 </resources>

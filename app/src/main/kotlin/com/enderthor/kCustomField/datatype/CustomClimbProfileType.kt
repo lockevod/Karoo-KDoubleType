@@ -1,6 +1,10 @@
 package com.enderthor.kCustomField.datatype
 
 import android.content.Context
+import com.enderthor.kCustomField.extensions.vividZoneColor
+import com.enderthor.kCustomField.extensions.slopeZones
+import com.enderthor.kCustomField.extensions.getZone
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.Composable
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -86,8 +90,10 @@ private enum class ProfileMode { NO_ROUTE, LOADING, PROFILE, TEXT }
 
 private data class ProfileCfg(val settings: ClimbProfileSettings, val general: GeneralSettings, val profile: UserProfile)
 
-/** Slot split: profile bitmap on top, metric strip (0 px when the slot is small) at the bottom. */
-private data class ProfileGeometry(val bmpW: Int, val bmpH: Int, val stripPx: Int, val density: Float, val profileH: Int) {
+/** Slot split: data header, profile bitmap, metric strip (0 px when the slot is small) at the bottom. */
+private data class ProfileGeometry(
+    val bmpW: Int, val bmpH: Int, val stripPx: Int, val density: Float, val profileH: Int, val headerPx: Int,
+) {
     val small get() = stripPx == 0
 }
 
@@ -378,10 +384,12 @@ class CustomClimbProfileType(
     private fun geometry(config: ViewConfig, density: Float): ProfileGeometry {
         val (w, h) = config.viewSize
         val stripPx = if (h < SMALL_SLOT_PX) 0 else (h * 0.3).roundToInt().coerceIn(60, 110)
-        val ph = (h - stripPx).coerceAtLeast(0)
+        // Data sit in a header above the graph instead of on top of it (they hid most of the profile).
+        val headerPx = ((h - stripPx) * 0.42).roundToInt().coerceAtLeast(0)
+        val ph = (h - stripPx - headerPx).coerceAtLeast(0)
         val area = w.toDouble() * ph
         val scale = if (area <= 0) 1.0 else min(1.0, sqrt(MAX_BITMAP_PIXELS / area))
-        return ProfileGeometry((w * scale).toInt(), (ph * scale).toInt(), stripPx, density.coerceAtLeast(0.1f), ph)
+        return ProfileGeometry((w * scale).toInt(), (ph * scale).toInt(), stripPx, density.coerceAtLeast(0.1f), ph, headerPx)
     }
 
 
@@ -409,8 +417,6 @@ class CustomClimbProfileType(
     ): RemoteViews {
         val cfg = frame.cfg
         val white = TextDayNight // day/night text, like the other KDouble fields
-        val gradeColor = if (cfg != null && frame.grade != null)
-            getColorZone(context, "slopeZones", frame.grade, cfg.profile, cfg.general.ispalettezwift) else white
         // Strip cells: same formatting and colours as the triple field's small cells.
         var windText = ""
         var windDiff = 0
@@ -432,21 +438,53 @@ class CustomClimbProfileType(
             }
         }
         val general = cfg?.general ?: GeneralSettings()
-        val profileDp = geom.profileH / geom.density
-        // Karoo 3 slots are ~100 dp high: the grade gets half of the profile area, the right rows a fifth.
-        val big = (profileDp * 0.42f).coerceIn(20f, 48f) // leaves room for the VAM line under it
-        val small = (profileDp * 0.19f).coerceIn(12f, 20f)
+        val headerDp = geom.headerPx / geom.density
+        val big = (headerDp * 0.72f).coerceIn(16f, 40f)
+        val labelSp = (headerDp * 0.26f).coerceIn(9f, 13f)
+        val valueSp = (headerDp * 0.44f).coerceIn(12f, 22f)
         val message = when (frame.mode) {
             ProfileMode.NO_ROUTE -> context.getString(R.string.climb_profile_no_route)
             ProfileMode.LOADING -> context.getString(R.string.climb_profile_loading)
             else -> null
         }
         val stripDp = geom.stripPx / geom.density
-        val stripSize = if (stripDp < 50f) FieldSize.SMALL else FieldSize.MEDIUM
+        // Grade pill in the bright graphic palette (pale zone colours were unreadable on a light background).
+        val pillColor = frame.grade?.takeIf { cfg != null }?.let { g ->
+            getZone(slopeZones, g)?.let { z ->
+                if (cfg!!.general.ispalettezwift) Color(ContextCompat.getColor(context, z.colorZwift)) else Color(vividZoneColor(z))
+            }
+        }
+        val stats = if (message != null) emptyList() else if (frame.inClimb) listOf(
+            R.string.climb_lbl_top to frame.overlay.dist, R.string.climb_lbl_gain to frame.overlay.elev,
+            R.string.climb_lbl_time to frame.overlay.time,
+        ) else listOf(
+            R.string.climb_lbl_end to frame.overlay.dist, R.string.climb_lbl_gain to frame.overlay.elev,
+            R.string.climb_lbl_vam to frame.overlay.vam,
+        )
 
         return withContext(Dispatchers.Main) {
             glance.compose(context, DpSize.Unspecified) {
                 Column(modifier = GlanceModifier.fillMaxSize()) {
+                    // Header: grade pill, then labelled cells (small label over a condensed value).
+                    Row(modifier = GlanceModifier.fillMaxWidth().height(headerDp.dp).padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        if (pillColor != null) {
+                            Box(modifier = GlanceModifier.cornerRadius(6.dp).background(pillColor).padding(horizontal = 5.dp)) {
+                                Text(frame.overlay.grade, maxLines = 1, style = TextStyle(color = ColorProvider(Color.Black),
+                                    fontSize = big.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                            }
+                        } else Text(frame.overlay.grade, maxLines = 1, style = TextStyle(color = white, fontSize = big.sp,
+                            fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                        stats.forEach { (label, value) ->
+                            Column(modifier = GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(context.getString(label), maxLines = 1, style = TextStyle(color = labelGrey,
+                                    fontSize = labelSp.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                                Text(value, maxLines = 1, style = TextStyle(color = white, fontSize = valueSp.sp,
+                                    fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
+                            }
+                        }
+                    }
+                    // Graph: nothing drawn on top of it.
                     Box(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
                         if (bitmap != null) {
                             Image(
@@ -454,53 +492,9 @@ class CustomClimbProfileType(
                                 modifier = GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds,
                             )
                         }
-                        Row(modifier = GlanceModifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 2.dp)) {
-                            // Left: current grade, large and condensed, coloured by its zone; VAM under it.
-                            Column(modifier = GlanceModifier.defaultWeight()) {
-                                Column(modifier = GlanceModifier.cornerRadius(6.dp).background(OVERLAY_BACK).padding(horizontal = 4.dp)) {
-                                    if (cfg != null && frame.grade != null) {
-                                        // Zone colour as a pill with black text: pale zone colours were unreadable on a light background.
-                                        Box(modifier = GlanceModifier.cornerRadius(6.dp).background(gradeColor).padding(horizontal = 4.dp)) {
-                                            Text(frame.overlay.grade, maxLines = 1, style = TextStyle(color = ColorProvider(Color.Black),
-                                                fontSize = big.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
-                                        }
-                                    } else Text(frame.overlay.grade, maxLines = 1, style = TextStyle(color = white, fontSize = big.sp,
-                                        fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
-                                    if (!geom.small) Text(frame.overlay.vam, maxLines = 1, style = TextStyle(color = white,
-                                        fontSize = small.sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
-                                }
-                            }
-                            // Right: labelled rows (small grey label, bold condensed value).
-                            if (message == null) {
-                                Column(modifier = GlanceModifier.cornerRadius(6.dp).background(OVERLAY_BACK).padding(horizontal = 4.dp),
-                                    horizontalAlignment = Alignment.End) {
-                                    @Composable
-                                    fun Stat(label: Int, value: String) {
-                                        if (value.isEmpty()) return
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(context.getString(label), maxLines = 1, style = TextStyle(color = labelGrey,
-                                                fontSize = (small * 0.7f).sp, fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
-                                            Text(" $value", maxLines = 1, style = TextStyle(color = white, fontSize = small.sp,
-                                                fontWeight = FontWeight.Bold, fontFamily = CONDENSED))
-                                        }
-                                    }
-                                    Stat(R.string.climb_lbl_next, frame.overlay.next)
-                                    if (!geom.small) {
-                                        if (frame.inClimb) {
-                                            Stat(R.string.climb_lbl_top, frame.overlay.dist)
-                                            Stat(R.string.climb_lbl_gain, frame.overlay.elev)
-                                            Stat(R.string.climb_lbl_time, frame.overlay.time)
-                                        } else {
-                                            Stat(R.string.climb_lbl_end, frame.overlay.dist)
-                                            Stat(R.string.climb_lbl_gain, frame.overlay.elev)
-                                        }
-                                    }
-                                }
-                            }
-                        }
                         if (message != null) {
                             Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text(message, maxLines = 1, style = TextStyle(color = white, fontSize = small.sp))
+                                Text(message, maxLines = 1, style = TextStyle(color = white, fontSize = valueSp.sp))
                             }
                         }
                     }
@@ -528,10 +522,8 @@ class CustomClimbProfileType(
     }
 
     private companion object {
-        /** Translucent field background behind the overlay text, so it reads over the coloured profile. */
         val CONDENSED = androidx.glance.text.FontFamily("sans-serif-condensed")
         val labelGrey = androidx.glance.color.ColorProvider(day = Color.Black, night = Color.White)
-        val OVERLAY_BACK = androidx.glance.color.ColorProvider(day = Color(0x99FFFFFF.toInt()), night = Color(0x99000000.toInt()))
         val PREVIEW_GRADES = listOf(4.0, 6.0, 7.5, 9.0, 6.5, 11.0, 8.0, 12.5, 7.0, 5.0)
         val PREVIEW_STRIP = listOf(245.0, 152.0, 88.0)
     }

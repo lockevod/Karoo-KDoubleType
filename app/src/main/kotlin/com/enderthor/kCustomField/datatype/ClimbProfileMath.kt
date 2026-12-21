@@ -196,3 +196,26 @@ fun climbOverlay(
 /** Distance to destination usable as a position: not rejoining, present and > 0 (0 means "not computed yet"). */
 fun isTrustedRemaining(rejoining: Boolean, remainingM: Double?): Boolean =
     !rejoining && remainingM != null && remainingM > 0.0
+
+/**
+ * Consecutive blocks merged until each is at least [minLenM] long; grade = rise over run of the merged span,
+ * so start and end elevations are kept.
+ */
+fun mergeBlocks(blocks: List<ProfileBlock>, minLenM: Double): List<ProfileBlock> {
+    if (blocks.size < 2 || blocks.all { it.lengthM >= minLenM }) return blocks
+    val out = ArrayList<ProfileBlock>()
+    var first: ProfileBlock? = null
+    var len = 0.0
+    var rise = 0.0
+    for (b in blocks) {
+        if (first == null) { first = b; len = 0.0; rise = 0.0 }
+        len += b.lengthM
+        rise += b.grade * b.lengthM / 100.0
+        if (len >= minLenM) {
+            out += ProfileBlock(first.startM, len, rise / len * 100.0, first.elevStartM)
+            first = null
+        }
+    }
+    first?.let { if (len > 0) out += ProfileBlock(it.startM, len, rise / len * 100.0, it.elevStartM) }
+    return out
+}

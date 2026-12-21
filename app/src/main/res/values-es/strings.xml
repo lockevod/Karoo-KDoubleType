@@ -199,4 +199,5 @@
     <string name="climb_lbl_avg">MEDIA</string>
     <string name="climb_lbl_time">TIEMPO</string>
     <string name="climb_lbl_end">A DESTINO</string>
+    <string name="climb_lbl_vam">VAM</string>
 </resources>

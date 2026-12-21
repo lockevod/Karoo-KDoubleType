@@ -12,6 +12,7 @@ import com.enderthor.kCustomField.R
 import com.enderthor.kCustomField.extensions.Zone
 import com.enderthor.kCustomField.extensions.getZone
 import com.enderthor.kCustomField.extensions.slopeZones
+import com.enderthor.kCustomField.extensions.vividZoneColor
 
 /**
  * Draws the climb profile into two reused bitmaps, alternating per render: a RemoteViews handed out for the
@@ -50,7 +51,7 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
         }
         val c = canvases[idx]!!
         // colours resolved once per frame, never per block
-        for (z in Zone.entries) zoneColors[z.ordinal] = ContextCompat.getColor(context, z.colorResource)
+        for (z in Zone.entries) zoneColors[z.ordinal] = vividZoneColor(z)
         val fallback = ContextCompat.getColor(context, R.color.zone7)
 
         c.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
@@ -78,7 +79,8 @@ class ClimbProfileRenderer(private val topHeadroomFraction: Float = 0.4f) {
             c.drawPath(path, fill)
         }
 
-        for (b in window.blocks) {
+        // Long windows (rest of the route): merge blocks narrower than ~4 px, or 100 m blocks become noise.
+        for (b in mergeBlocks(window.blocks, span * 4.0 / w)) {
             val end = b.startM + b.lengthM
             val color = getZone(slopeZones, b.grade)?.let { zoneColors[it.ordinal] } ?: fallback
             if (end <= window.posM) {
