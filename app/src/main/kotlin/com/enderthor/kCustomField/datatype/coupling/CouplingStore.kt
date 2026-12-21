@@ -151,7 +151,6 @@ class CouplingStore(private val dir: File, json: Json) : CouplingStorePort {
         if (!checkpointInactive) checkpointFile.delete()
     }
 
-    @Synchronized fun resetType(indoor: Boolean) {
-        commit(withType(indoor, TypeData()))
-    }
+    /** Empties one ride type; false when it could not be persisted (inactive store or write error). */
+    @Synchronized fun resetType(indoor: Boolean): Boolean = commit(withType(indoor, TypeData()))
 }

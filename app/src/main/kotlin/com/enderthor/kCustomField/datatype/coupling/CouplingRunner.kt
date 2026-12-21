@@ -5,6 +5,7 @@ import com.enderthor.kCustomField.extensions.streamActiveRideProfile
 import com.enderthor.kCustomField.extensions.streamDataFlow
 import com.enderthor.kCustomField.extensions.streamRideState
 import com.enderthor.kCustomField.extensions.streamUserProfile
+import com.enderthor.kCustomField.datatype.STREAM_TIMEOUT
 import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.models.DataType
 import io.hammerhead.karooext.models.RideState
@@ -12,6 +13,8 @@ import io.hammerhead.karooext.models.StreamState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -23,13 +26,16 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.timeout
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 import java.io.File
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.milliseconds
 
 const val RESET_INDOOR_MARKER = "reset-indoor"
 const val RESET_OUTDOOR_MARKER = "reset-outdoor"
@@ -40,25 +46,41 @@ fun rideKindOf(s: RideState): RideKind = when (s) {
     is RideState.Paused -> RideKind.PAUSED
 }
 
-/** Applies and deletes every reset marker in [dir] (written by the config UI); [reset] gets `indoor`. */
-fun consumeResetMarkers(dir: File, reset: (Boolean) -> Unit) {
+/** Applies every reset marker in [dir] (written by the config UI); [reset] gets `indoor`, a marker is deleted only when it returns true. */
+fun consumeResetMarkers(dir: File, reset: (Boolean) -> Boolean) {
     for ((name, indoor) in listOf(RESET_INDOOR_MARKER to true, RESET_OUTDOOR_MARKER to false)) {
         val marker = File(dir, name)
         if (!marker.exists()) continue
-        reset(indoor)
-        marker.delete()
+        if (reset(indoor)) marker.delete()
     }
 }
 
-/** 1 s doubling to 30 s. */
-internal fun couplingRetryDelayMs(attempt: Long): Long = (1000L shl attempt.coerceIn(0L, 5L).toInt()).coerceAtMost(30_000L)
+/**
+ * Resubscribe delay. A silent stream (timeout) comes back after 1 s, because a 30 s gap would reset the
+ * engine's filter; errors back off 1, 2, 4 .. 30 s; any emission clears the error count.
+ */
+internal class RetryBackoff {
+    private var errors = 0
 
-private fun <T> Flow<T>.retrying(what: String): Flow<T> = retryWhen { cause, attempt ->
-    if (cause is CancellationException) return@retryWhen false
-    Timber.w("COUPLING $what stream ended ($cause), retry $attempt")
-    delay(couplingRetryDelayMs(attempt))
-    true
-}.catch { e -> Timber.e(e, "COUPLING $what stream stopped") }
+    fun onEmit() { errors = 0 }
+
+    fun nextDelayMs(timedOut: Boolean): Long =
+        if (timedOut) 1000L else (1000L shl errors.coerceAtMost(5)).coerceAtMost(30_000L).also { errors++ }
+}
+
+/** Retry with [RetryBackoff]; with [timeoutMs], a stream silent that long is resubscribed (and re-seeded). */
+@OptIn(FlowPreview::class)
+private fun <T> Flow<T>.retrying(what: String, timeoutMs: Long? = null): Flow<T> {
+    val backoff = RetryBackoff()
+    val source = if (timeoutMs == null) this else timeout(timeoutMs.milliseconds)
+    return source.onEach { backoff.onEmit() }.retryWhen { cause, attempt ->
+        val timedOut = cause is TimeoutCancellationException
+        if (!timedOut && cause is CancellationException) return@retryWhen false
+        if (!timedOut) Timber.w("COUPLING $what stream ended ($cause), retry $attempt")
+        delay(backoff.nextDelayMs(timedOut))
+        true
+    }.catch { e -> Timber.e(e, "COUPLING $what stream stopped") }
+}
 
 /**
  * Runs the [CouplingEngine] in the extension service (spec v11 §6.1). Every engine call runs on one
@@ -87,6 +109,7 @@ class CouplingRunner(private val karoo: KarooSystemService, filesDir: File) {
             val kind = MutableStateFlow<RideKind?>(null)
             var retainAt: Long? = null
             var retainJob: Job? = null
+            var failureLogged = false // one stack trace per ride, not one per tick
 
             // Only ever called on `loop` and never suspends, so engine calls cannot interleave.
             fun call(block: () -> Unit) {
@@ -95,7 +118,8 @@ class CouplingRunner(private val karoo: KarooSystemService, filesDir: File) {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Timber.e(e, "COUPLING engine call failed")
+                    if (!failureLogged) Timber.e(e, "COUPLING engine call failed")
+                    failureLogged = true
                 }
                 CouplingHub.publish(engine.snapshot)
                 val expiry = engine.retainExpiryMono()
@@ -133,11 +157,10 @@ class CouplingRunner(private val karoo: KarooSystemService, filesDir: File) {
                             armed = false
                             consumeResetMarkers(dir) { indoor ->
                                 Timber.i("COUPLING reset ${if (indoor) "indoor" else "outdoor"} history")
-                                store.resetType(indoor)
-                                engine.onHistoryReset()
+                                store.resetType(indoor).also { if (it) engine.onHistoryReset() }
                             }
                         }
-                        if (k == RideKind.IDLE) armed = true
+                        if (k == RideKind.IDLE) { armed = true; failureLogged = false }
                         engine.onRideState(k, now())
                     }
                     kind.value = k
@@ -167,7 +190,8 @@ class CouplingRunner(private val karoo: KarooSystemService, filesDir: File) {
     }
 
     private fun raw(type: String): Flow<Double?> =
-        karoo.streamDataFlow(type).map { (it as? StreamState.Streaming)?.dataPoint?.singleValue }.retrying(type)
+        karoo.streamDataFlow(type).map { (it as? StreamState.Streaming)?.dataPoint?.singleValue }
+            .retrying(type, STREAM_TIMEOUT)
 
     private fun now() = SystemClock.elapsedRealtime()
 }

@@ -112,10 +112,15 @@ class CouplingStoreTest {
         val s = store()
         s.close(cp("a", true), summary("a"), warn)
         s.close(cp("b", false), summary("b"), warn)
-        s.resetType(indoor = true)
+        assertTrue(s.resetType(indoor = true))
         val r = store()
         assertTrue(r.history(true).isEmpty())
         assertEquals(1, r.history(false).size)
+    }
+
+    @Test fun resetTypeOnInactiveStoreReturnsFalse() {
+        File(dir(), "models.json").mkdir() // reading a directory throws IOException: store inactive
+        assertFalse(store().resetType(indoor = true))
     }
 
     @Test fun writeFtpWarningsOnlyThatType() {
