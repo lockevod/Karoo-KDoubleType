@@ -130,4 +130,16 @@
         graphical="true"
         icon="@drawable/ic_field"
         typeId="carousel-two" />
+    <DataType
+        description="@string/power_field_description"
+        displayName="@string/power_field"
+        graphical="true"
+        icon="@drawable/ic_field"
+        typeId="power-one" />
+    <DataType
+        description="@string/hr_field_description"
+        displayName="@string/hr_field"
+        graphical="true"
+        icon="@drawable/ic_field"
+        typeId="hr-one" />
 </ExtensionInfo>

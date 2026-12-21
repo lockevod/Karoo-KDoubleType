@@ -174,4 +174,8 @@
     <string name="carousel_move_up">Move up</string>
     <string name="carousel_move_down">Move down</string>
     <string name="carousel_remove_view">Remove view</string>
+    <string name="power_field">Power</string>
+    <string name="power_field_description">Power with zone bar, W′ and secondary metrics</string>
+    <string name="hr_field">Heart rate</string>
+    <string name="hr_field_description">Heart rate with zone bar and secondary metrics</string>
 </resources>

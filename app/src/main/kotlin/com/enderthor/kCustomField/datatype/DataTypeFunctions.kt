@@ -221,7 +221,8 @@ fun convertValue(
         // KGhost emite 2 valores en el DataPoint (SINGLE = gap, "estimated" = flag). El
         // getter singleValue del SDK devuelve values.firstOrNull(), que solo acierta porque
         // KGhost pone SINGLE primero; leemos la clave explícita para no depender de ese orden.
-        KarooAction.GHOST_GAP_TIME.action, KarooAction.GHOST_GAP_DIST.action ->
+        // COUPLING carries COUPLING_BAND too: same reason.
+        KarooAction.GHOST_GAP_TIME.action, KarooAction.GHOST_GAP_DIST.action, KarooAction.COUPLING.action ->
             dataPoint?.values?.get(DataType.Field.SINGLE)
         else -> dataPoint?.singleValue
     } ?: dataPoint?.singleValue ?: 0.0

@@ -160,4 +160,8 @@
     <string name="carousel_move_up">Subir</string>
     <string name="carousel_move_down">Bajar</string>
     <string name="carousel_remove_view">Quitar vista</string>
+    <string name="power_field">Potencia</string>
+    <string name="power_field_description">Potencia con barra de zonas, W′ y métricas secundarias</string>
+    <string name="hr_field">Pulso</string>
+    <string name="hr_field_description">Pulso con barra de zonas y métricas secundarias</string>
 </resources>

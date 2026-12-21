@@ -43,6 +43,8 @@ internal fun carouselViewLabel(id: String): Int = when (id) {
     "rolling-three" -> R.string.custom_rolling3
     "climbprofile-one" -> R.string.climb_profile_one
     "climbprofile-two" -> R.string.climb_profile_two
+    "power-one" -> R.string.power_field
+    "hr-one" -> R.string.hr_field
     else -> R.string.custom_climb1
 }
 

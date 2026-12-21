@@ -29,6 +29,7 @@ import com.enderthor.kCustomField.datatype.BellActionDataType
 import com.enderthor.kCustomField.datatype.CustomCarouselType
 import com.enderthor.kCustomField.datatype.CustomClimbProfileType
 import com.enderthor.kCustomField.datatype.CustomClimbType
+import com.enderthor.kCustomField.datatype.CustomPowerHrType
 import com.enderthor.kCustomField.datatype.CustomDoubleType
 import com.enderthor.kCustomField.datatype.CustomSextupleType
 import com.enderthor.kCustomField.datatype.CustomTripleType
@@ -87,6 +88,8 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
             CustomClimbType(karooSystem,  "climb-one", 0),
             CustomClimbProfileType(karooSystem, "climbprofile-one", 0, navigationState),
             CustomClimbProfileType(karooSystem, "climbprofile-two", 1, navigationState),
+            CustomPowerHrType(karooSystem, "power-one", CustomPowerHrType.Kind.POWER),
+            CustomPowerHrType(karooSystem, "hr-one", CustomPowerHrType.Kind.HR),
             BellActionDataType( "custom-bell"),
             // Children are looked up lazily (on view start), so referencing `types` here is safe.
             CustomCarouselType(0, "carousel-one") { id -> types.firstOrNull { it.typeId == id } as? SinkView },
