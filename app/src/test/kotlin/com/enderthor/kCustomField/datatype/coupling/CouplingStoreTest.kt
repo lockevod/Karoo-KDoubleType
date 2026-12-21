@@ -296,4 +296,41 @@ class CouplingStoreTest {
         CouplingStore(dir(), Json, readOnly = true).closeLeftovers()
         assertEquals(listOf("checkpoint-a.json"), cpFiles())
     }
+
+    // The final state wins over the session's own older periodic file when the final save fails.
+    @Test fun finalCheckpointWinsWhenItsSaveFails() {
+        val s = store()
+        val periodic = cp("a", rideSeconds = 60).copy(acc = AccState(100, 150.0, 130.0, 1.0, 2.0, 3.0))
+        s.writeCheckpoint(periodic)
+        File(dir(), "checkpoint-a.json.tmp").mkdir() // the final checkpoint write fails, models writes succeed
+        s.close(lowRide("a", 1))
+        val r = store()
+        assertEquals(400.0, r.history(true).single().n, 0.0)
+        assertEquals(1, r.ftpWarnings(true).highStreak)
+        assertTrue(cpFiles().isEmpty())
+    }
+
+    @Test fun failedQuarantineCopyLeavesFileAndKeepsWorking() {
+        val bad = File(dir(), "checkpoint-x.json").also { it.writeText("{bad") }
+        val s = store()
+        dir().setWritable(false)
+        try {
+            s.closeLeftovers() // copy to .corrupt- fails: must not throw
+        } finally { dir().setWritable(true) }
+        s.close(cp("b"))
+        assertEquals(listOf("b"), ids())
+        assertTrue(bad.exists())
+        assertEquals(0, dir().list()!!.count { ".corrupt-" in it })
+    }
+
+    @Test fun closedLeftoverIsNotReappliedAfterManySessions() {
+        val s = store()
+        for (i in 1..60) s.close(cp("s$i", start = i.toLong()))
+        File(dir(), "checkpoint-s1.json").writeText(Json.encodeToString(Checkpoint.serializer(), cp("s1", start = 1)))
+        s.closeLeftovers()
+        assertEquals(10, ids().size)
+        assertEquals("s60", ids().first())
+        assertFalse("s1" in ids())
+        assertTrue(cpFiles().isEmpty())
+    }
 }

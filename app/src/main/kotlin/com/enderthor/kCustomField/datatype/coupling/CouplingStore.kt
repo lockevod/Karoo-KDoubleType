@@ -24,7 +24,9 @@ data class CouplingData(
 
 private const val SCHEMA = 1
 private const val KEEP = 10
-private const val KEEP_SESSIONS = 50
+// Closed session ids (tiny strings): a leftover whose delete kept failing is skipped, not re-applied.
+// Residual risk: a file that still cannot be deleted after 200 later sessions would be applied again.
+private const val KEEP_SESSIONS = 200
 private const val NOTICE_TTL_MS = 7L * 24 * 3600 * 1000
 
 /**
@@ -145,8 +147,7 @@ class CouplingStore(
         return files.mapNotNull { f ->
             val text = try { f.readText() } catch (e: IOException) { unreadable += f.name; return@mapNotNull null }
             val cp = try { codec.decodeFromString<Checkpoint>(text) } catch (e: IllegalArgumentException) {
-                quarantine(f)
-                f.delete()
+                try { quarantine(f); f.delete() } catch (e: IOException) { unreadable += f.name } // copy failed: leave it
                 return@mapNotNull null
             }
             (f to cp).takeIf { cp.sessionId != openSession }
@@ -159,9 +160,12 @@ class CouplingStore(
     /** Applies leftovers oldest first; stops at the first failed write so the order of FTP evidence holds. */
     private fun retryLeftovers(extra: Checkpoint? = null) {
         if (inactive || readOnly) return
-        val all: List<Pair<File?, Checkpoint>> = leftovers() + listOfNotNull(extra).map { null to it }
-        val sorted = all.sortedBy { it.second.startEpochMs }
-        for ((file, cp) in sorted) {
+        val found = leftovers()
+        // The final state supersedes that session's older periodic file; the file goes only after it commits.
+        val all: List<Pair<File?, Checkpoint>> = if (extra == null) found else
+            found.filter { it.second.sessionId != extra.sessionId } +
+                (found.firstOrNull { it.second.sessionId == extra.sessionId }?.first to extra)
+        for ((file, cp) in all.sortedBy { it.second.startEpochMs }) {
             if (!applyClose(cp)) return
             file?.delete()
         }
