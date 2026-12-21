@@ -273,7 +273,9 @@ class CustomClimbProfileType(
                     if (s.climbs != climbsIn) {
                         climbsIn = s.climbs
                         val spans = s.climbs.map { ClimbSpan(it.startDistance, it.length) }
-                        climbs = if (s.reversed) orientClimbs(spans, points, s.routeDistance) else spans
+                        val karoo = if (s.reversed) orientClimbs(spans, points, s.routeDistance) else spans
+                        // The Karoo only flags climbs above its size threshold; detect smaller ones from the profile.
+                        climbs = withDetectedClimbs(karoo, detectClimbs(blocks))
                         ready = null
                     }
                     val rejoining = s.rejoinDistance != null
@@ -304,7 +306,8 @@ class CustomClimbProfileType(
             val trusted = isTrustedRemaining(route.rejoining, dtd)
             if (trusted && dtd != null) lastGoodPos = (route.routeDistance - dtd).coerceIn(0.0, route.routeDistance)
             val pos = lastGoodPos ?: 0.0
-            val inClimb = route.climbs.any { pos >= it.startM && pos <= it.startM + it.lengthM }
+            val climb = route.climbs.firstOrNull { pos >= it.startM && pos <= it.startM + it.lengthM }
+            val inClimb = climb != null
             val bm = cfg.settings.blockMeters
             val window = when {
                 inClimb -> profileWindow(route.blocks, route.climbs, pos, route.routeDistance, true)
@@ -314,7 +317,11 @@ class CustomClimbProfileType(
                 else -> null
             }
             val next = nextBlock(route.blocks, pos, if (inClimb && window != null) window.toM else Double.MAX_VALUE)
-            val overlay = climbOverlay(grade, vam, next, inClimb, dtt, ett, dtd.takeIf { trusted }, remainingGainM(route.blocks, pos), imperial)
+            // A climb the Karoo did not flag has no "to the top" streams: compute them from the profile.
+            val top = climb?.let { it.startM + it.lengthM }
+            val dttOrProfile = dtt?.takeIf { it > 0 } ?: top?.let { it - pos }
+            val ettOrProfile = ett?.takeIf { it > 0 } ?: top?.let { gainBetween(route.blocks, pos, it) }
+            val overlay = climbOverlay(grade, vam, next, inClimb, dttOrProfile, ettOrProfile, dtd.takeIf { trusted }, remainingGainM(route.blocks, pos), imperial)
             if (window == null) return ProfileFrame(ProfileMode.TEXT, null, null, overlay, grade, inClimb, strip, cfg)
             val key = ProfileFrameKey(window.fromM, window.toM, markerPx(window, geom.bmpW), geom.bmpW, geom.bmpH, bm, route.gen, !trusted)
             return ProfileFrame(ProfileMode.PROFILE, key, next?.let { pos + it.metresUntil }, overlay, grade, inClimb, strip, cfg)
@@ -467,7 +474,7 @@ class CustomClimbProfileType(
         val maxChars = split.maxOfOrNull { it.second.length }?.coerceAtLeast(2) ?: 2
         val maxUnit = split.maxOfOrNull { it.third.length } ?: 0
         // Height: all the row leaves under the label (a line is ~1.2 em); width: number + small unit must fit.
-        val valueSp = minOf((headerDp - labelSp * 1.25f) / 1.2f, (cellDp - maxUnit * 0.55f * labelSp - 6f) / (maxChars * BOLD_DIGIT_EM * 1.05f))
+        val valueSp = minOf((headerDp - labelSp * 1.25f) / 1.35f, (cellDp - maxUnit * 0.55f * labelSp - 6f) / (maxChars * BOLD_DIGIT_EM * 1.05f))
             .coerceIn(12f, 34f)
 
         return withContext(Dispatchers.Main) {
@@ -513,15 +520,15 @@ class CustomClimbProfileType(
                     if (cells.size == 3) {
                         // Icon and value on one line (the triple layout puts the icon above and the value
                         // did not fit in this ~32 dp strip), condensed digits, dividers between cells.
-                        val stripFont = (stripDp * 0.6f).coerceIn(14f, 32f)
-                        val iconDp = (stripFont * 0.75f).coerceIn(12f, 24f)
+                        val stripFont = (stripDp * 0.72f).coerceIn(14f, 34f)
+                        val iconDp = (stripFont * 0.8f).coerceIn(14f, 26f)
                         Row(modifier = GlanceModifier.fillMaxWidth().height(stripDp.dp), verticalAlignment = Alignment.CenterVertically) {
                             cells.forEachIndexed { i, cell ->
                                 if (i > 0) Box(modifier = GlanceModifier.width(1.dp).height((stripDp * 0.7f).dp).background(white)) {}
                                 Row(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically,
                                     horizontalAlignment = Alignment.CenterHorizontally) {
                                     Image(ImageProvider(cell.field.kaction.icon), contentDescription = null,
-                                        modifier = GlanceModifier.size(iconDp.dp), colorFilter = ColorFilter.tint(cell.iconColor))
+                                        modifier = GlanceModifier.size(iconDp.dp), colorFilter = ColorFilter.tint(white)) // text colour: metric colours were pale on white
                                     Text(" " + stripCellNumber(cell, general.distanceWithDecimals), maxLines = 1, style = TextStyle(
                                         color = white, fontSize = stripFont.sp, fontWeight = FontWeight.Bold, fontFamily = BOLD_FONT))
                                 }

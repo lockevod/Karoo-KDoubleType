@@ -220,3 +220,38 @@ fun mergeBlocks(blocks: List<ProfileBlock>, minLenM: Double): List<ProfileBlock>
     first?.let { if (len > 0) out += ProfileBlock(it.startM, len, rise / len * 100.0, it.elevStartM) }
     return out
 }
+
+/**
+ * Climbs found in the route profile, for when the Karoo does not flag one (it only lists climbs above its
+ * own size threshold). A climb is a run of blocks at >= [minGrade] %, joining runs split by up to [maxGapM]
+ * of easier road, kept when it is >= [minLenM] long, gains >= [minGainM] and averages >= [minAvg] %.
+ */
+fun detectClimbs(
+    blocks: List<ProfileBlock>, minGrade: Double = 2.0, maxGapM: Double = 200.0,
+    minLenM: Double = 500.0, minGainM: Double = 30.0, minAvg: Double = 3.0,
+): List<ClimbSpan> {
+    val runs = ArrayList<Pair<Double, Double>>() // start, end
+    for (b in blocks) {
+        if (b.grade < minGrade) continue
+        val end = b.startM + b.lengthM
+        val last = runs.lastOrNull()
+        if (last != null && b.startM - last.second <= maxGapM) runs[runs.lastIndex] = last.first to end
+        else runs += b.startM to end
+    }
+    return runs.mapNotNull { (s, e) ->
+        val gain = gainBetween(blocks, s, e)
+        val len = e - s
+        if (len >= minLenM && gain >= minGainM && gain / len * 100.0 >= minAvg) ClimbSpan(s, len) else null
+    }
+}
+
+/** Karoo climbs plus detected ones that do not overlap any of them. */
+fun withDetectedClimbs(karoo: List<ClimbSpan>, detected: List<ClimbSpan>): List<ClimbSpan> =
+    karoo + detected.filter { d -> karoo.none { k -> d.startM < k.startM + k.lengthM && k.startM < d.startM + d.lengthM } }
+
+/** Net elevation change of the blocks (or their parts) between [fromM] and [toM]. */
+fun gainBetween(blocks: List<ProfileBlock>, fromM: Double, toM: Double): Double = blocks.sumOf { b ->
+    val s = maxOf(b.startM, fromM)
+    val e = minOf(b.startM + b.lengthM, toM)
+    if (e <= s) 0.0 else b.grade * (e - s) / 100.0
+}

@@ -132,4 +132,24 @@ class ProfileFrameKeyTest {
         assertEquals(200.0, m[1].startM, 1e-9); assertEquals(5.0, m[1].grade, 1e-9)
         assertEquals(b, mergeBlocks(b, 50.0)) // already long enough: untouched
     }
+
+    @Test fun detectsClimbsTheKarooDoesNotFlag() {
+        // flat 1 km, then 800 m at 6 % with a 100 m flat dip in the middle, then flat
+        val b = ArrayList<ProfileBlock>()
+        var e = 100.0
+        fun add(start: Double, grade: Double) { b += ProfileBlock(start, 100.0, grade, e); e += grade }
+        for (i in 0 until 10) add(i * 100.0, 0.0)
+        for (i in 10 until 14) add(i * 100.0, 6.0)
+        add(1400.0, 0.0)
+        for (i in 15 until 19) add(i * 100.0, 6.0)
+        for (i in 19 until 25) add(i * 100.0, 0.0)
+        val c = detectClimbs(b)
+        assertEquals(1, c.size)
+        assertEquals(1000.0, c[0].startM, 1e-9); assertEquals(900.0, c[0].lengthM, 1e-9)
+        assertEquals(48.0, gainBetween(b, 1000.0, 1900.0), 1e-9)
+        // a Karoo climb wins over an overlapping detected one
+        assertEquals(listOf(ClimbSpan(950.0, 1000.0)), withDetectedClimbs(listOf(ClimbSpan(950.0, 1000.0)), c))
+        // too gentle: not a climb
+        assertTrue(detectClimbs(b.map { it.copy(grade = if (it.grade > 0) 2.5 else 0.0) }).isEmpty())
+    }
 }
