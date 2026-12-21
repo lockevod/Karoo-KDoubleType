@@ -74,6 +74,14 @@ fun mainFontSp(wDp: Float, maxByHeight: Float, mainChars: Int, unitChars: Int, s
 /** Wide and low slot (map page bottom, 1/3 rows): value and zone bar share one row. */
 fun isWideLow(wDp: Float, hDp: Float): Boolean = hDp < 130f && wDp > hDp * 2.2f
 
+/** W′ battery colour (a resource id): full is green, empty is red — the opposite of training-zone order. */
+fun wprimeBatteryColor(pct: Double): Int = when {
+    pct >= 80.0 -> com.enderthor.kCustomField.R.color.zone1
+    pct >= 55.0 -> com.enderthor.kCustomField.R.color.zone3
+    pct >= 30.0 -> com.enderthor.kCustomField.R.color.zone6
+    else -> com.enderthor.kCustomField.R.color.zone7
+}
+
 /** Zone holding the marker, for highlighting its segment. */
 fun currentSegment(marker: Float?, count: Int): Int? =
     if (marker == null || count <= 0) null else (marker * count).toInt().coerceIn(0, count - 1)
@@ -206,7 +214,7 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
     fun WPrime(width: Float) {
         val wpH = (hDp * 0.08f).coerceIn(6f, 12f)
         val labelW = small * 1.6f
-        val pctW = small * 3f // "100%" in condensed plus margin
+        val pctW = small * 3.8f // "100%" with room for the wider Karoo 2 font
         val trackW = (width - labelW - pctW).coerceAtLeast(1f)
         Row(modifier = GlanceModifier.width(width.dp).padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("W′", maxLines = 1, modifier = GlanceModifier.width(labelW.dp),

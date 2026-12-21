@@ -99,4 +99,11 @@ class PowerHrLayoutTest {
         assertEquals(4, currentSegment(1f, 5))
         assertNull(currentSegment(null, 5))
     }
+
+    @Test fun `w prime battery is green when full and red when empty`() {
+        assertEquals(com.enderthor.kCustomField.R.color.zone1, wprimeBatteryColor(100.0))
+        assertEquals(com.enderthor.kCustomField.R.color.zone3, wprimeBatteryColor(60.0))
+        assertEquals(com.enderthor.kCustomField.R.color.zone6, wprimeBatteryColor(40.0))
+        assertEquals(com.enderthor.kCustomField.R.color.zone7, wprimeBatteryColor(10.0))
+    }
 }

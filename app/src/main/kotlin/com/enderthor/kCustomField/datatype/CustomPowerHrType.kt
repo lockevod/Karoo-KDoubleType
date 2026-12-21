@@ -15,7 +15,6 @@ import com.enderthor.kCustomField.extensions.getZone
 import com.enderthor.kCustomField.extensions.streamGeneralSettings
 import com.enderthor.kCustomField.extensions.streamPowerHrSettings
 import com.enderthor.kCustomField.extensions.streamUserProfile
-import com.enderthor.kCustomField.extensions.wprimeZones
 import com.enderthor.kCustomField.extensions.zones
 import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.extension.DataTypeImpl
@@ -202,7 +201,7 @@ class CustomPowerHrType(
         val value = values[main]
         val zi = value?.let { zoneIndexOf(it, userZones) }?.takeIf { it < segments.size }
         val wp = if (showWPrime) values[KarooAction.WPRIME_BALANCE] else null
-        val wpColor = wp?.let { getZone(wprimeZones, it) }?.let { colorOf(context, it, zwift) } ?: COUPLING_RETAINED_COLOR
+        val wpColor = wp?.let { ContextCompat.getColor(context, wprimeBatteryColor(it)) } ?: COUPLING_RETAINED_COLOR
         return PowerHrFrame(
             main = value?.roundToInt()?.toString() ?: "--",
             unit = if (kind == Kind.POWER) "W" else "bpm",
@@ -238,7 +237,7 @@ class CustomPowerHrType(
             marker = (zone + 0.5f) / n,
             showWPrime = power,
             wprime = if (power) 62 else null,
-            wprimeColor = getZone(wprimeZones, 62.0)?.let { colorOf(context, it, false) } ?: COUPLING_RETAINED_COLOR,
+            wprimeColor = ContextCompat.getColor(context, wprimeBatteryColor(62.0)),
             cells = cells.take(nCells),
         )
     }
