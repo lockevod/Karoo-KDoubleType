@@ -1,0 +1,138 @@
+package com.enderthor.kCustomField.datatype.coupling
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.io.IOException
+
+@Serializable
+data class TypeData(
+    val history: List<RideSummary> = emptyList(),
+    val mi: List<Double> = emptyList(),
+    val ftp: FtpWarningState = FtpWarningState(),
+)
+
+@Serializable
+data class CouplingData(
+    val schema: Int = 1,
+    val indoor: TypeData = TypeData(),
+    val outdoor: TypeData = TypeData(),
+    val closedSessions: List<String> = emptyList(),
+)
+
+private const val SCHEMA = 1
+private const val KEEP = 10
+private const val KEEP_SESSIONS = 50
+
+/**
+ * Coupling persistence (spec v11 §6.2): models.json (+ models.bak.json) and checkpoint.json in [dir],
+ * every write as `*.tmp` + rename. Access error (IOException) on load: inactive for this process, nothing touched.
+ * Corruption: use the backup; if it is bad too, copy both to `*.corrupt-<ms>` and start empty.
+ */
+class CouplingStore(private val dir: File, json: Json) : CouplingStorePort {
+    private val codec = Json(from = json) { ignoreUnknownKeys = true }
+    private val models = File(dir, "models.json")
+    private val bak = File(dir, "models.bak.json")
+    private val checkpointFile = File(dir, "checkpoint.json")
+
+    private sealed interface Read {
+        object Missing : Read
+        object Corrupt : Read
+        class Ok(val data: CouplingData) : Read
+    }
+
+    private var data = CouplingData()
+    private var inactive = false
+    /** models.json on disk is known good, so it may become the backup. */
+    private var modelsGood = false
+
+    var corruptionNotice = false
+        private set
+
+    init {
+        try { load() } catch (e: IOException) { inactive = true; data = CouplingData() }
+    }
+
+    private fun read(f: File): Read {
+        if (!f.exists()) return Read.Missing
+        val text = f.readText() // IOException propagates: access error
+        return try {
+            val d = codec.decodeFromString<CouplingData>(text)
+            if (d.schema in 1..SCHEMA) Read.Ok(d) else Read.Corrupt
+        } catch (e: IllegalArgumentException) { Read.Corrupt } // SerializationException is one
+    }
+
+    private fun load() {
+        when (val m = read(models)) {
+            is Read.Ok -> { data = m.data; modelsGood = true }
+            Read.Missing -> (read(bak) as? Read.Ok)?.let { data = it.data }
+            Read.Corrupt -> when (val b = read(bak)) {
+                is Read.Ok -> data = b.data
+                else -> {
+                    val stamp = System.currentTimeMillis()
+                    for (f in listOf(models, bak)) if (f.exists()) f.copyTo(File(dir, "${f.name}.corrupt-$stamp"), overwrite = true)
+                    corruptionNotice = true
+                }
+            }
+        }
+    }
+
+    private fun typeOf(indoor: Boolean) = if (indoor) data.indoor else data.outdoor
+
+    private fun withType(indoor: Boolean, t: TypeData) = if (indoor) data.copy(indoor = t) else data.copy(outdoor = t)
+
+    private fun atomicWrite(target: File, text: String) {
+        dir.mkdirs()
+        val tmp = File(dir, target.name + ".tmp")
+        tmp.writeText(text)
+        if (!tmp.renameTo(target)) throw IOException("rename failed: $target")
+    }
+
+    /** Persists [next] (backup first); on failure keeps the old in-memory state and returns false. */
+    private fun commit(next: CouplingData): Boolean {
+        if (inactive) return false
+        return try {
+            if (modelsGood && models.exists()) models.copyTo(bak, overwrite = true)
+            atomicWrite(models, codec.encodeToString(CouplingData.serializer(), next))
+            data = next
+            modelsGood = true
+            true
+        } catch (e: IOException) { false }
+    }
+
+    @Synchronized override fun history(indoor: Boolean) = typeOf(indoor).history
+    @Synchronized override fun ftpWarnings(indoor: Boolean) = typeOf(indoor).ftp
+    @Synchronized override fun bandMi(indoor: Boolean) = typeOf(indoor).mi
+
+    @Synchronized override fun pendingCheckpoint(): Checkpoint? {
+        if (inactive) return null
+        return try {
+            if (!checkpointFile.exists()) null
+            else codec.decodeFromString<Checkpoint>(checkpointFile.readText())
+        } catch (e: IOException) { null } catch (e: IllegalArgumentException) { null }
+    }
+
+    @Synchronized override fun writeCheckpoint(cp: Checkpoint) {
+        if (inactive) return
+        try { atomicWrite(checkpointFile, codec.encodeToString(Checkpoint.serializer(), cp)) } catch (e: IOException) { /* retried next checkpoint */ }
+    }
+
+    @Synchronized override fun close(cp: Checkpoint, summary: RideSummary?, warnings: FtpWarningState) {
+        if (inactive) return
+        if (cp.sessionId !in data.closedSessions) {
+            val t = typeOf(cp.indoor)
+            val nt = t.copy(
+                history = if (summary != null) (listOf(summary) + t.history).take(KEEP) else t.history,
+                mi = if (summary?.mi != null) (listOf(summary.mi) + t.mi).take(KEEP) else t.mi,
+                ftp = warnings,
+            )
+            val next = withType(cp.indoor, nt).copy(closedSessions = (data.closedSessions + cp.sessionId).takeLast(KEEP_SESSIONS))
+            if (!commit(next)) return // checkpoint stays: the whole close repeats on the next start
+        }
+        checkpointFile.delete()
+    }
+
+    @Synchronized fun resetType(indoor: Boolean) {
+        commit(withType(indoor, TypeData()))
+    }
+}
