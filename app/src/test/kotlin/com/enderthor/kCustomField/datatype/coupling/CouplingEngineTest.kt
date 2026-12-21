@@ -19,6 +19,8 @@ class CouplingEngineTest {
         override fun bandMi(indoor: Boolean) = emptyList<Double>()
         override fun pendingCheckpoint() = pending
         override fun writeCheckpoint(cp: Checkpoint) { checkpoints += cp; pending = cp }
+        val warnWrites = mutableListOf<Pair<Boolean, FtpWarningState>>()
+        override fun writeFtpWarnings(indoor: Boolean, state: FtpWarningState) { warnWrites += indoor to state; warn[indoor] = state }
         override fun close(cp: Checkpoint, summary: RideSummary?, warnings: FtpWarningState) {
             closes += Close(cp, summary, warnings)
             summary?.let { hist.getValue(cp.indoor).add(0, it) }
@@ -267,5 +269,73 @@ class CouplingEngineTest {
         ride(10, 200.0)
         engine.onRideState(RideKind.IDLE, nowMs)
         assertEquals(FtpWarningState(0, false, false, 232), store.closes[0].warnings)
+    }
+
+    @Test fun ftpChangeWritesClearedWarnings() {
+        store.warn[true] = FtpWarningState(highStreak = 2, high = false, low = true, ftp = 250)
+        store.warn[false] = FtpWarningState(highStreak = 0, high = false, low = false, ftp = 232)
+        engine.onStart(0)
+        engine.onProfile(profile)
+        assertEquals(listOf(true to FtpWarningState(0, false, false, 232)), store.warnWrites)
+    }
+
+    @Test fun startWithOpenSessionIsIgnored() {
+        start()
+        ride(10, 200.0)
+        val other = Checkpoint(
+            "old", true, "rp", line, "calibrating", SummaryAccumulator().state(), 0.0, 0,
+            RideFtpStats().state(), 232, 1L, 2L, 3L,
+        )
+        store.pending = other
+        engine.onStart(nowMs)
+        assertTrue(store.closes.isEmpty())
+        assertEquals(other, store.pending)
+        ride(1, 200.0)
+        assertTrue(store.closes.isEmpty())
+    }
+
+    @Test fun pause120KeepsFilterNoReset() {
+        start(fromIdle = false)
+        ride(300, 200.0)
+        pause(120)
+        assertEquals(75.13, engine.filterValue, 0.005)
+    }
+
+    @Test fun shortPausesEachCoveringOneGridInstantGiveThreeSteps() {
+        start(fromIdle = false)
+        ride(300, 200.0)
+        val f = CouplingFilter().apply { fill(200.0) }
+        repeat(3) {
+            val t0 = (clock - 1) * 1000
+            engine.onRideState(RideKind.PAUSED, t0 + 100) // 1.7 s pause: only the instant t0+1000 falls inside
+            clock += 1
+            engine.onPower(200.0, t0 + 1800); engine.onHr(142.0, t0 + 1800)
+            engine.onRideState(RideKind.RECORDING, t0 + 1800)
+            f.pauseSteps(1)
+            ride(1, 200.0)
+            f.stepData(200.0)
+        }
+        assertEquals(f.pEf, engine.filterValue, 1e-9)
+    }
+
+    @Test fun idleKeepsRetainedSnapshot() {
+        start()
+        ride(300, 200.0)
+        assertEquals(DisplayState.CURRENT_CAL, engine.snapshot.state)
+        engine.onRideState(RideKind.IDLE, nowMs)
+        assertEquals(DisplayState.RETAINED, engine.snapshot.state)
+    }
+
+    @Test fun nullOrZeroHrInvalidatesSample() {
+        start()
+        ride(300, 200.0)
+        for (bad in listOf<Double?>(null, 0.0)) {
+            ride(1, 200.0, bad) // this tick still reads the previous (good) HR event
+            val v = engine.validSamples
+            ride(3, 200.0, bad)
+            assertEquals(v, engine.validSamples)
+            ride(2, 200.0) // first of these still reads the bad event
+            assertEquals(v + 1, engine.validSamples)
+        }
     }
 }

@@ -54,6 +54,8 @@ interface CouplingStorePort {
     fun bandMi(indoor: Boolean): List<Double>
     fun pendingCheckpoint(): Checkpoint?
     fun writeCheckpoint(cp: Checkpoint)
+    /** Persists the FTP warnings of one ride type (only that type changes). */
+    fun writeFtpWarnings(indoor: Boolean, state: FtpWarningState)
     /** Saves [summary] (if non-null) and [warnings], and deletes the checkpoint, in one atomic write. */
     fun close(cp: Checkpoint, summary: RideSummary?, warnings: FtpWarningState)
 }
@@ -75,6 +77,7 @@ class CouplingEngine(
     private val civilNow: () -> Long,
     private val newSessionId: () -> String,
 ) {
+    @Volatile
     var snapshot: CouplingSnapshot = CouplingSnapshot.EMPTY
         private set
 
@@ -103,6 +106,7 @@ class CouplingEngine(
     internal val hardMarkTick: Long? get() = session?.hardMark?.takeIf { it != NONE }
 
     fun onStart(nowMono: Long) {
+        if (session != null) return
         lastNow = nowMono
         store.pendingCheckpoint()?.let { closeFrom(it) }
         refreshStatus()
@@ -111,6 +115,11 @@ class CouplingEngine(
     fun onProfile(p: EngineProfile) {
         if (p == profile) return
         profile = p
+        for (indoor in listOf(true, false)) {
+            val stored = store.ftpWarnings(indoor)
+            val cleared = if (stored.ftp != p.ftp) stored.onFtp(p.ftp) else stored
+            if (cleared != stored) store.writeFtpWarnings(indoor, cleared)
+        }
         refreshStatus()
         tryOpen(lastNow)
     }

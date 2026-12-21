@@ -117,4 +117,13 @@ class CouplingStoreTest {
         assertTrue(r.history(true).isEmpty())
         assertEquals(1, r.history(false).size)
     }
+
+    @Test fun writeFtpWarningsOnlyThatType() {
+        val s = store()
+        s.close(cp("a", false), summary("a"), warn)
+        s.writeFtpWarnings(true, FtpWarningState(0, false, false, 250))
+        val r = store()
+        assertEquals(FtpWarningState(0, false, false, 250), r.ftpWarnings(true))
+        assertEquals(warn, r.ftpWarnings(false))
+    }
 }

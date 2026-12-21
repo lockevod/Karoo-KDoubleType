@@ -117,6 +117,10 @@ class CouplingStore(private val dir: File, json: Json) : CouplingStorePort {
         try { atomicWrite(checkpointFile, codec.encodeToString(Checkpoint.serializer(), cp)) } catch (e: IOException) { /* retried next checkpoint */ }
     }
 
+    @Synchronized override fun writeFtpWarnings(indoor: Boolean, state: FtpWarningState) {
+        commit(withType(indoor, typeOf(indoor).copy(ftp = state)))
+    }
+
     @Synchronized override fun close(cp: Checkpoint, summary: RideSummary?, warnings: FtpWarningState) {
         if (inactive) return
         if (cp.sessionId !in data.closedSessions) {
