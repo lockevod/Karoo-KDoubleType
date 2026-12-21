@@ -45,6 +45,10 @@ class CouplingStore(private val dir: File, json: Json) : CouplingStorePort {
     private var inactive = false
     /** models.json on disk is known good, so it may become the backup. */
     private var modelsGood = false
+    /** checkpoint.json could not be read (IOException): never touch it in this process. */
+    private var checkpointInactive = false
+    /** A close failed to write models: the checkpoint it came from must survive; holds that session id. */
+    private var closePendingId: String? = null
 
     var corruptionNotice = false
         private set
@@ -62,17 +66,22 @@ class CouplingStore(private val dir: File, json: Json) : CouplingStorePort {
         } catch (e: IllegalArgumentException) { Read.Corrupt } // SerializationException is one
     }
 
+    private fun quarantine(vararg files: File) {
+        val stamp = System.currentTimeMillis()
+        for (f in files) if (f.exists()) f.copyTo(File(dir, "${f.name}.corrupt-$stamp"), overwrite = true)
+    }
+
     private fun load() {
         when (val m = read(models)) {
             is Read.Ok -> { data = m.data; modelsGood = true }
-            Read.Missing -> (read(bak) as? Read.Ok)?.let { data = it.data }
+            Read.Missing -> when (val b = read(bak)) {
+                is Read.Ok -> data = b.data
+                Read.Corrupt -> { quarantine(bak); corruptionNotice = true }
+                Read.Missing -> {}
+            }
             Read.Corrupt -> when (val b = read(bak)) {
                 is Read.Ok -> data = b.data
-                else -> {
-                    val stamp = System.currentTimeMillis()
-                    for (f in listOf(models, bak)) if (f.exists()) f.copyTo(File(dir, "${f.name}.corrupt-$stamp"), overwrite = true)
-                    corruptionNotice = true
-                }
+                else -> { quarantine(models, bak); corruptionNotice = true }
             }
         }
     }
@@ -92,7 +101,7 @@ class CouplingStore(private val dir: File, json: Json) : CouplingStorePort {
     private fun commit(next: CouplingData): Boolean {
         if (inactive) return false
         return try {
-            if (modelsGood && models.exists()) models.copyTo(bak, overwrite = true)
+            if (modelsGood && models.exists()) atomicWrite(bak, models.readText())
             atomicWrite(models, codec.encodeToString(CouplingData.serializer(), next))
             data = next
             modelsGood = true
@@ -105,15 +114,19 @@ class CouplingStore(private val dir: File, json: Json) : CouplingStorePort {
     @Synchronized override fun bandMi(indoor: Boolean) = typeOf(indoor).mi
 
     @Synchronized override fun pendingCheckpoint(): Checkpoint? {
-        if (inactive) return null
+        if (inactive || checkpointInactive) return null
         return try {
-            if (!checkpointFile.exists()) null
-            else codec.decodeFromString<Checkpoint>(checkpointFile.readText())
-        } catch (e: IOException) { null } catch (e: IllegalArgumentException) { null }
+            if (!checkpointFile.exists()) return null
+            val text = checkpointFile.readText()
+            try { codec.decodeFromString<Checkpoint>(text) } catch (e: IllegalArgumentException) {
+                quarantine(checkpointFile)
+                null
+            }
+        } catch (e: IOException) { checkpointInactive = true; null }
     }
 
     @Synchronized override fun writeCheckpoint(cp: Checkpoint) {
-        if (inactive) return
+        if (inactive || checkpointInactive || closePendingId != null) return
         try { atomicWrite(checkpointFile, codec.encodeToString(Checkpoint.serializer(), cp)) } catch (e: IOException) { /* retried next checkpoint */ }
     }
 
@@ -131,9 +144,11 @@ class CouplingStore(private val dir: File, json: Json) : CouplingStorePort {
                 ftp = warnings,
             )
             val next = withType(cp.indoor, nt).copy(closedSessions = (data.closedSessions + cp.sessionId).takeLast(KEEP_SESSIONS))
-            if (!commit(next)) return // checkpoint stays: the whole close repeats on the next start
+            if (!commit(next)) { closePendingId = cp.sessionId; return } // checkpoint stays; the close repeats
         }
-        checkpointFile.delete()
+        if (closePendingId != null && closePendingId != cp.sessionId) return // that file belongs to the unsaved close
+        closePendingId = null
+        if (!checkpointInactive) checkpointFile.delete()
     }
 
     @Synchronized fun resetType(indoor: Boolean) {

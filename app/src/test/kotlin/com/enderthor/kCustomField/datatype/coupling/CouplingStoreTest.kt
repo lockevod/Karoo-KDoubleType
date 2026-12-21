@@ -126,4 +126,43 @@ class CouplingStoreTest {
         assertEquals(FtpWarningState(0, false, false, 250), r.ftpWarnings(true))
         assertEquals(warn, r.ftpWarnings(false))
     }
+
+    @Test fun missingModelsCorruptBakQuarantinesBak() {
+        File(dir(), "models.bak.json").writeText("{bad")
+        val r = store()
+        assertTrue(r.corruptionNotice)
+        assertEquals(1, dir().list()!!.count { it.startsWith("models.bak.json.corrupt-") })
+    }
+
+    @Test fun checkpointReadIoErrorLeavesItAlone() {
+        val c = File(dir(), "checkpoint.json").also { it.mkdir() } // reading a directory throws IOException
+        val s = store()
+        assertNull(s.pendingCheckpoint())
+        s.writeCheckpoint(cp("a"))
+        s.close(cp("a"), summary("a"), warn)
+        assertTrue(c.isDirectory)
+    }
+
+    @Test fun corruptCheckpointIsCopiedBeforeOverwrite() {
+        File(dir(), "checkpoint.json").writeText("{bad")
+        val s = store()
+        assertNull(s.pendingCheckpoint())
+        s.writeCheckpoint(cp("a"))
+        assertEquals(1, dir().list()!!.count { it.startsWith("checkpoint.json.corrupt-") })
+        assertEquals(cp("a"), store().pendingCheckpoint())
+    }
+
+    @Test fun failedCloseKeepsOldCheckpoint() {
+        val s = store()
+        s.writeCheckpoint(cp("old"))
+        assertNotNull(s.pendingCheckpoint())
+        File(dir(), "models.json.tmp").mkdir() // forces the models write to fail
+        s.close(cp("old"), summary("old"), warn)
+        s.writeCheckpoint(cp("new")) // new session must not replace the unsaved one
+        assertEquals(cp("old"), store().pendingCheckpoint())
+        File(dir(), "models.json.tmp").delete()
+        s.close(cp("old"), summary("old"), warn) // retry succeeds
+        assertEquals(listOf("old"), store().history(true).map { it.sessionId })
+        assertNull(store().pendingCheckpoint())
+    }
 }

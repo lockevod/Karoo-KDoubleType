@@ -306,7 +306,7 @@ class CouplingEngineTest {
         ride(300, 200.0)
         val f = CouplingFilter().apply { fill(200.0) }
         repeat(3) {
-            val t0 = (clock - 1) * 1000
+            val t0 = (clock - 1) * 1000 // events sit at t0, the grid at t0+k*1000; pausing at +100 ms leaves only one instant in 1.7 s
             engine.onRideState(RideKind.PAUSED, t0 + 100) // 1.7 s pause: only the instant t0+1000 falls inside
             clock += 1
             engine.onPower(200.0, t0 + 1800); engine.onHr(142.0, t0 + 1800)
