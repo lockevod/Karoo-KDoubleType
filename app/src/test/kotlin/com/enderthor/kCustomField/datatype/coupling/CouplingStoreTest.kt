@@ -195,4 +195,46 @@ class CouplingStoreTest {
         assertEquals(listOf("old"), store().history(true).map { it.sessionId })
         assertNull(store().pendingCheckpoint())
     }
+
+    private fun failModels() = File(dir(), "models.json.tmp").mkdir()
+    private fun recover() { File(dir(), "models.json.tmp").delete() }
+
+    @Test fun failedCloseRetriesOnNextCheckpoint() {
+        val s = store()
+        s.writeCheckpoint(cp("a"))
+        failModels()
+        s.close(cp("a"), summary("a"), warn)
+        recover()
+        s.writeCheckpoint(cp("b"))
+        assertEquals(listOf("a"), store().history(true).map { it.sessionId })
+        assertEquals(cp("b"), store().pendingCheckpoint())
+    }
+
+    @Test fun failedCloseThenLaterCloseSavesBoth() {
+        val s = store()
+        s.writeCheckpoint(cp("a"))
+        failModels()
+        s.close(cp("a"), summary("a"), warn)
+        recover()
+        s.close(cp("b"), summary("b"), warn)
+        assertEquals(listOf("b", "a"), store().history(true).map { it.sessionId })
+        assertFalse(File(dir(), "checkpoint.json").exists())
+    }
+
+    @Test fun stillFailingKeepsOldCheckpoint() {
+        val s = store()
+        s.writeCheckpoint(cp("a"))
+        failModels()
+        s.close(cp("a"), summary("a"), warn)
+        s.writeCheckpoint(cp("b"))
+        assertEquals(cp("a"), store().pendingCheckpoint())
+    }
+
+    @Test fun restartAfterFailedCloseReturnsCheckpoint() {
+        val s = store()
+        s.writeCheckpoint(cp("a"))
+        failModels()
+        s.close(cp("a"), summary("a"), warn)
+        assertEquals(cp("a"), store().pendingCheckpoint())
+    }
 }

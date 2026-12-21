@@ -53,8 +53,10 @@ class CouplingStore(
     private var modelsGood = false
     /** checkpoint.json could not be read (IOException): never touch it in this process. */
     private var checkpointInactive = false
-    /** A close failed to write models: the checkpoint it came from must survive; holds that session id. */
-    private var closePendingId: String? = null
+    private class PendingClose(val cp: Checkpoint, val summary: RideSummary?, val warnings: FtpWarningState)
+
+    /** A close failed to write models: its checkpoint must survive and the close is retried on the next mutating call. */
+    private var pending: PendingClose? = null
 
     /** Both files were corrupt when this instance loaded (the service store then persists the fact below). */
     private var corruptSeen = false
@@ -146,31 +148,50 @@ class CouplingStore(
     }
 
     @Synchronized override fun writeCheckpoint(cp: Checkpoint) {
-        if (inactive || checkpointInactive || closePendingId != null) return
+        if (inactive || checkpointInactive) return
+        retryPending()
+        if (pending != null) return // checkpoint.json still protects the unsaved close
         try { atomicWrite(checkpointFile, codec.encodeToString(Checkpoint.serializer(), cp)) } catch (e: IOException) { /* retried next checkpoint */ }
     }
 
     @Synchronized override fun writeFtpWarnings(indoor: Boolean, state: FtpWarningState) {
+        retryPending()
         commit(withType(indoor, typeOf(indoor).copy(ftp = state)))
+    }
+
+    /** Saves the close into models (idempotent through closedSessions); false when the write failed. */
+    private fun applyClose(cp: Checkpoint, summary: RideSummary?, warnings: FtpWarningState): Boolean {
+        if (cp.sessionId in data.closedSessions) return true
+        val t = typeOf(cp.indoor)
+        val nt = t.copy(
+            history = if (summary != null) (listOf(summary) + t.history).take(KEEP) else t.history,
+            mi = if (summary?.mi != null) (listOf(summary.mi) + t.mi).take(KEEP) else t.mi,
+            ftp = warnings,
+        )
+        return commit(withType(cp.indoor, nt).copy(closedSessions = (data.closedSessions + cp.sessionId).takeLast(KEEP_SESSIONS)))
+    }
+
+    private fun retryPending() {
+        val p = pending ?: return
+        if (inactive || !applyClose(p.cp, p.summary, p.warnings)) return
+        pending = null
+        if (!checkpointInactive) checkpointFile.delete() // that file belongs to the close just saved
     }
 
     @Synchronized override fun close(cp: Checkpoint, summary: RideSummary?, warnings: FtpWarningState) {
         if (inactive) return
-        if (cp.sessionId !in data.closedSessions) {
-            val t = typeOf(cp.indoor)
-            val nt = t.copy(
-                history = if (summary != null) (listOf(summary) + t.history).take(KEEP) else t.history,
-                mi = if (summary?.mi != null) (listOf(summary.mi) + t.mi).take(KEEP) else t.mi,
-                ftp = warnings,
-            )
-            val next = withType(cp.indoor, nt).copy(closedSessions = (data.closedSessions + cp.sessionId).takeLast(KEEP_SESSIONS))
-            if (!commit(next)) { closePendingId = cp.sessionId; return } // checkpoint stays; the close repeats
+        retryPending()
+        if (!applyClose(cp, summary, warnings)) {
+            if (pending == null) pending = PendingClose(cp, summary, warnings)
+            return // checkpoint stays
         }
-        if (closePendingId != null && closePendingId != cp.sessionId) return // that file belongs to the unsaved close
-        closePendingId = null
+        if (pending != null) return // checkpoint.json belongs to the older unsaved close
         if (!checkpointInactive) checkpointFile.delete()
     }
 
     /** Empties one ride type; false when it could not be persisted (inactive store or write error). */
-    @Synchronized fun resetType(indoor: Boolean): Boolean = commit(withType(indoor, TypeData()).copy(corruptionNoticeAtMs = null))
+    @Synchronized fun resetType(indoor: Boolean): Boolean {
+        retryPending()
+        return commit(withType(indoor, TypeData()).copy(corruptionNoticeAtMs = null))
+    }
 }
