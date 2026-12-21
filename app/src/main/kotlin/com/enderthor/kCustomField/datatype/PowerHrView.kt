@@ -24,6 +24,7 @@ import androidx.glance.unit.ColorProvider
 import com.enderthor.kCustomField.datatype.coupling.CouplingSnapshot
 import com.enderthor.kCustomField.datatype.coupling.DisplayState
 import io.hammerhead.karooext.models.UserProfile
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 // ---- Pure layout decisions (JVM-tested in PowerHrLayoutTest) ----
@@ -49,12 +50,18 @@ fun markerFraction(value: Double?, zones: List<UserProfile.Zone>): Float? {
     return ((i + inZone) / zones.size).toFloat()
 }
 
-/** Coupling presentation: "+3 %", "+3 % cal" while calibrating, "--" without a value. */
+/** Left offset of the zone marker, kept inside the bar even when the bar is narrower than the marker. */
+fun markerOffset(fraction: Float, innerW: Float, markerW: Float): Float =
+    (fraction * innerW - markerW / 2).coerceIn(0f, max(0f, innerW - markerW))
+
+/** Coupling presentation: "+3 %", "+3 % cal" while calibrating, "--" without a value; " FTP?" is appended (even to "--") when the FTP looks wrong. */
 fun couplingText(s: CouplingSnapshot): String {
     val p = s.percent
-    if (s.state == DisplayState.NO_VALUE || p == null) return "--"
-    val base = "${formatCoupling(p.toDouble())} %"
-    return if (s.state == DisplayState.CURRENT_CAL) "$base cal" else base
+    val base = if (s.state == DisplayState.NO_VALUE || p == null) "--" else {
+        val v = "${formatCoupling(p.toDouble())} %"
+        if (s.state == DisplayState.CURRENT_CAL) "$v cal" else v
+    }
+    return if (s.ftpWarning) "$base FTP?" else base
 }
 
 /** Coupling text colour: grey when retained, band colour when personal; null = default colour. */
@@ -140,7 +147,7 @@ fun PowerHrContent(frame: PowerHrFrame, widthPx: Int, heightPx: Int, density: Fl
                 }
                 frame.marker?.let { f ->
                     Row(modifier = GlanceModifier.fillMaxSize()) {
-                        Spacer(modifier = GlanceModifier.width((f * innerW - markerW / 2).coerceIn(0f, innerW - markerW).dp))
+                        Spacer(modifier = GlanceModifier.width(markerOffset(f, innerW, markerW).dp))
                         Box(modifier = GlanceModifier.width(markerW.dp).fillMaxHeight().background(Color.White)) {}
                     }
                 }

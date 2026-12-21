@@ -124,7 +124,7 @@ class CustomPowerHrType(
 
         // Only what the coupling cell shows: engine status changes must not re-render.
         val coupling = CouplingHub.snapshot
-            .map { CouplingSnapshot.EMPTY.copy(state = it.state, percent = it.percent, band = it.band) }
+            .map { CouplingSnapshot.EMPTY.copy(state = it.state, percent = it.percent, band = it.band, ftpWarning = it.ftpWarning) }
             .distinctUntilChanged()
 
         scope.launch {

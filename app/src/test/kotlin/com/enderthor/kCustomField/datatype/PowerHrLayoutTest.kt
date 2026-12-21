@@ -42,6 +42,19 @@ class PowerHrLayoutTest {
         assertEquals("--", couplingText(CouplingSnapshot.EMPTY))
     }
 
+    @Test fun `ftp warning suffix`() {
+        assertEquals("+3 % FTP?", couplingText(snap(DisplayState.CURRENT_PERSONAL, 3, Band.NORMAL).copy(ftpWarning = true)))
+        assertEquals("+3 % cal FTP?", couplingText(snap(DisplayState.CURRENT_CAL, 3, null).copy(ftpWarning = true)))
+        assertEquals("-- FTP?", couplingText(CouplingSnapshot.EMPTY.copy(ftpWarning = true)))
+    }
+
+    @Test fun `marker offset never throws in a bar narrower than the marker`() {
+        assertEquals(0f, markerOffset(0.5f, 2f, 3f), 1e-6f)
+        assertEquals(0f, markerOffset(1f, 1f, 3f), 1e-6f)
+        assertEquals(97f, markerOffset(1f, 100f, 3f), 1e-6f)
+        assertEquals(48.5f, markerOffset(0.5f, 100f, 3f), 1e-6f)
+    }
+
     @Test fun `coupling colour`() {
         assertEquals(COUPLING_RETAINED_COLOR, couplingColor(snap(DisplayState.RETAINED, 5, null)))
         assertEquals(0xFFFE581F.toInt(), couplingColor(snap(DisplayState.CURRENT_PERSONAL, 9, Band.HARD)))
