@@ -12,16 +12,23 @@ class CouplingEngineTest {
         val hist = mutableMapOf(true to mutableListOf<RideSummary>(), false to mutableListOf())
         val warn = mutableMapOf(true to FtpWarningState(), false to FtpWarningState())
         var pending: Checkpoint? = null
+        var failWrites = false
         val checkpoints = mutableListOf<Checkpoint>()
         val closes = mutableListOf<Close>()
         override fun history(indoor: Boolean) = hist.getValue(indoor).toList()
         override fun ftpWarnings(indoor: Boolean) = warn.getValue(indoor)
         override fun bandMi(indoor: Boolean) = emptyList<Double>()
-        override fun pendingCheckpoint() = pending
-        override fun writeCheckpoint(cp: Checkpoint) { checkpoints += cp; pending = cp }
+        override fun closeLeftovers() { pending?.let { close(it) } }
+        override fun writeCheckpoint(cp: Checkpoint) {
+            if (failWrites) throw IllegalStateException("store down")
+            checkpoints += cp; pending = cp
+        }
         val warnWrites = mutableListOf<Pair<Boolean, FtpWarningState>>()
         override fun writeFtpWarnings(indoor: Boolean, state: FtpWarningState) { warnWrites += indoor to state; warn[indoor] = state }
-        override fun close(cp: Checkpoint, summary: RideSummary?, warnings: FtpWarningState) {
+        override fun close(cp: Checkpoint) {
+            if (failWrites) throw IllegalStateException("store down")
+            val summary = rideSummaryOf(cp)
+            val warnings = warn.getValue(cp.indoor).withRide(cp)
             closes += Close(cp, summary, warnings)
             summary?.let { hist.getValue(cp.indoor).add(0, it) }
             warn[cp.indoor] = warnings
@@ -200,7 +207,7 @@ class CouplingEngineTest {
         assertEquals(cp, store.closes[0].cp)
         assertEquals(400.0, store.closes[0].summary!!.n, 0.0)
         assertEquals(cp.lastEpochMs, store.closes[0].summary!!.endEpochMs)
-        assertNull(store.pendingCheckpoint())
+        assertNull(store.pending)
         engine.onProfile(profile); engine.onRideProfile("rp", true)
         engine.onRideState(RideKind.RECORDING, 0) // first state seen: mid-ride → reset
         ride(31, 100.0)

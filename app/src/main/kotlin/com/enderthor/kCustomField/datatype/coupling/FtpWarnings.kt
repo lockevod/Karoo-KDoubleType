@@ -57,3 +57,7 @@ fun FtpWarningState.onRideClosed(rideMinutes: Double, stats: RideFtpStats, ftp: 
     if (b != null && 0.95 * b > 1.05 * ftp) s = s.copy(low = true)
     return s
 }
+
+/** Applies one closed ride to the stored warnings (an FTP change since they were stored clears them first). */
+fun FtpWarningState.withRide(cp: Checkpoint): FtpWarningState =
+    (if (ftp != cp.ftp) onFtp(cp.ftp) else this).onRideClosed(cp.rideSeconds / 60.0, RideFtpStats(cp.ftpStats), cp.ftp)

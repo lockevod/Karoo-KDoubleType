@@ -16,56 +16,73 @@ class CouplingStoreTest {
     private fun dir(): File = tmp.root
     private fun store() = CouplingStore(dir(), Json)
 
-    private fun summary(id: String, mi: Double? = 0.01) =
-        RideSummary(1800.0, 150.0, 130.0, 1.0, 2.0, 3.0, 232, 1_700_000_000_000L, id, mi, 100)
-
-    private fun cp(id: String, indoor: Boolean = true) = Checkpoint(
+    private fun cp(
+        id: String, indoor: Boolean = true, start: Long = 1L, rideSeconds: Long = 3L,
+        stats: RideFtpStatsState = RideFtpStats().state(),
+    ) = Checkpoint(
         id, indoor, "rp", Line(70.0, 0.4), "personal",
-        SummaryAccumulator().state(), 1.0, 2, RideFtpStats().state(), 232, 1L, 2L, 3L,
+        AccState(400, 150.0, 130.0, 1.0, 2.0, 3.0), 4.0, 400, stats, 232, start, 2L, rideSeconds,
     )
 
-    private val warn = FtpWarningState(2, false, true, 232)
+    /** A > 20 min ride whose pedalling was mostly below the floor: one more "FTP too high" streak step. */
+    private fun lowRide(id: String, start: Long) =
+        cp(id, start = start, rideSeconds = 1800, stats = RideFtpStatsState(100, 90, null, 0, 0.0, emptyList()))
+
+    private fun cpFiles() = dir().list()!!.filter { it.startsWith("checkpoint") && it.endsWith(".json") }.sorted()
+    private fun ids(s: CouplingStore = store(), indoor: Boolean = true) = s.history(indoor).map { it.sessionId }
 
     @Test fun roundTrip() {
         val s = store()
-        s.close(cp("a"), summary("a", 0.02), warn)
+        s.close(cp("a"))
         val r = store()
-        assertEquals(listOf(summary("a", 0.02)), r.history(true))
-        assertEquals(listOf(0.02), r.bandMi(true))
-        assertEquals(warn, r.ftpWarnings(true))
+        assertEquals(listOf("a"), ids(r))
+        assertEquals(400.0, r.history(true)[0].n, 0.0)
+        assertEquals(listOf(0.01), r.bandMi(true))
+        assertEquals(FtpWarningState(0, false, false, 232), r.ftpWarnings(true))
         assertTrue(r.history(false).isEmpty())
     }
 
     @Test fun historyCappedNewestFirst() {
         val s = store()
-        for (i in 1..12) s.close(cp("s$i"), summary("s$i"), warn)
-        val h = store().history(true)
+        for (i in 1..12) s.close(cp("s$i", start = i.toLong()))
+        val h = ids()
         assertEquals(10, h.size)
-        assertEquals("s12", h.first().sessionId)
-        assertEquals("s3", h.last().sessionId)
+        assertEquals("s12", h.first())
+        assertEquals("s3", h.last())
     }
 
     @Test fun closeTwiceSameSession() {
         val s = store()
-        s.close(cp("a"), summary("a"), warn)
+        s.close(cp("a"))
         s.writeCheckpoint(cp("a"))
-        s.close(cp("a"), summary("a"), warn)
+        s.close(cp("a"))
         assertEquals(1, store().history(true).size)
-        assertFalse(File(dir(), "checkpoint.json").exists())
+        assertTrue(cpFiles().isEmpty())
     }
 
-    @Test fun pendingCheckpointSurvivesRestart() {
+    @Test fun checkpointSurvivesRestart() {
         store().writeCheckpoint(cp("a"))
+        assertEquals(listOf("checkpoint-a.json"), cpFiles())
         val s = store()
-        assertEquals(cp("a"), s.pendingCheckpoint())
-        s.close(cp("a"), null, warn)
-        assertNull(s.pendingCheckpoint())
+        assertEquals(listOf(cp("a")), s.pendingCheckpoints())
+        s.closeLeftovers()
+        assertTrue(s.pendingCheckpoints().isEmpty())
+        assertEquals(listOf("a"), ids())
+    }
+
+    @Test fun openSessionCheckpointIsNotClosed() {
+        val s = store()
+        s.writeCheckpoint(cp("a"))
+        s.writeCheckpoint(cp("a", rideSeconds = 60))
+        s.closeLeftovers()
+        assertTrue(s.history(true).isEmpty())
+        assertEquals(listOf(cp("a", rideSeconds = 60)), store().pendingCheckpoints())
     }
 
     @Test fun corruptModelsUsesBackup() {
         val s = store()
-        s.close(cp("a"), summary("a"), warn)
-        s.close(cp("b"), summary("b"), warn) // bak now holds "a" only
+        s.close(cp("a"))
+        s.close(cp("b", start = 2)) // bak now holds "a" only
         File(dir(), "models.json").writeText("{not json")
         val r = store()
         assertFalse(r.corruptionNotice)
@@ -74,8 +91,8 @@ class CouplingStoreTest {
 
     @Test fun bothCorruptStartsEmptyAndCopies() {
         val s = store()
-        s.close(cp("a"), summary("a"), warn)
-        s.close(cp("b"), summary("b"), warn)
+        s.close(cp("a"))
+        s.close(cp("b", start = 2))
         File(dir(), "models.json").writeText("{bad")
         File(dir(), "models.bak.json").writeText("{bad")
         val r = store()
@@ -91,10 +108,10 @@ class CouplingStoreTest {
         File(dir(), "models.bak.json").writeText("{bad")
         var t = 1_000L
         val svc = CouplingStore(dir(), Json, now = { t })
-        svc.writeFtpWarnings(true, warn) // the boot write that used to hide the corruption
+        svc.writeFtpWarnings(true, FtpWarningState(2, false, true, 232)) // the boot write that used to hide the corruption
         val ro = { CouplingStore(dir(), Json, readOnly = true, now = { t }) }
         assertTrue(ro().corruptionNotice)
-        svc.close(cp("a"), summary("a"), warn)
+        svc.close(cp("a"))
         assertTrue(ro().corruptionNotice) // kept across later writes
         t += 8L * 24 * 3600 * 1000
         assertFalse(ro().corruptionNotice) // expired
@@ -126,17 +143,17 @@ class CouplingStoreTest {
         val m = File(dir(), "models.json").also { it.mkdir() } // reading a directory throws IOException
         val s = store()
         assertFalse(s.corruptionNotice)
-        s.close(cp("a"), summary("a"), warn)
+        s.close(cp("a"))
         s.writeCheckpoint(cp("a"))
         assertTrue(m.isDirectory)
-        assertFalse(File(dir(), "checkpoint.json").exists())
+        assertTrue(cpFiles().isEmpty())
         assertTrue(s.history(true).isEmpty())
     }
 
     @Test fun resetTypeOnlyThatType() {
         val s = store()
-        s.close(cp("a", true), summary("a"), warn)
-        s.close(cp("b", false), summary("b"), warn)
+        s.close(cp("a", true))
+        s.close(cp("b", false))
         assertTrue(s.resetType(indoor = true))
         val r = store()
         assertTrue(r.history(true).isEmpty())
@@ -150,11 +167,11 @@ class CouplingStoreTest {
 
     @Test fun writeFtpWarningsOnlyThatType() {
         val s = store()
-        s.close(cp("a", false), summary("a"), warn)
+        s.close(cp("a", false))
         s.writeFtpWarnings(true, FtpWarningState(0, false, false, 250))
         val r = store()
         assertEquals(FtpWarningState(0, false, false, 250), r.ftpWarnings(true))
-        assertEquals(warn, r.ftpWarnings(false))
+        assertEquals(FtpWarningState(0, false, false, 232), r.ftpWarnings(false))
     }
 
     @Test fun missingModelsCorruptBakQuarantinesBak() {
@@ -167,74 +184,116 @@ class CouplingStoreTest {
     @Test fun checkpointReadIoErrorLeavesItAlone() {
         val c = File(dir(), "checkpoint.json").also { it.mkdir() } // reading a directory throws IOException
         val s = store()
-        assertNull(s.pendingCheckpoint())
+        assertTrue(s.pendingCheckpoints().isEmpty())
         s.writeCheckpoint(cp("a"))
-        s.close(cp("a"), summary("a"), warn)
+        s.close(cp("a"))
         assertTrue(c.isDirectory)
+        assertEquals(listOf("a"), ids())
     }
 
-    @Test fun corruptCheckpointIsCopiedBeforeOverwrite() {
-        File(dir(), "checkpoint.json").writeText("{bad")
+    @Test fun corruptOneOfTwoCheckpoints() {
+        File(dir(), "checkpoint-x.json").writeText("{bad")
+        store().writeCheckpoint(cp("b"))
         val s = store()
-        assertNull(s.pendingCheckpoint())
-        s.writeCheckpoint(cp("a"))
-        assertEquals(1, dir().list()!!.count { it.startsWith("checkpoint.json.corrupt-") })
-        assertEquals(cp("a"), store().pendingCheckpoint())
+        s.closeLeftovers()
+        assertEquals(listOf("b"), ids())
+        assertEquals(1, dir().list()!!.count { it.startsWith("checkpoint-x.json.corrupt-") })
+        assertTrue(cpFiles().isEmpty())
     }
 
-    @Test fun failedCloseKeepsOldCheckpoint() {
+    @Test fun legacyCheckpointIsALeftover() {
+        File(dir(), "checkpoint.json").writeText(Json.encodeToString(Checkpoint.serializer(), cp("old")))
         val s = store()
-        s.writeCheckpoint(cp("old"))
-        assertNotNull(s.pendingCheckpoint())
-        File(dir(), "models.json.tmp").mkdir() // forces the models write to fail
-        s.close(cp("old"), summary("old"), warn)
-        s.writeCheckpoint(cp("new")) // new session must not replace the unsaved one
-        assertEquals(cp("old"), store().pendingCheckpoint())
-        File(dir(), "models.json.tmp").delete()
-        s.close(cp("old"), summary("old"), warn) // retry succeeds
-        assertEquals(listOf("old"), store().history(true).map { it.sessionId })
-        assertNull(store().pendingCheckpoint())
+        assertEquals(listOf(cp("old")), s.pendingCheckpoints())
+        s.closeLeftovers()
+        assertEquals(listOf("old"), ids())
+        assertTrue(cpFiles().isEmpty())
+    }
+
+    @Test fun restartClosesSeveralLeftoversOldestFirst() {
+        // left by earlier processes (a live store would already have closed the older ones)
+        for (c in listOf(cp("c", start = 3), cp("a", start = 1), cp("b", start = 2)))
+            File(dir(), "checkpoint-${c.sessionId}.json").writeText(Json.encodeToString(Checkpoint.serializer(), c))
+        val s = store()
+        assertEquals(listOf("a", "b", "c"), s.pendingCheckpoints().map { it.sessionId })
+        s.closeLeftovers()
+        assertEquals(listOf("c", "b", "a"), ids())
+        assertTrue(cpFiles().isEmpty())
     }
 
     private fun failModels() = File(dir(), "models.json.tmp").mkdir()
     private fun recover() { File(dir(), "models.json.tmp").delete() }
 
-    @Test fun failedCloseRetriesOnNextCheckpoint() {
+    @Test fun failedCloseKeepsFinalCheckpoint() {
         val s = store()
-        s.writeCheckpoint(cp("a"))
+        s.writeCheckpoint(cp("a", rideSeconds = 60))
         failModels()
-        s.close(cp("a"), summary("a"), warn)
+        s.close(cp("a", rideSeconds = 999))
+        assertEquals(listOf(cp("a", rideSeconds = 999)), store().pendingCheckpoints())
+    }
+
+    // C1: a failed close followed by another failed close must keep BOTH rides on disk.
+    @Test fun twoFailedClosesBothSurviveProcessDeath() {
+        val s = store()
+        s.writeCheckpoint(cp("a", start = 1))
+        failModels()
+        s.close(cp("a", start = 1))
+        s.writeCheckpoint(cp("b", start = 2))
+        s.close(cp("b", start = 2))
         recover()
-        s.writeCheckpoint(cp("b"))
-        assertEquals(listOf("a"), store().history(true).map { it.sessionId })
-        assertEquals(cp("b"), store().pendingCheckpoint())
+        val r = store() // process death
+        r.closeLeftovers()
+        assertEquals(listOf("b", "a"), ids())
+        assertTrue(cpFiles().isEmpty())
+    }
+
+    // C2: a pending failed close never blocks the next ride's checkpoints.
+    @Test fun pendingCloseDoesNotBlockNextRideCheckpoints() {
+        val s = store()
+        s.writeCheckpoint(cp("a", start = 1))
+        failModels()
+        s.close(cp("a", start = 1))
+        s.writeCheckpoint(cp("b", start = 2, rideSeconds = 600))
+        assertEquals(listOf(cp("a", start = 1), cp("b", start = 2, rideSeconds = 600)), store().pendingCheckpoints())
+    }
+
+    @Test fun failedCloseRetriedOnNextCheckpoint() {
+        val s = store()
+        s.writeCheckpoint(cp("a", start = 1))
+        failModels()
+        s.close(cp("a", start = 1))
+        recover()
+        s.writeCheckpoint(cp("b", start = 2))
+        assertEquals(listOf("a"), ids())
+        assertEquals(listOf(cp("b", start = 2)), store().pendingCheckpoints())
     }
 
     @Test fun failedCloseThenLaterCloseSavesBoth() {
         val s = store()
-        s.writeCheckpoint(cp("a"))
+        s.writeCheckpoint(cp("a", start = 1))
         failModels()
-        s.close(cp("a"), summary("a"), warn)
+        s.close(cp("a", start = 1))
         recover()
-        s.close(cp("b"), summary("b"), warn)
-        assertEquals(listOf("b", "a"), store().history(true).map { it.sessionId })
-        assertFalse(File(dir(), "checkpoint.json").exists())
+        s.close(cp("b", start = 2))
+        assertEquals(listOf("b", "a"), ids())
+        assertTrue(cpFiles().isEmpty())
     }
 
-    @Test fun stillFailingKeepsOldCheckpoint() {
+    // C3: warnings are computed at apply time, so retrying an old close never drops a ride's evidence.
+    @Test fun ftpEvidenceOfRetriedCloseIsKept() {
         val s = store()
-        s.writeCheckpoint(cp("a"))
+        s.writeCheckpoint(lowRide("a", 1))
         failModels()
-        s.close(cp("a"), summary("a"), warn)
-        s.writeCheckpoint(cp("b"))
-        assertEquals(cp("a"), store().pendingCheckpoint())
+        s.close(lowRide("a", 1))
+        recover()
+        s.close(lowRide("b", 2))
+        s.close(lowRide("c", 3))
+        assertEquals(FtpWarningState(3, true, false, 232), store().ftpWarnings(true))
     }
 
-    @Test fun restartAfterFailedCloseReturnsCheckpoint() {
-        val s = store()
-        s.writeCheckpoint(cp("a"))
-        failModels()
-        s.close(cp("a"), summary("a"), warn)
-        assertEquals(cp("a"), store().pendingCheckpoint())
+    @Test fun readOnlyStoreNeverClosesLeftovers() {
+        store().writeCheckpoint(cp("a"))
+        CouplingStore(dir(), Json, readOnly = true).closeLeftovers()
+        assertEquals(listOf("checkpoint-a.json"), cpFiles())
     }
 }

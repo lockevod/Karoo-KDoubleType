@@ -48,16 +48,25 @@ data class Checkpoint(
     val rideSeconds: Long,
 )
 
+/** The ride's summary for the model history, or null below MIN_SAVE_N learning samples. */
+fun rideSummaryOf(cp: Checkpoint): RideSummary? {
+    val acc = SummaryAccumulator(cp.acc)
+    if (acc.n < MIN_SAVE_N) return null
+    val mi = if (cp.modelKind.startsWith("personal") && cp.miCount >= MIN_MI_N) cp.miSum / cp.miCount else null
+    return acc.toSummary(cp.ftp, cp.lastEpochMs, cp.sessionId, mi, cp.miCount).capped()
+}
+
 interface CouplingStorePort {
     fun history(indoor: Boolean): List<RideSummary>
     fun ftpWarnings(indoor: Boolean): FtpWarningState
     fun bandMi(indoor: Boolean): List<Double>
-    fun pendingCheckpoint(): Checkpoint?
+    /** Closes every saved checkpoint of a session that is not open any more (oldest first). */
+    fun closeLeftovers()
     fun writeCheckpoint(cp: Checkpoint)
     /** Persists the FTP warnings of one ride type (only that type changes). */
     fun writeFtpWarnings(indoor: Boolean, state: FtpWarningState)
-    /** Saves [summary] (if non-null) and [warnings], and deletes the checkpoint, in one atomic write. */
-    fun close(cp: Checkpoint, summary: RideSummary?, warnings: FtpWarningState)
+    /** Saves the ride (summary + FTP evidence, computed from the stored state) and then deletes its checkpoint. */
+    fun close(cp: Checkpoint)
 }
 
 private const val NONE = Long.MIN_VALUE
@@ -108,7 +117,7 @@ class CouplingEngine(
     fun onStart(nowMono: Long) {
         if (session != null) return
         lastNow = nowMono
-        store.pendingCheckpoint()?.let { closeFrom(it) }
+        store.closeLeftovers()
         refreshStatus()
     }
 
@@ -146,7 +155,7 @@ class CouplingEngine(
                 stopCurrent(nowMono)
             }
             RideKind.IDLE -> {
-                session?.let { closeFrom(it.checkpoint()); session = null; refreshStatus() }
+                session?.let { store.close(it.checkpoint()); session = null; refreshStatus() }
                 pendingOpen = null
                 inactive = false
                 stopCurrent(nowMono)
@@ -199,18 +208,6 @@ class CouplingEngine(
             newSessionId(), indoor, rideProfileId ?: "", p.ftp, model.line, kindOf(model),
             bandWidth(store.bandMi(indoor)), civilNow(), fromIdle, nowMono,
         )
-    }
-
-    private fun closeFrom(cp: Checkpoint) {
-        val mi = if (cp.modelKind.startsWith("personal") && cp.miCount >= MIN_MI_N) cp.miSum / cp.miCount else null
-        val acc = SummaryAccumulator(cp.acc)
-        val summary = if (acc.n >= MIN_SAVE_N) {
-            acc.toSummary(cp.ftp, cp.lastEpochMs, cp.sessionId, mi, cp.miCount).capped()
-        } else null
-        val stored = store.ftpWarnings(cp.indoor)
-        val warnings = (if (stored.ftp != cp.ftp) stored.onFtp(cp.ftp) else stored)
-            .onRideClosed(cp.rideSeconds / 60.0, RideFtpStats(cp.ftpStats), cp.ftp)
-        store.close(cp, summary, warnings)
     }
 
     private fun refreshStatus() {

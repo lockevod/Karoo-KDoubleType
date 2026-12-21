@@ -28,8 +28,10 @@ private const val KEEP_SESSIONS = 50
 private const val NOTICE_TTL_MS = 7L * 24 * 3600 * 1000
 
 /**
- * Coupling persistence (spec v11 §6.2): models.json (+ models.bak.json) and checkpoint.json in [dir],
- * every write as `*.tmp` + rename. Access error (IOException) on load: inactive for this process, nothing touched.
+ * Coupling persistence (spec v11 §6.2): models.json (+ models.bak.json) and one `checkpoint-<sessionId>.json`
+ * per session in [dir], every write as `*.tmp` + rename. A checkpoint is deleted only after its close is
+ * committed to models, so a failed close is retried (any session that is not the open one) on every mutating
+ * call; a legacy `checkpoint.json` is one more leftover. Access error (IOException) on load: inactive for this process, nothing touched.
  * Corruption: use the backup; if it is bad too, copy both to `*.corrupt-<ms>` and start empty.
  */
 class CouplingStore(
@@ -39,7 +41,7 @@ class CouplingStore(
     private val codec = Json(from = json) { ignoreUnknownKeys = true }
     private val models = File(dir, "models.json")
     private val bak = File(dir, "models.bak.json")
-    private val checkpointFile = File(dir, "checkpoint.json")
+    private fun checkpointFile(sessionId: String) = File(dir, "checkpoint-$sessionId.json")
 
     private sealed interface Read {
         object Missing : Read
@@ -51,12 +53,11 @@ class CouplingStore(
     private var inactive = false
     /** models.json on disk is known good, so it may become the backup. */
     private var modelsGood = false
-    /** checkpoint.json could not be read (IOException): never touch it in this process. */
-    private var checkpointInactive = false
-    private class PendingClose(val cp: Checkpoint, val summary: RideSummary?, val warnings: FtpWarningState)
+    /** Session whose checkpoint is being written (the ride in progress): never closed as a leftover. */
+    private var openSession: String? = null
 
-    /** A close failed to write models: its checkpoint must survive and the close is retried on the next mutating call. */
-    private var pending: PendingClose? = null
+    /** Checkpoint files that could not be read (IOException): never touched again in this process. */
+    private val unreadable = mutableSetOf<String>()
 
     /** Both files were corrupt when this instance loaded (the service store then persists the fact below). */
     private var corruptSeen = false
@@ -135,63 +136,79 @@ class CouplingStore(
     @Synchronized override fun ftpWarnings(indoor: Boolean) = typeOf(indoor).ftp
     @Synchronized override fun bandMi(indoor: Boolean) = typeOf(indoor).mi
 
-    @Synchronized override fun pendingCheckpoint(): Checkpoint? {
-        if (inactive || checkpointInactive) return null
-        return try {
-            if (!checkpointFile.exists()) return null
-            val text = checkpointFile.readText()
-            try { codec.decodeFromString<Checkpoint>(text) } catch (e: IllegalArgumentException) {
-                quarantine(checkpointFile)
-                null
+    private fun isCheckpoint(name: String) = name == "checkpoint.json" || (name.startsWith("checkpoint-") && name.endsWith(".json"))
+
+    /** Saved checkpoints of sessions other than the open one, oldest first. Corrupt ones are quarantined. */
+    private fun leftovers(): List<Pair<File, Checkpoint>> {
+        if (inactive || readOnly) return emptyList()
+        val files = dir.listFiles { f -> isCheckpoint(f.name) && f.name !in unreadable } ?: return emptyList()
+        return files.mapNotNull { f ->
+            val text = try { f.readText() } catch (e: IOException) { unreadable += f.name; return@mapNotNull null }
+            val cp = try { codec.decodeFromString<Checkpoint>(text) } catch (e: IllegalArgumentException) {
+                quarantine(f)
+                f.delete()
+                return@mapNotNull null
             }
-        } catch (e: IOException) { checkpointInactive = true; null }
+            (f to cp).takeIf { cp.sessionId != openSession }
+        }.sortedBy { it.second.startEpochMs }
     }
 
+    /** Checkpoints a [closeLeftovers] call would close (tests and diagnostics). */
+    @Synchronized fun pendingCheckpoints(): List<Checkpoint> = leftovers().map { it.second }
+
+    /** Applies leftovers oldest first; stops at the first failed write so the order of FTP evidence holds. */
+    private fun retryLeftovers(extra: Checkpoint? = null) {
+        if (inactive || readOnly) return
+        val all: List<Pair<File?, Checkpoint>> = leftovers() + listOfNotNull(extra).map { null to it }
+        val sorted = all.sortedBy { it.second.startEpochMs }
+        for ((file, cp) in sorted) {
+            if (!applyClose(cp)) return
+            file?.delete()
+        }
+    }
+
+    @Synchronized override fun closeLeftovers() = retryLeftovers()
+
+    private fun saveCheckpoint(cp: Checkpoint): Boolean = try {
+        atomicWrite(checkpointFile(cp.sessionId), codec.encodeToString(Checkpoint.serializer(), cp))
+        true
+    } catch (e: IOException) { false }
+
     @Synchronized override fun writeCheckpoint(cp: Checkpoint) {
-        if (inactive || checkpointInactive) return
-        retryPending()
-        if (pending != null) return // checkpoint.json still protects the unsaved close
-        try { atomicWrite(checkpointFile, codec.encodeToString(Checkpoint.serializer(), cp)) } catch (e: IOException) { /* retried next checkpoint */ }
+        if (inactive) return
+        openSession = cp.sessionId
+        retryLeftovers()
+        saveCheckpoint(cp) // on failure the previous one stays; retried at the next checkpoint
     }
 
     @Synchronized override fun writeFtpWarnings(indoor: Boolean, state: FtpWarningState) {
-        retryPending()
+        retryLeftovers()
         commit(withType(indoor, typeOf(indoor).copy(ftp = state)))
     }
 
     /** Saves the close into models (idempotent through closedSessions); false when the write failed. */
-    private fun applyClose(cp: Checkpoint, summary: RideSummary?, warnings: FtpWarningState): Boolean {
+    private fun applyClose(cp: Checkpoint): Boolean {
         if (cp.sessionId in data.closedSessions) return true
+        val summary = rideSummaryOf(cp)
         val t = typeOf(cp.indoor)
         val nt = t.copy(
             history = if (summary != null) (listOf(summary) + t.history).take(KEEP) else t.history,
             mi = if (summary?.mi != null) (listOf(summary.mi) + t.mi).take(KEEP) else t.mi,
-            ftp = warnings,
+            ftp = t.ftp.withRide(cp), // from the stored state: applying sessions in any order keeps all evidence
         )
         return commit(withType(cp.indoor, nt).copy(closedSessions = (data.closedSessions + cp.sessionId).takeLast(KEEP_SESSIONS)))
     }
 
-    private fun retryPending() {
-        val p = pending ?: return
-        if (inactive || !applyClose(p.cp, p.summary, p.warnings)) return
-        pending = null
-        if (!checkpointInactive) checkpointFile.delete() // that file belongs to the close just saved
-    }
-
-    @Synchronized override fun close(cp: Checkpoint, summary: RideSummary?, warnings: FtpWarningState) {
+    @Synchronized override fun close(cp: Checkpoint) {
         if (inactive) return
-        retryPending()
-        if (!applyClose(cp, summary, warnings)) {
-            if (pending == null) pending = PendingClose(cp, summary, warnings)
-            return // checkpoint stays
-        }
-        if (pending != null) return // checkpoint.json belongs to the older unsaved close
-        if (!checkpointInactive) checkpointFile.delete()
+        if (openSession == cp.sessionId) openSession = null
+        // The final state goes to its own file first, so a failed models write still keeps the whole ride.
+        retryLeftovers(cp.takeUnless { saveCheckpoint(it) })
     }
 
     /** Empties one ride type; false when it could not be persisted (inactive store or write error). */
     @Synchronized fun resetType(indoor: Boolean): Boolean {
-        retryPending()
+        retryLeftovers()
         return commit(withType(indoor, TypeData()).copy(corruptionNoticeAtMs = null))
     }
 }
