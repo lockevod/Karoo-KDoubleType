@@ -90,11 +90,17 @@ Coupling tells you how your heart rate compares with what is normal for you at t
 
 - **+6 %**: your heart rate is 6 % above what is normal for you at this power. It is costing you more than usual.
 - **−4 %**: 4 % below normal. You are going better than usual.
-- **cal**: still calibrating. Until it has learned enough from your rides, it compares you against a starting profile built from your FTP and heart-rate settings.
-- Colour only appears once it is personalised to you. In the Power and HR fields that is the only condition; in other fields zone colouring must also be on.
-- **FTP?**: shown after the value when your FTP looks too high or too low compared with your rides.
+- **--**: no value yet (warming up, no power or heart rate, or hard efforts that heart rate cannot follow yet).
 - It learns separately for indoor and outdoor ride profiles, so a trainer session does not distort your road numbers.
-- It may also warn you when your FTP looks too high or too low compared with your rides.
+
+In the Power and HR fields the cell shows the full state:
+
+- **+3 %** with a band colour (yellow, orange or blue) once it is personalised to you; no colour while it is normal.
+- **+3 % cal**: still calibrating. Until it has learned enough from your rides, it compares you against a starting profile built from your FTP and heart-rate settings. No colour while calibrating.
+- **Grey**: the last value, kept for a while when there is no current one (for example during a pause).
+- **FTP?**: shown after the value (even after "--") when your FTP looks too high or too low compared with your rides. The Special tab says which.
+
+In other fields (Double, Triple, Rolling, Sextuple) it shows just the signed number (**+3**, **-4**): **--** when there is no current value (a value kept from before a pause also shows **--** there), no "cal" and no "FTP?". The band colour appears only once it is personalised and zone colouring is on for that slot.
 
 Limitations: heat and deep fatigue also raise heart rate, so a high value is not always a fitness problem. A ride split by an app restart counts as two rides for learning.
 
