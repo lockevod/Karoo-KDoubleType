@@ -18,18 +18,24 @@ data class CouplingData(
     val indoor: TypeData = TypeData(),
     val outdoor: TypeData = TypeData(),
     val closedSessions: List<String> = emptyList(),
+    /** When both model files were found damaged; kept by later writes (see [CouplingStore.corruptionNotice]). */
+    val corruptionNoticeAtMs: Long? = null,
 )
 
 private const val SCHEMA = 1
 private const val KEEP = 10
 private const val KEEP_SESSIONS = 50
+private const val NOTICE_TTL_MS = 7L * 24 * 3600 * 1000
 
 /**
  * Coupling persistence (spec v11 §6.2): models.json (+ models.bak.json) and checkpoint.json in [dir],
  * every write as `*.tmp` + rename. Access error (IOException) on load: inactive for this process, nothing touched.
  * Corruption: use the backup; if it is bad too, copy both to `*.corrupt-<ms>` and start empty.
  */
-class CouplingStore(private val dir: File, json: Json, private val readOnly: Boolean = false) : CouplingStorePort {
+class CouplingStore(
+    private val dir: File, json: Json, private val readOnly: Boolean = false,
+    private val now: () -> Long = System::currentTimeMillis,
+) : CouplingStorePort {
     private val codec = Json(from = json) { ignoreUnknownKeys = true }
     private val models = File(dir, "models.json")
     private val bak = File(dir, "models.bak.json")
@@ -50,8 +56,16 @@ class CouplingStore(private val dir: File, json: Json, private val readOnly: Boo
     /** A close failed to write models: the checkpoint it came from must survive; holds that session id. */
     private var closePendingId: String? = null
 
-    var corruptionNotice = false
-        private set
+    /** Both files were corrupt when this instance loaded (the service store then persists the fact below). */
+    private var corruptSeen = false
+
+    /**
+     * True while the persisted notice is younger than 7 days or this load saw corruption. The service store
+     * writes the timestamp into models.json, so the read-only settings store still sees it after the boot
+     * rewrite; it is cleared by [resetType] (the user re-learns) or by expiry.
+     */
+    val corruptionNotice: Boolean
+        get() = corruptSeen || data.corruptionNoticeAtMs?.let { now() - it in 0 until NOTICE_TTL_MS } == true
 
     init {
         try { load() } catch (e: IOException) { inactive = true; data = CouplingData() }
@@ -72,17 +86,22 @@ class CouplingStore(private val dir: File, json: Json, private val readOnly: Boo
         for (f in files) if (f.exists()) f.copyTo(File(dir, "${f.name}.corrupt-$stamp"), overwrite = true)
     }
 
+    private fun markCorrupt() {
+        corruptSeen = true
+        if (!readOnly) data = CouplingData(corruptionNoticeAtMs = now())
+    }
+
     private fun load() {
         when (val m = read(models)) {
             is Read.Ok -> { data = m.data; modelsGood = true }
             Read.Missing -> when (val b = read(bak)) {
                 is Read.Ok -> data = b.data
-                Read.Corrupt -> { quarantine(bak); corruptionNotice = true }
+                Read.Corrupt -> { quarantine(bak); markCorrupt() }
                 Read.Missing -> {}
             }
             Read.Corrupt -> when (val b = read(bak)) {
                 is Read.Ok -> data = b.data
-                else -> { quarantine(models, bak); corruptionNotice = true }
+                else -> { quarantine(models, bak); markCorrupt() }
             }
         }
     }
@@ -153,5 +172,5 @@ class CouplingStore(private val dir: File, json: Json, private val readOnly: Boo
     }
 
     /** Empties one ride type; false when it could not be persisted (inactive store or write error). */
-    @Synchronized fun resetType(indoor: Boolean): Boolean = commit(withType(indoor, TypeData()))
+    @Synchronized fun resetType(indoor: Boolean): Boolean = commit(withType(indoor, TypeData()).copy(corruptionNoticeAtMs = null))
 }

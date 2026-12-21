@@ -86,6 +86,23 @@ class CouplingStoreTest {
         assertTrue(File(dir(), "models.bak.json").exists())
     }
 
+    @Test fun corruptionNoticeSurvivesBootRewriteUntilResetOrExpiry() {
+        File(dir(), "models.json").writeText("{bad")
+        File(dir(), "models.bak.json").writeText("{bad")
+        var t = 1_000L
+        val svc = CouplingStore(dir(), Json, now = { t })
+        svc.writeFtpWarnings(true, warn) // the boot write that used to hide the corruption
+        val ro = { CouplingStore(dir(), Json, readOnly = true, now = { t }) }
+        assertTrue(ro().corruptionNotice)
+        svc.close(cp("a"), summary("a"), warn)
+        assertTrue(ro().corruptionNotice) // kept across later writes
+        t += 8L * 24 * 3600 * 1000
+        assertFalse(ro().corruptionNotice) // expired
+        t = 1_000L
+        assertTrue(svc.resetType(false))
+        assertFalse(ro().corruptionNotice) // cleared by a reset
+    }
+
     @Test fun readOnlyNeverCopiesCorruptFiles() {
         File(dir(), "models.json").writeText("{bad")
         File(dir(), "models.bak.json").writeText("{bad")
