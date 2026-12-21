@@ -345,4 +345,36 @@ class CouplingEngineTest {
             assertEquals(v + 1, engine.validSamples)
         }
     }
+
+    /** Opens from IDLE and rides until the value is current (calibrating). */
+    private fun reachCurrent() {
+        start()
+        ride(240, 200.0)
+        assertEquals(DisplayState.CURRENT_CAL, engine.snapshot.state)
+    }
+
+    // HOLD_S is measured on the monotonic clock: a pre-pause value is not current right after resume.
+    @Test fun holdIsMonotonicAcrossPause() {
+        reachCurrent()
+        engine.onRideState(RideKind.PAUSED, nowMs)
+        nowMs += 100_000; clock += 100
+        engine.onPower(200.0, nowMs); engine.onHr(null, nowMs)
+        engine.onRideState(RideKind.RECORDING, nowMs)
+        ride(1, 200.0, null)
+        assertEquals(DisplayState.RETAINED, engine.snapshot.state)
+    }
+
+    @Test fun pauseStopsCurrentBeforeStorage() {
+        reachCurrent()
+        store.failWrites = true
+        runCatching { engine.onRideState(RideKind.PAUSED, nowMs) }
+        assertEquals(DisplayState.RETAINED, engine.snapshot.state)
+    }
+
+    @Test fun idleStopsCurrentBeforeStorage() {
+        reachCurrent()
+        store.failWrites = true
+        runCatching { engine.onRideState(RideKind.IDLE, nowMs) }
+        assertEquals(DisplayState.RETAINED, engine.snapshot.state)
+    }
 }

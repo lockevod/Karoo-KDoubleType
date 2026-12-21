@@ -150,15 +150,16 @@ class CouplingEngine(
                 if (s != null) s.resume(nowMono)
                 else if (!inactive) { pendingOpen = prev == RideKind.IDLE; tryOpen(nowMono) }
             }
+            // stopCurrent first: a store exception must not leave a CURRENT colour on screen
             RideKind.PAUSED -> {
-                session?.takeIf { prev == RideKind.RECORDING }?.let { it.pauseStart = nowMono; it.writeCheckpoint() }
                 stopCurrent(nowMono)
+                session?.takeIf { prev == RideKind.RECORDING }?.let { it.pauseStart = nowMono; it.writeCheckpoint() }
             }
             RideKind.IDLE -> {
-                session?.let { store.close(it.checkpoint()); session = null; refreshStatus() }
+                stopCurrent(nowMono)
                 pendingOpen = null
                 inactive = false
-                stopCurrent(nowMono)
+                session?.let { store.close(it.checkpoint()); session = null; refreshStatus() }
             }
         }
     }
@@ -270,7 +271,8 @@ class CouplingEngine(
         private var absentRun = 0L
         var rideTicks = 0L
         var nextTick = openMono + 1000
-        private var lastValid = NONE
+        /** Monotonic instant of the last valid sample: HOLD_S is wall time, so a pause counts (spec §3.0). */
+        private var lastValidAt = NONE
         var validCount = 0
         private var miSum = 0.0
         private var miCount = 0
@@ -308,12 +310,12 @@ class CouplingEngine(
             if (base && p >= showFloor) {
                 val d = h / line.hrAt(p) - 1
                 window.push(d)
-                lastValid = rideTicks
+                lastValidAt = t
                 validCount++
                 if (personal) { miSum += d; miCount++ }
             } else window.push(null)
 
-            val current = window.count >= MIN_WINDOW_SAMPLES && lastValid != NONE && rideTicks - lastValid <= HOLD_S
+            val current = window.count >= MIN_WINDOW_SAMPLES && lastValidAt != NONE && t - lastValidAt <= HOLD_S * 1000L
             if (current) {
                 lastPercent = percentOf(window.mean)
                 hasLast = true
