@@ -29,7 +29,7 @@ KDoubleType allows you to use custom fields with double types (HR, Power, etc.),
 | **KRolling** (×3) | 1 slot | Cycles automatically between up to 3 metrics |
 | **KSextuple** (×3) | 1 slot (large) | Six metrics in a 2×3 grid — ideal for a single full-width slot |
 | **Smart Climb** (×1) | 1 slot | Adaptive climb field: 4 standard metrics + 1 smart center that switches between start-of-climb / on-climb metrics |
-| **Climb profile** | 1 slot | Graphical elevation profile: the climb you are on, or the rest of the route when off a climb, with a configurable metric strip underneath |
+| **Climb profile** | 1 slot | Graphical elevation profile: the climb you are on, or the whole route when off a climb (ridden part in grey), with a configurable metric strip underneath |
 | **Power** (×1) and **HR** (×1) | 1 slot | Graphical power and heart-rate fields with a main value and three secondary metrics you choose |
 | **Carousel** (×2) | 1 slot | Shows one of your configured fields (Double, Triple, Rolling, Sextuple, Smart Climb, Climb profile, Power or HR) at a time; tap to switch views |
 | **Bell** (×1) | action | Tap-to-buzz action field |
@@ -42,7 +42,7 @@ KDoubleType allows you to use custom fields with double types (HR, Power, etc.),
 - **Rolling fields**: show one metric at a time and cycle between up to three — configurable interval (5 / 10 / 20 / 30 s). If you pick only one metric it behaves as a static field.
 - **Sextuple fields**: show six metrics simultaneously in a compact 2×3 grid. Best used in a full-width or large slot. Up to 3 independent sextuple fields available. ⚠️ Avoid using more than one sextuple field simultaneously in the same profile on low-resource devices.
 - **Smart Climb field**: designed for the Karoo map page (1×2 large space). Displays 4 configurable metrics plus a smart center panel that shows a *start-of-climb* metric by default and automatically switches to an *on-climb* metric (e.g. distance-to-top) when a climb is detected. The field respects the reduced slot size inside the Karoo climber screen.
-- **Climb profile field**: a graphic of the elevation ahead, coloured by grade like the Grade field. On a climb it shows that climb; off a climb it shows the rest of the route (optional). Below the graphic is a strip of 3 metrics you choose. It needs a route loaded on the Karoo (it shows "No route" otherwise), and the strip is hidden when the slot is too small. It also works inside a Carousel.
+- **Climb profile field**: a graphic of the elevation ahead, coloured by grade like the Grade field. On a climb it shows that climb; off a climb it shows the whole route with the part you have ridden in grey (optional). Below the graphic is a strip of 3 metrics you choose. It needs a route loaded on the Karoo (it shows "No route" otherwise), and the strip is hidden when the slot is too small. It also works inside a Carousel.
 - **Carousel field**: one slot that swaps between up to 4 of the fields you have already configured (Double, Triple, Rolling, Sextuple, Smart Climb, Climb profile), so you can fit more data on the map page. Tap anywhere on the field to show the next view. Optionally it advances by itself every 5–30 s. Bell and other carousels can't be added.
 - **Power and HR fields**: graphical fields for power and heart rate. Pick the main value and three secondary metrics for each in the Special tab. Coupling is one of the secondary choices. They also work inside a Carousel.
 - **Bell field**: emulates a bell sound using the Karoo buzzer. Sound must be enabled on the device.
@@ -60,7 +60,7 @@ KDoubleType allows you to use custom fields with double types (HR, Power, etc.),
 - **Rolling fields** — *Extra Time* option: when enabled the first metric gets 3× the display time of the others.
 - **Headwind field**: reads data from the [timklge Headwind extension](https://github.com/timklge?tab=repositories). You must install and configure that app separately, and also add its headwind field to the same profile.
 - **Show KPower / Show KGhost fields** (General tab): toggles whether the KPower (`KPW…`) and KGhost (`Ghost…`) metrics appear in the field pickers. Both default ON; turn one OFF to declutter the pickers if you don't use that extension. Existing configured fields are left untouched.
-- **Climb profile**: configure it in the Special tab (climb section). Choose the block length (100 or 200 m), the 3 strip metrics, and whether to show the rest of the route when you are not on a climb.
+- **Climb profile**: configure it in the Special tab (climb section). Choose the block length (100 or 200 m), the 3 strip metrics, and whether to show the whole route when you are not on a climb.
 - **Carousel**: configure it in the Special tab. Pick the views (they are your existing fields, so set those up first; each card lists the metrics in that field). All views of one carousel have the same size, set by the first one: small (Double, Vertical, Triple, Rolling) or large (Sextuple, Smart Climb, Climb profile, Power and Heart rate graphic fields) and, if you want, an automatic advance time. Two carousels are available.
 - **Sextuple fields** have 6 independently configurable metric slots. Each of the 3 sextuple field instances (One / Two / Three) stores its own configuration.
 

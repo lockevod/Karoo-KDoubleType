@@ -92,7 +92,8 @@ fun profileWindow(
     val climb = climbs.firstOrNull { posM >= it.startM && posM <= it.startM + it.lengthM }
     val (from, to, inClimb) = when {
         climb != null -> Triple(climb.startM, climb.startM + climb.lengthM, true)
-        showRouteOffClimb && posM < routeDistance -> Triple(posM, routeDistance, false)
+        // Off a climb: the whole route, so the ridden part shows in grey and the marker moves along it.
+        showRouteOffClimb && posM < routeDistance -> Triple(0.0, routeDistance, false)
         else -> return null
     }
     return ProfileWindow(blocks.mapNotNull { it.clip(from, to) }, from, to, posM, inClimb)

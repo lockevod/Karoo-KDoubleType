@@ -71,8 +71,8 @@ class ClimbProfileMathTest {
     @Test fun windowOffClimb() {
         assertNull(profileWindow(blocks, climbs, 300.0, 400.0, false))
         val w = profileWindow(blocks, climbs, 300.0, 400.0, true)!!
-        assertFalse(w.inClimb); assertEquals(300.0, w.fromM, 0.0); assertEquals(400.0, w.toM, 0.0)
-        assertEquals(100.0, w.blocks.sumOf { it.lengthM }, 1e-9)
+        assertFalse(w.inClimb); assertEquals(0.0, w.fromM, 0.0); assertEquals(400.0, w.toM, 0.0) // whole route
+        assertEquals(300.0, w.posM, 0.0)
         assertNull(profileWindow(blocks, climbs, 400.0, 400.0, true))
         assertNull(profileWindow(blocks, climbs, 500.0, 400.0, true))
     }
