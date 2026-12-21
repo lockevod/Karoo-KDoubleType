@@ -1,10 +1,20 @@
 package com.enderthor.kCustomField.datatype.coupling
 
+import android.content.Context
 import android.os.SystemClock
 import com.enderthor.kCustomField.extensions.streamActiveRideProfile
+import com.enderthor.kCustomField.extensions.streamCarouselSettings
+import com.enderthor.kCustomField.extensions.streamClimbFieldSettings
+import com.enderthor.kCustomField.extensions.streamClimbProfileSettings
+import com.enderthor.kCustomField.extensions.streamDoubleFieldSettings
+import com.enderthor.kCustomField.extensions.streamOneFieldSettings
+import com.enderthor.kCustomField.extensions.streamPowerHrSettings
+import com.enderthor.kCustomField.extensions.streamSextupleFieldSettings
+import com.enderthor.kCustomField.extensions.streamTripleFieldSettings
 import com.enderthor.kCustomField.extensions.streamDataFlow
 import com.enderthor.kCustomField.extensions.streamRideState
 import com.enderthor.kCustomField.extensions.streamUserProfile
+import com.enderthor.kCustomField.datatype.Quintuple
 import com.enderthor.kCustomField.datatype.STREAM_TIMEOUT
 import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.models.DataType
@@ -21,8 +31,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -88,8 +100,8 @@ private fun <T> Flow<T>.retrying(what: String, timeoutMs: Long? = null): Flow<T>
  * serialized IO dispatcher (store I/O happens inside engine calls), and every call is followed by a
  * publish to [CouplingHub] and a retain-timer check.
  */
-class CouplingRunner(private val karoo: KarooSystemService, filesDir: File) {
-    private val dir = File(filesDir, COUPLING_DIR)
+class CouplingRunner(private val karoo: KarooSystemService, private val context: Context) {
+    private val dir = File(context.filesDir, COUPLING_DIR)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val loop = Dispatchers.IO.limitedParallelism(1)
@@ -102,12 +114,15 @@ class CouplingRunner(private val karoo: KarooSystemService, filesDir: File) {
             try {
                 dir.mkdirs()
                 store = CouplingStore(dir, Json)
-                engine = CouplingEngine(store, System::currentTimeMillis) { UUID.randomUUID().toString() }
+                engine = CouplingEngine(store, System::currentTimeMillis, { UUID.randomUUID().toString() }, needed = false)
             } catch (e: Exception) {
                 Timber.e(e, "COUPLING engine not started")
                 return@launch
             }
             val kind = MutableStateFlow<RideKind?>(null)
+            // Whether the active ride profile shows Coupling: power/HR, the ticker and checkpoints only then.
+            val needed = MutableStateFlow(false)
+            val profileIds = MutableStateFlow<List<String>?>(null)
             var retainAt: Long? = null
             var retainJob: Job? = null
             var failureLogged = false // one stack trace per ride, not one per tick
@@ -146,7 +161,17 @@ class CouplingRunner(private val karoo: KarooSystemService, filesDir: File) {
             launch {
                 karoo.streamActiveRideProfile().retrying("ride profile").collect { a ->
                     call { engine.onRideProfile(a.profile.id, a.profile.indoor) }
+                    profileIds.value = a.profile.pages.flatMap { p -> p.elements.map { it.dataTypeId } }
                 }
+            }
+            launch {
+                combine(profileIds.filterNotNull(), fieldSettings().retrying("settings")) { ids, s -> couplingNeeded(ids, s) }
+                    .distinctUntilChanged()
+                    .collect { n ->
+                        Timber.i("COUPLING needed=$n")
+                        call { engine.onNeeded(n, now()) }
+                        needed.value = n
+                    }
             }
             launch {
                 // Reset markers apply once per ride: at the first RECORDING after start or after IDLE.
@@ -168,7 +193,7 @@ class CouplingRunner(private val karoo: KarooSystemService, filesDir: File) {
                 }
             }
             launch {
-                kind.map { it == RideKind.RECORDING || it == RideKind.PAUSED }.distinctUntilChanged()
+                combine(kind, needed) { k, n -> n && (k == RideKind.RECORDING || k == RideKind.PAUSED) }.distinctUntilChanged()
                     .flatMapLatest { active ->
                         if (!active) emptyFlow()
                         else merge(
@@ -179,9 +204,9 @@ class CouplingRunner(private val karoo: KarooSystemService, filesDir: File) {
                     .collect {}
             }
             launch {
-                kind.collectLatest { k ->
+                combine(kind, needed) { k, n -> n && k == RideKind.RECORDING }.distinctUntilChanged().collectLatest { run ->
                     // shortcut: a plain 1 s delay, not aligned to the engine grid; advanceTo runs every due tick itself.
-                    while (k == RideKind.RECORDING) {
+                    while (run) {
                         delay(1000)
                         call { engine.advanceTo(now()) }
                     }
@@ -189,6 +214,15 @@ class CouplingRunner(private val karoo: KarooSystemService, filesDir: File) {
             }
         }
     }
+
+    /** Every field setting that can show Coupling, read through the DataStore stream functions. */
+    private fun fieldSettings(): Flow<CouplingFieldSettings> = combine(
+        combine(
+            context.streamDoubleFieldSettings(), context.streamSextupleFieldSettings(), context.streamTripleFieldSettings(),
+            context.streamOneFieldSettings(), context.streamClimbFieldSettings(), ::Quintuple,
+        ),
+        combine(context.streamClimbProfileSettings(), context.streamPowerHrSettings(), context.streamCarouselSettings(), ::Triple),
+    ) { q, t -> CouplingFieldSettings(q.first, q.second, q.third, q.fourth, q.fifth, t.first, t.second, t.third) }
 
     private fun raw(type: String): Flow<Double?> =
         karoo.streamDataFlow(type).map { (it as? StreamState.Streaming)?.dataPoint?.singleValue }

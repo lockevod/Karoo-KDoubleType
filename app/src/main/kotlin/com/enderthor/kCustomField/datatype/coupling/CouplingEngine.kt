@@ -85,6 +85,8 @@ class CouplingEngine(
     private val store: CouplingStorePort,
     private val civilNow: () -> Long,
     private val newSessionId: () -> String,
+    /** Whether the active ride profile shows Coupling: no session while false (see [onNeeded]). */
+    private var needed: Boolean = true,
 ) {
     @Volatile
     var snapshot: CouplingSnapshot = CouplingSnapshot.EMPTY
@@ -148,7 +150,7 @@ class CouplingEngine(
             RideKind.RECORDING -> {
                 val s = session
                 if (s != null) s.resume(nowMono)
-                else if (!inactive) { pendingOpen = prev == RideKind.IDLE; tryOpen(nowMono) }
+                else if (!inactive && needed) { pendingOpen = prev == RideKind.IDLE; tryOpen(nowMono) }
             }
             // stopCurrent first: a store exception must not leave a CURRENT colour on screen
             RideKind.PAUSED -> {
@@ -176,6 +178,25 @@ class CouplingEngine(
         lastHrAt = nowMono
     }
 
+    /**
+     * The ride profile started or stopped showing Coupling. False closes the open session (a normal end:
+     * its summary is saved at n >= MIN_SAVE_N) and shows no value; true during a ride opens one as when
+     * starting with the ride already in progress (filter reset + warm-up from now).
+     */
+    fun onNeeded(needed: Boolean, nowMono: Long) {
+        advanceTo(nowMono)
+        if (needed == this.needed) return
+        this.needed = needed
+        if (needed) {
+            if (kind == RideKind.RECORDING || kind == RideKind.PAUSED) { pendingOpen = false; tryOpen(nowMono) }
+            return
+        }
+        pendingOpen = null
+        inactive = false
+        expire() // before storage, like IDLE: a store exception must not leave a value on screen
+        session?.let { store.close(it.checkpoint()); session = null; refreshStatus() }
+    }
+
     /** Runs every grid tick due up to [nowMono]; more than MAX_CATCHUP_TICKS due → the oldest count as absence. */
     fun advanceTo(nowMono: Long) {
         if (nowMono > lastNow) lastNow = nowMono
@@ -198,6 +219,7 @@ class CouplingEngine(
 
     private fun tryOpen(nowMono: Long) {
         val fromIdle = pendingOpen ?: return
+        if (!needed) return
         val p = profile ?: return
         val indoor = rideIndoor ?: return
         if (kind != RideKind.RECORDING) return

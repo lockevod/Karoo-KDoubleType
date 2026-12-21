@@ -377,4 +377,65 @@ class CouplingEngineTest {
         runCatching { engine.onRideState(RideKind.IDLE, nowMs) }
         assertEquals(DisplayState.RETAINED, engine.snapshot.state)
     }
+
+    // Coupling not on the ride profile: no session, no checkpoint, nothing shown.
+    @Test fun notNeededOpensNoSession() {
+        engine.onNeeded(false, 0)
+        start()
+        ride(400, 200.0)
+        assertEquals(DisplayState.NO_VALUE, engine.snapshot.state)
+        assertEquals(0, engine.validSamples)
+        assertTrue(store.checkpoints.isEmpty())
+        engine.onRideState(RideKind.PAUSED, nowMs)
+        engine.onRideState(RideKind.IDLE, nowMs)
+        assertTrue(store.checkpoints.isEmpty())
+        assertTrue(store.closes.isEmpty())
+    }
+
+    // Needed from the middle of a ride: opened like a process start mid-ride (reset + warm-up from then).
+    @Test fun neededMidRideOpensWithResetAndWarmUp() {
+        engine.onNeeded(false, 0)
+        start()
+        ride(100, 300.0)
+        engine.onNeeded(true, nowMs) // grid anchored here: one tick per ride() second from now on
+        ride(30, 200.0) // reset over the first 30 ticks with data
+        assertEquals(200.0, engine.filterValue, 0.0)
+        ride(149, 200.0) // ticks 31..179
+        assertEquals(0, engine.validSamples)
+        ride(1, 200.0) // tick 180 of the session
+        assertEquals(1, engine.validSamples)
+    }
+
+    // Needed while paused: the session opens (mid-ride) at the resume.
+    @Test fun neededWhilePausedOpensAtResume() {
+        engine.onNeeded(false, 0)
+        start()
+        ride(10, 200.0)
+        engine.onRideState(RideKind.PAUSED, nowMs)
+        engine.onNeeded(true, nowMs)
+        assertTrue(store.checkpoints.isEmpty())
+        engine.onRideState(RideKind.RECORDING, nowMs)
+        ride(179, 200.0)
+        assertEquals(0, engine.validSamples)
+        ride(1, 200.0) // tick 180 of the session
+        assertEquals(1, engine.validSamples)
+    }
+
+    // No longer needed mid-ride: one normal close (summary kept at n >= 300) and no value.
+    @Test fun notNeededMidRideClosesOnce() {
+        start()
+        ride(600, 200.0) // learn-valid 180..599 = 420
+        assertEquals(DisplayState.CURRENT_CAL, engine.snapshot.state)
+        engine.onNeeded(false, nowMs)
+        assertEquals(DisplayState.NO_VALUE, engine.snapshot.state)
+        assertNull(engine.retainExpiryMono())
+        assertEquals(1, store.closes.size)
+        assertNotNull(store.closes[0].summary)
+        val cps = store.checkpoints.size
+        ride(120, 200.0)
+        engine.onRideState(RideKind.IDLE, nowMs)
+        assertEquals(1, store.closes.size)
+        assertEquals(cps, store.checkpoints.size)
+        assertEquals(DisplayState.NO_VALUE, engine.snapshot.state)
+    }
 }

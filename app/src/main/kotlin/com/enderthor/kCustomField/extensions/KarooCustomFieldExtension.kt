@@ -113,7 +113,7 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
                 .catch { e -> Timber.e(e, "CLIMBPROFILE navigation stream stopped") }
                 .collect { navigationState.value = it }
         }
-        CouplingRunner(karooSystem, filesDir).start(serviceScope)
+        CouplingRunner(karooSystem, applicationContext).start(serviceScope)
 
         Timber.d("Service KDouble created")
         karooSystem.connect { connected ->
