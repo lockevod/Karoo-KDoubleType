@@ -28,15 +28,18 @@ private val blockChoices = listOf(100, 200)
 fun ClimbProfileCard(ctx: Context, index: Int) {
     val scope = rememberCoroutineScope()
     var savedDialogVisible by remember { mutableStateOf(false) }
-    var c by remember { mutableStateOf(ClimbProfileSettings(index)) }
-    var general by remember { mutableStateOf(GeneralSettings()) }
+    // Null until read: saving before that would store the defaults, and headwind would look disabled.
+    var loaded by remember { mutableStateOf<ClimbProfileSettings?>(null) }
+    var loadedGeneral by remember { mutableStateOf<GeneralSettings?>(null) }
 
-    LaunchedEffect(Unit) { padClimbProfileSettings(ctx.streamClimbProfileSettings().first()).getOrNull(index)?.let { c = it } }
-    LaunchedEffect(Unit) { ctx.streamGeneralSettings().collect { general = it } }
+    LaunchedEffect(Unit) { padClimbProfileSettings(ctx.streamClimbProfileSettings().first()).getOrNull(index).let { loaded = it ?: ClimbProfileSettings(index) } }
+    LaunchedEffect(Unit) { ctx.streamGeneralSettings().collect { loadedGeneral = it } }
+    val c = loaded ?: return
+    val general = loadedGeneral ?: return
     // HEADWIND resets to SPEED when disabled (a headwind cell is broken without the extension), like DropdownDoubleField.
     LaunchedEffect(general.isheadwindenabled, c.strip) {
         if (!general.isheadwindenabled && KarooAction.HEADWIND.name in c.strip)
-            c = c.copy(strip = c.strip.map { if (it == KarooAction.HEADWIND.name) KarooAction.SPEED.name else it })
+            loaded = c.copy(strip = c.strip.map { if (it == KarooAction.HEADWIND.name) KarooAction.SPEED.name else it })
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -45,7 +48,7 @@ fun ClimbProfileCard(ctx: Context, index: Int) {
             enabled = true,
             currentSelection = blockChoices.indexOf(c.blockMeters).coerceAtLeast(0),
             toggleStates = blockChoices.map { "$it m" },
-            onToggleChange = { c = c.copy(blockMeters = blockChoices[it]) }
+            onToggleChange = { loaded = c.copy(blockMeters = blockChoices[it]) }
         )
 
         val actions = c.stripActions()
@@ -58,14 +61,14 @@ fun ClimbProfileCard(ctx: Context, index: Int) {
                 selectedOption = options.first { it.id == action.action }
             ) { sel ->
                 val picked = KarooAction.entries.firstOrNull { it.action == sel.id } ?: return@KarooKeyDropdown
-                c = c.copy(strip = actions.mapIndexed { i, a -> if (i == si) picked.name else a.name })
+                loaded = c.copy(strip = actions.mapIndexed { i, a -> if (i == si) picked.name else a.name })
             }
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Switch(
                 checked = c.showRouteOffClimb,
-                onCheckedChange = { c = c.copy(showRouteOffClimb = it) }
+                onCheckedChange = { loaded = c.copy(showRouteOffClimb = it) }
             )
             Spacer(Modifier.width(10.dp))
             Text(stringResource(R.string.climb_profile_show_route))

@@ -38,7 +38,9 @@ import com.enderthor.kCustomField.datatype.defaultRollingTimes
 
 import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.models.ActiveRideProfile
+import io.hammerhead.karooext.models.HttpResponseState
 import io.hammerhead.karooext.models.KarooEvent
+import io.hammerhead.karooext.models.OnHttpResponse
 import io.hammerhead.karooext.models.OnNavigationState
 import io.hammerhead.karooext.models.OnStreamState
 import io.hammerhead.karooext.models.RideState
@@ -52,6 +54,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -366,6 +369,18 @@ fun KarooSystemService.streamRideState(): Flow<RideState> = callbackFlow {
     awaitClose { removeConsumer(listenerId) }
 }
 
+/** One HTTP request through the Karoo (phone or Wi-Fi). Without a connection it answers at once with status 0. */
+suspend fun KarooSystemService.httpRequest(
+    method: String, url: String, headers: Map<String, String> = emptyMap(), body: ByteArray? = null,
+): HttpResponseState.Complete = callbackFlow {
+    val listenerId = addConsumer<OnHttpResponse>(
+        OnHttpResponse.MakeHttpRequest(method, url, headers, body, waitForConnection = false),
+        onError = { msg -> close(IllegalStateException("http: $msg")) },
+        onComplete = { close(IllegalStateException("http: no response")) },
+    ) { event -> (event.state as? HttpResponseState.Complete)?.let { trySend(it) } }
+    awaitClose { removeConsumer(listenerId) }
+}.first()
+
 /** Active ride profile, same shape as [streamNavigationState]. */
 fun KarooSystemService.streamActiveRideProfile(): Flow<ActiveRideProfile> = callbackFlow {
     val listenerId = addConsumer<ActiveRideProfile>(
@@ -456,13 +471,9 @@ fun mergePowerHr(stored: String?, update: (PowerHrSettings) -> PowerHrSettings):
     return jsonPersist.encodeToString(update(current.sanitized()).sanitized())
 }
 
-// Read and write in one DataStore transaction: the Power and HR cards save independently.
-suspend fun updatePowerSettings(context: Context, p: PowerFieldSettings) {
-    context.dataStore.edit { t -> t[powerHrKey] = mergePowerHr(t[powerHrKey]) { it.copy(power = p) } }
-}
-
-suspend fun updateHrSettings(context: Context, h: HrFieldSettings) {
-    context.dataStore.edit { t -> t[powerHrKey] = mergePowerHr(t[powerHrKey]) { it.copy(hr = h) } }
+// Read and write in one DataStore transaction: each graphic field's card saves independently.
+suspend fun updatePowerHrSettings(context: Context, update: (PowerHrSettings) -> PowerHrSettings) {
+    context.dataStore.edit { t -> t[powerHrKey] = mergePowerHr(t[powerHrKey], update) }
 }
 
 fun Context.streamPowerHrSettings(): Flow<PowerHrSettings> {

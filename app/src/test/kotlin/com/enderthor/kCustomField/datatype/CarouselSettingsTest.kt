@@ -25,5 +25,6 @@ class CarouselSettingsTest {
         assertEquals(1, s.index)
         assertEquals(listOf("custom-one"), s.views)
         assertEquals(RollingTime("ZERO", "0", 0L), s.autoTime)
+        assertEquals(false, s.isextratime)
     }
 }

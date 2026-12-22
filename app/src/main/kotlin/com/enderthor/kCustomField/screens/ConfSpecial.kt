@@ -26,8 +26,7 @@ import com.enderthor.kCustomField.datatype.coupling.RESET_INDOOR_MARKER
 import com.enderthor.kCustomField.datatype.coupling.RESET_OUTDOOR_MARKER
 import com.enderthor.kCustomField.datatype.coupling.RideSummary
 import com.enderthor.kCustomField.extensions.jsonWithUnknownKeys
-import com.enderthor.kCustomField.extensions.updateHrSettings
-import com.enderthor.kCustomField.extensions.updatePowerSettings
+import com.enderthor.kCustomField.extensions.updatePowerHrSettings
 import com.enderthor.kCustomField.extensions.streamGeneralSettings
 import com.enderthor.kCustomField.extensions.streamPowerHrSettings
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +36,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 private enum class SpecialPage(val label: Int) {
-    CAROUSEL(R.string.carousel_short), CLIMB(R.string.climb_profile_one), POWER(R.string.power_field), HR(R.string.hr_field)
+    CAROUSEL(R.string.carousel_short), CLIMB(R.string.climb_profile_one), POWER(R.string.power_field), HR(R.string.hr_field),
+    POWER_HR(R.string.powerhr_field), SPEED(R.string.speed_field), SPEED_DISTANCE(R.string.speeddistance_field), GEARS(R.string.gears_field)
 }
 
 @Composable
@@ -52,7 +52,7 @@ fun ConfSpecial(ctx: Context) {
             .padding(5.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // 2x2 picker: one tap switches field, only the chosen field's settings are shown.
+        // 2-column picker: one tap switches field, only the chosen field's settings are shown.
         SpecialPage.entries.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { p ->
@@ -63,7 +63,7 @@ fun ConfSpecial(ctx: Context) {
         HorizontalDivider()
         ElevatedCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                when (page) {
+                key(page) { when (page) {
                     SpecialPage.CAROUSEL -> {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(R.string.carousel_one, R.string.carousel_two).forEachIndexed { i, label ->
@@ -74,8 +74,14 @@ fun ConfSpecial(ctx: Context) {
                     }
                     SpecialPage.CLIMB -> ClimbProfileCard(ctx, 0)
                     SpecialPage.POWER -> PowerCard(ctx)
-                    SpecialPage.HR -> HrCard(ctx)
-                }
+                    SpecialPage.HR -> CellsCard(ctx, HR_SECONDARY_OPTIONS, { it.hr.secondaries }) { s, c -> s.copy(hr = s.hr.copy(secondaries = c)) }
+                    SpecialPage.POWER_HR -> CellsCard(ctx, COMBO_SECONDARY_OPTIONS, { it.combo.secondaries }, note = R.string.special_order_pair,
+                        powerMain = { it.combo.main }, setMain = { s, m -> s.copy(combo = s.combo.copy(main = m)) },
+                    ) { s, c -> s.copy(combo = s.combo.copy(secondaries = c)) }
+                    SpecialPage.SPEED -> CellsCard(ctx, SPEED_SECONDARY_OPTIONS, { it.speed }) { s, c -> s.copy(speed = c) }
+                    SpecialPage.SPEED_DISTANCE -> CellsCard(ctx, SPEED_SECONDARY_OPTIONS, { it.speedDistance }, note = R.string.special_order_pair) { s, c -> s.copy(speedDistance = c) }
+                    SpecialPage.GEARS -> CellsCard(ctx, GEARS_SECONDARY_OPTIONS, { it.gears }) { s, c -> s.copy(gears = c) }
+                } }
             }
         }
     }
@@ -93,8 +99,7 @@ private fun PickButton(label: String, selected: Boolean, modifier: Modifier, onC
 @Composable
 private fun ActionDropdown(label: String, general: GeneralSettings, allowed: List<KarooAction>, selected: String, onPick: (String) -> Unit) {
     val sel = allowed.firstOrNull { it.name == selected } ?: allowed.first()
-    val ids = allowed.map { it.action }.toSet()
-    val options = karooActionOptions(general, sel).filter { it.id in ids }
+    val options = karooActionOptions(general, sel, allowed)
     KarooKeyDropdown(
         enabled = true,
         remotekey = label,
@@ -120,43 +125,59 @@ private fun SaveButton(onSave: () -> Unit) {
 @Composable
 private fun PowerCard(ctx: Context) {
     val scope = rememberCoroutineScope()
-    var s by remember { mutableStateOf(PowerFieldSettings()) }
+    // Null until read: saving before that would store the defaults.
+    var loaded by remember { mutableStateOf<PowerFieldSettings?>(null) }
     var general by remember { mutableStateOf(GeneralSettings()) }
-    LaunchedEffect(Unit) { s = ctx.streamPowerHrSettings().first().power }
+    LaunchedEffect(Unit) { loaded = ctx.streamPowerHrSettings().first().power }
     LaunchedEffect(Unit) { ctx.streamGeneralSettings().collect { general = it } }
+    val s = loaded ?: return
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ActionDropdown(stringResource(R.string.special_power_main), general, POWER_MAIN_OPTIONS, s.main) { s = s.copy(main = it) }
+        ActionDropdown(stringResource(R.string.special_power_main), general, POWER_MAIN_OPTIONS, s.main) { loaded = s.copy(main = it) }
         s.secondaries.forEachIndexed { i, name ->
             ActionDropdown(stringResource(R.string.special_secondary, i + 1), general, POWER_SECONDARY_OPTIONS, name) { pick ->
-                s = s.copy(secondaries = s.secondaries.mapIndexed { j, n -> if (j == i) pick else n })
+                loaded = s.copy(secondaries = s.secondaries.mapIndexed { j, n -> if (j == i) pick else n })
             }
         }
+        Text(stringResource(R.string.special_order), style = MaterialTheme.typography.bodySmall)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Switch(checked = s.showWPrime, onCheckedChange = { s = s.copy(showWPrime = it) })
+            Switch(checked = s.showWPrime, onCheckedChange = { loaded = s.copy(showWPrime = it) })
             Spacer(Modifier.width(10.dp))
             Text(stringResource(R.string.special_wprime))
         }
-        // Merged into the stored settings in one transaction: the Pulso card saves independently.
-        SaveButton { scope.launch { updatePowerSettings(ctx, s) } }
+        // Merged into the stored settings in one transaction: the other cards save independently.
+        SaveButton { val p = s; scope.launch { updatePowerHrSettings(ctx) { it.copy(power = p) } } }
     }
 }
 
+/** Settings of a graphic field with three secondary metrics and, optionally, a choice of power for the main value. */
 @Composable
-private fun HrCard(ctx: Context) {
+private fun CellsCard(
+    ctx: Context, options: List<KarooAction>, cells: (PowerHrSettings) -> List<String>, note: Int = R.string.special_order,
+    powerMain: ((PowerHrSettings) -> String)? = null, setMain: (PowerHrSettings, String) -> PowerHrSettings = { s, _ -> s },
+    setCells: (PowerHrSettings, List<String>) -> PowerHrSettings,
+) {
     val scope = rememberCoroutineScope()
-    var s by remember { mutableStateOf(HrFieldSettings()) }
+    // Null until read: saving before that would store the defaults.
+    var loaded by remember { mutableStateOf<PowerHrSettings?>(null) }
     var general by remember { mutableStateOf(GeneralSettings()) }
-    LaunchedEffect(Unit) { s = ctx.streamPowerHrSettings().first().hr }
+    LaunchedEffect(Unit) { loaded = ctx.streamPowerHrSettings().first() }
     LaunchedEffect(Unit) { ctx.streamGeneralSettings().collect { general = it } }
+    val s = loaded ?: return
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        s.secondaries.forEachIndexed { i, name ->
-            ActionDropdown(stringResource(R.string.special_secondary, i + 1), general, HR_SECONDARY_OPTIONS, name) { pick ->
-                s = s.copy(secondaries = s.secondaries.mapIndexed { j, n -> if (j == i) pick else n })
+        if (powerMain != null) ActionDropdown(stringResource(R.string.special_power_main), general, POWER_MAIN_OPTIONS, powerMain(s)) { loaded = setMain(s, it) }
+        val names = cells(s)
+        names.forEachIndexed { i, name ->
+            ActionDropdown(stringResource(R.string.special_secondary, i + 1), general, options, name) { pick ->
+                loaded = setCells(s, names.mapIndexed { j, n -> if (j == i) pick else n })
             }
         }
-        SaveButton { scope.launch { updateHrSettings(ctx, s) } }
+        Text(stringResource(note), style = MaterialTheme.typography.bodySmall)
+        SaveButton {
+            val edited = s
+            scope.launch { updatePowerHrSettings(ctx) { stored -> setCells(if (powerMain != null) setMain(stored, powerMain(edited)) else stored, cells(edited)) } }
+        }
     }
 }
 

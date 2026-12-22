@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.enderthor.kCustomField.R
 import com.enderthor.kCustomField.datatype.DoubleFieldType
+import com.enderthor.kCustomField.datatype.GRAPHIC_ONLY_ACTIONS
 import com.enderthor.kCustomField.datatype.GeneralSettings
 import com.enderthor.kCustomField.datatype.KarooAction
 import com.enderthor.kCustomField.datatype.OneFieldType
@@ -143,7 +144,7 @@ fun KarooKeyDropdown(remotekey: String, options: List<DropdownOption>, selectedO
 fun DropdownOneField(enabled: Boolean, firstpos: Boolean, label: String, action: OneFieldType,  generalSettings: GeneralSettings = GeneralSettings(), onActionChange: (OneFieldType) -> Unit) {
 
     // Orden alfabético por label (igual que el resto): así KPW.../Ghost... no caen al final.
-    var dropdownOptions = KarooAction.entries.map { DropdownOption(it.action, it.label) }
+    var dropdownOptions = (KarooAction.entries - GRAPHIC_ONLY_ACTIONS).map { DropdownOption(it.action, it.label) }
         .sortedBy { it.name }
 
     if (!generalSettings.isheadwindenabled) {
@@ -192,8 +193,10 @@ fun DropdownOneField(enabled: Boolean, firstpos: Boolean, label: String, action:
 
 /** Alphabetical metric options minus the extensions whose toggle is off; [selected] stays listed (non-destructive). */
 // KPower/KGhost are non-destructive (selected one stays listed); HEADWIND is the exception, callers reset it to SPEED.
-internal fun karooActionOptions(generalSettings: GeneralSettings, selected: KarooAction): List<DropdownOption> {
-    var options = KarooAction.entries.map { DropdownOption(it.action, it.label) }.sortedBy { it.name }
+internal fun karooActionOptions(
+    generalSettings: GeneralSettings, selected: KarooAction, allowed: List<KarooAction> = KarooAction.entries - GRAPHIC_ONLY_ACTIONS,
+): List<DropdownOption> {
+    var options = allowed.map { DropdownOption(it.action, it.label) }.sortedBy { it.name }
     if (!generalSettings.isheadwindenabled) options = options.filter { it.id != KarooAction.HEADWIND.action }
     if (!generalSettings.iskpowerenabled) options = options.filter { !it.id.contains("::kpower::") }
     if (!generalSettings.iskghostenabled) options = options.filter { !it.id.contains("::kghost::") }

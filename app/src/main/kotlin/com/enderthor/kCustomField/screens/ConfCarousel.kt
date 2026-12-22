@@ -51,6 +51,10 @@ internal fun carouselViewLabel(id: String): Int = when (id) {
     "climbprofile-one" -> R.string.climb_profile_one
     "power-one" -> R.string.power_field
     "hr-one" -> R.string.hr_field
+    "powerhr-one" -> R.string.powerhr_field
+    "speed-one" -> R.string.speed_field
+    "speeddistance-one" -> R.string.speeddistance_field
+    "gears-one" -> R.string.gears_field
     else -> R.string.custom_climb1
 }
 
@@ -63,11 +67,12 @@ private val carouselOffTime = RollingTime("ZERO", "0", 0L)
 fun CarouselCard(ctx: Context, index: Int) {
     val scope = rememberCoroutineScope()
     var savedDialogVisible by remember { mutableStateOf(false) }
-    var c by remember { mutableStateOf(CarouselSettings(index)) }
+    // Null until read: saving before that would store the defaults.
+    var loaded by remember { mutableStateOf<CarouselSettings?>(null) }
 
     LaunchedEffect(Unit) {
         val settings = ctx.streamCarouselSettings().first()
-        settings.getOrNull(index)?.let { c = it.copy(views = filterCarouselViews(it.views)) }
+        loaded = (settings.getOrNull(index) ?: CarouselSettings(index)).let { it.copy(views = filterCarouselViews(it.views)) }
     }
 
     var sources by remember { mutableStateOf(CarouselSources()) }
@@ -84,6 +89,7 @@ fun CarouselCard(ctx: Context, index: Int) {
         )
     }
 
+    val c = loaded ?: return
     val offLabel = stringResource(R.string.carousel_auto_off)
     val timeChoices = listOf(carouselOffTime) + defaultRollingTimes
 
@@ -94,7 +100,7 @@ fun CarouselCard(ctx: Context, index: Int) {
         if (carouselMixesSizes(c.views)) Text(stringResource(R.string.carousel_mixed_warning), color = MaterialTheme.colorScheme.error)
         c.views.forEachIndexed { i, id ->
             ViewTile(i + 1, stringResource(carouselViewLabel(id)), carouselViewMetrics(id, sources), MaterialTheme.colorScheme.primaryContainer) {
-                IconButton(onClick = { c = c.copy(views = c.views - id) }) { Icon(Icons.Default.Close, stringResource(R.string.carousel_remove_view)) }
+                IconButton(onClick = { loaded = c.copy(views = c.views - id) }) { Icon(Icons.Default.Close, stringResource(R.string.carousel_remove_view)) }
             }
         }
         if (c.views.isEmpty()) Text(stringResource(R.string.carousel_no_views))
@@ -111,8 +117,13 @@ fun CarouselCard(ctx: Context, index: Int) {
             enabled = true,
             currentSelection = timeChoices.indexOfFirst { it.time == c.autoTime.time }.coerceAtLeast(0),
             toggleStates = timeChoices.map { if (it.time == 0L) offLabel else it.name },
-            onToggleChange = { c = c.copy(autoTime = timeChoices[it]) }
+            onToggleChange = { loaded = c.copy(autoTime = timeChoices[it]) }
         )
+        if (c.autoTime.time > 0L) Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = c.isextratime, onCheckedChange = { loaded = c.copy(isextratime = it) })
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(R.string.carousel_extra_time))
+        }
         Text(stringResource(R.string.carousel_help))
 
         FilledTonalButton(
@@ -148,7 +159,7 @@ fun CarouselCard(ctx: Context, index: Int) {
                             ViewTile(
                                 null, stringResource(carouselViewLabel(id)), carouselViewMetrics(id, sources),
                                 if (added) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                onClick = if (added || otherSize) null else ({ c = c.copy(views = c.views + id); picking = false }),
+                                onClick = if (added || otherSize) null else ({ loaded = c.copy(views = c.views + id); picking = false }),
                                 dimmed = otherSize, note = if (otherSize) stringResource(R.string.carousel_other_size) else null
                             ) { if (added) Icon(Icons.Default.Check, null, Modifier.padding(12.dp)) }
                         }
@@ -171,7 +182,9 @@ private val CAROUSEL_GROUPS = listOf(
     R.string.carousel_group_triple to listOf("triple-one", "triple-two", "triple-three"),
     R.string.carousel_group_sextuple to listOf("sextuple-one", "sextuple-two", "sextuple-three"),
     R.string.carousel_group_rolling to listOf("rolling-one", "rolling-two", "rolling-three"),
-    R.string.carousel_group_graphic to listOf("climb-one", "climbprofile-one", "power-one", "hr-one"),
+    R.string.carousel_group_graphic to listOf(
+        "climb-one", "climbprofile-one", "power-one", "hr-one", "powerhr-one", "speed-one", "speeddistance-one", "gears-one",
+    ),
 )
 
 /** One view: optional position badge, its name, and the metrics it shows. No metric icons: some are not vector/raster and crash painterResource. */

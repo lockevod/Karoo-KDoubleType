@@ -166,15 +166,26 @@
     <string name="carousel_help">Tap the field to show the next view.</string>
     <string name="carousel_auto_label">Auto-advance</string>
     <string name="carousel_auto_off">Off</string>
+    <string name="carousel_extra_time">Extra time for the first view (x3)</string>
     <string name="carousel_next">Next view</string>
     <string name="power_field">Power (graphic)</string>
     <string name="power_field_description">Power with zone bar, W′ and secondary metrics</string>
     <string name="hr_field">Heart rate (graphic)</string>
     <string name="hr_field_description">Heart rate with zone bar and secondary metrics</string>
+    <string name="powerhr_field">Power + HR (graphic)</string>
+    <string name="powerhr_field_description">Power and heart rate side by side with their zone bars</string>
+    <string name="speed_field">Speed (graphic)</string>
+    <string name="speed_field_description">Speed against your average, with secondary metrics</string>
+    <string name="speeddistance_field">Speed + distance (graphic)</string>
+    <string name="speeddistance_field_description">Speed against your average and distance with route progress</string>
+    <string name="gears_field">Gears (graphic)</string>
+    <string name="gears_field_description">Current gear with a drawing of the chainrings and cassette (electronic shifting)</string>
     <string name="tab_special">Special</string>
     <string name="special_power_main">Main value</string>
     <string name="special_secondary">Secondary %1$d</string>
     <string name="special_wprime">Show W′ bar</string>
+    <string name="special_order">In order of importance: small slots show only the first two.</string>
+    <string name="special_order_pair">In order of importance: half-width slots show only the first two, low slots none.</string>
     <string name="coupling_card">Coupling (learning)</string>
     <string name="carousel_short">Carousel</string>
     <string name="coupling_indoor">Indoor</string>
@@ -207,10 +218,14 @@
     <string name="carousel_size_large">Large-field carousel</string>
     <string name="carousel_other_size">Different size</string>
     <string name="carousel_mixed_warning">This carousel mixes small and large fields: one of them will look bad in the slot. Remove the ones that don\'t match the first.</string>
-    <string name="climb_lbl_next">NEXT</string>
-    <string name="climb_lbl_top">TO TOP</string>
-    <string name="climb_lbl_gain">GAIN</string>
-    <string name="climb_lbl_avg">AVG</string>
-    <string name="climb_lbl_time">TIME</string>
-    <string name="climb_lbl_end">TO END</string>
+    <string name="log_upload_note">With the log on, it is also sent to the developer during the ride and when it ends, to help fix problems. It holds which fields you use and samples of their values (power, heart rate…), but no location, route or profile names. It is only tagged %1$s, a random code: quote it if you report a problem. Off = nothing is sent.</string>
+    <string name="send_log_button">Send the last log now</string>
+    <string name="send_log_progress">Sending… %1$d%%</string>
+    <string name="send_log_done">Log sent. Thanks!</string>
+    <string name="send_log_none">There is no log yet. Ride with the diagnostic log on first.</string>
+    <string name="send_log_failed">Not sent (%1$s). Check the connection with the Companion app and try again.</string>
+    <string name="update_check_title">Updates</string>
+    <string name="update_check_question">Tell me when there is a new KDouble version? After the Karoo starts, never during a ride, and at most once every 3 days.</string>
+    <string name="update_available_title">KDouble update available</string>
+    <string name="update_available_message">v%1$s is available: update it from the Karoo\'s extensions</string>
 </resources>

@@ -32,6 +32,20 @@ class PowerHrSettingsTest {
         assertEquals(listOf("AVERAGE_HR", "HR_ZONE", "COUPLING"), s.hr.secondaries)
     }
 
+    // Settings saved before the new graphic fields existed: they get their defaults, the old ones are kept.
+    @Test fun `old settings keep working`() {
+        val s = jsonWithUnknownKeys.decodeFromString<PowerHrSettings>("""{"power":{"main":"POWER"},"hr":{"secondaries":["HR_ZONE","HR_ZONE","COUPLING"]}}""").sanitized()
+        assertEquals(PowerHrSettings(PowerFieldSettings("POWER"), HrFieldSettings(listOf("HR_ZONE", "HR_ZONE", "COUPLING"))), s)
+    }
+
+    @Test fun `new fields are sanitized`() {
+        val s = PowerHrSettings(combo = ComboFieldSettings("HR", listOf("TSS", "SPEED")), speed = listOf("GEAR_RATIO", "SLOPE"), gears = emptyList()).sanitized()
+        assertEquals(ComboFieldSettings("POWER3s", listOf("TSS", "HRPERCENT", "COUPLING")), s.combo)
+        assertEquals(listOf("AVERAGE_SPEED", "SLOPE", "SPEED_LAP"), s.speed)
+        assertEquals(DEFAULT_GEARS_SECONDARIES, s.gears)
+        assertEquals(PowerHrSettings(), PowerHrSettings().sanitized())
+    }
+
     @Test fun `decode tolerates unknown keys`() {
         val s = jsonWithUnknownKeys.decodeFromString<PowerHrSettings>("""{"power":{"main":"POWER","x":1},"extra":true}""")
         assertEquals("POWER", s.power.main)

@@ -34,24 +34,23 @@ private val ROLLING_IDS = listOf("rolling-one", "rolling-two", "rolling-three")
 private val CLIMB_PROFILE_IDS = listOf("climbprofile-one")
 private val CAROUSEL_IDS = listOf("carousel-one", "carousel-two")
 
-private fun Iterable<DoubleFieldType>.anyCoupling() = any { it.kaction == KarooAction.COUPLING }
 
 /**
- * Whether a KDouble field with [typeId] can show Coupling. Size-dependent hiding (Power/HR cells, the
- * climb-profile strip) is not known here, so a configured Coupling counts as shown.
+ * Whether a KDouble field with [typeId] can show the metric [c] (Coupling, W′ balance). Size-dependent hiding (Power/HR cells, the
+ * climb-profile strip) is not known here, so a configured metric counts as shown.
  */
-fun fieldShowsCoupling(typeId: String, s: CouplingFieldSettings): Boolean {
-    val c = KarooAction.COUPLING
+fun fieldShows(typeId: String, s: CouplingFieldSettings, c: KarooAction): Boolean {
+    fun Iterable<DoubleFieldType>.anyShows() = any { it.kaction == c }
     DOUBLE_IDS.indexOf(typeId).takeIf { it >= 0 }?.let { i ->
-        return s.double.getOrNull(i)?.let { listOf(it.onefield, it.secondfield).anyCoupling() } == true
+        return s.double.getOrNull(i)?.let { listOf(it.onefield, it.secondfield).anyShows() } == true
     }
     SEXTUPLE_IDS.indexOf(typeId).takeIf { it >= 0 }?.let { i ->
         return s.sextuple.getOrNull(i)?.let {
-            listOf(it.onefield, it.secondfield, it.thirdfield, it.fourthfield, it.fifthfield, it.sixthfield).anyCoupling()
+            listOf(it.onefield, it.secondfield, it.thirdfield, it.fourthfield, it.fifthfield, it.sixthfield).anyShows()
         } == true
     }
     TRIPLE_IDS.indexOf(typeId).takeIf { it >= 0 }?.let { i ->
-        return s.triple.getOrNull(i)?.let { listOf(it.onefield, it.secondfield, it.thirdfield).anyCoupling() } == true
+        return s.triple.getOrNull(i)?.let { listOf(it.onefield, it.secondfield, it.thirdfield).anyShows() } == true
     }
     ROLLING_IDS.indexOf(typeId).takeIf { it >= 0 }?.let { i ->
         val r = s.rolling.getOrNull(i) ?: return false
@@ -65,20 +64,23 @@ fun fieldShowsCoupling(typeId: String, s: CouplingFieldSettings): Boolean {
     }
     CAROUSEL_IDS.indexOf(typeId).takeIf { it >= 0 }?.let { i ->
         // filterCarouselViews drops carousels, so this cannot recurse.
-        return filterCarouselViews(s.carousel.getOrNull(i)?.views.orEmpty()).any { fieldShowsCoupling(it, s) }
+        return filterCarouselViews(s.carousel.getOrNull(i)?.views.orEmpty()).any { fieldShows(it, s, c) }
     }
     return when (typeId) {
         "climb-one" -> s.climb.getOrNull(0)?.let {
-            listOf(it.onefield, it.secondfield, it.thirdfield, it.fourthfield, it.climbfield, it.climbOnfield).anyCoupling()
+            listOf(it.onefield, it.secondfield, it.thirdfield, it.fourthfield, it.climbfield, it.climbOnfield).anyShows()
         } == true
-        "power-one" -> c.name in s.powerHr.power.secondaries
+        "power-one" -> c.name in s.powerHr.power.secondaries || (c == KarooAction.WPRIME_BALANCE && s.powerHr.power.showWPrime)
         "hr-one" -> c.name in s.powerHr.hr.secondaries
+        "powerhr-one" -> c.name in s.powerHr.combo.secondaries
         else -> false
     }
 }
 
-/** True when any element of the active ride profile ([dataTypeIds]) is a KDouble field that shows Coupling. */
-fun couplingNeeded(dataTypeIds: List<String>, s: CouplingFieldSettings): Boolean = dataTypeIds.any { id ->
+/** True when any element of the active ride profile ([dataTypeIds]) is a KDouble field that shows [metric]. */
+fun metricNeeded(dataTypeIds: List<String>, s: CouplingFieldSettings, metric: KarooAction): Boolean = dataTypeIds.any { id ->
     // fromDataType accepts both TYPE_EXT::ext::type and ext::type.
-    DataType.fromDataType(id)?.let { (ext, type) -> ext == "kcustomfield" && fieldShowsCoupling(type, s) } == true
+    DataType.fromDataType(id)?.let { (ext, type) -> ext == "kcustomfield" && fieldShows(type, s, metric) } == true
 }
+
+fun couplingNeeded(dataTypeIds: List<String>, s: CouplingFieldSettings): Boolean = metricNeeded(dataTypeIds, s, KarooAction.COUPLING)

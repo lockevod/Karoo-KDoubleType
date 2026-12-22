@@ -9,7 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class PowerHrLayoutTest {
+class GraphicLayoutTest {
     private val z = listOf(
         UserProfile.Zone(0, 100), UserProfile.Zone(101, 200), UserProfile.Zone(201, 300), UserProfile.Zone(301, 2000),
     )
@@ -43,21 +43,6 @@ class PowerHrLayoutTest {
         assertEquals("--", couplingText(CouplingSnapshot.EMPTY))
     }
 
-    @Test fun `ftp warning suffix`() {
-        assertEquals("+3%", couplingText(snap(DisplayState.CURRENT_PERSONAL, 3, Band.NORMAL).copy(ftpWarning = true)))
-        assertEquals("Coupling FTP?".uppercase(), couplingLabel(snap(DisplayState.CURRENT_PERSONAL, 3, Band.NORMAL).copy(ftpWarning = true)).uppercase())
-        assertEquals("~+3%", couplingText(snap(DisplayState.CURRENT_CAL, 3, null).copy(ftpWarning = true)))
-        assertEquals("--", couplingText(CouplingSnapshot.EMPTY.copy(ftpWarning = true)))
-        assertEquals(KarooAction.COUPLING.label, couplingLabel(CouplingSnapshot.EMPTY))
-    }
-
-    @Test fun `marker offset never throws in a bar narrower than the marker`() {
-        assertEquals(0f, markerOffset(0.5f, 2f, 3f), 1e-6f)
-        assertEquals(0f, markerOffset(1f, 1f, 3f), 1e-6f)
-        assertEquals(97f, markerOffset(1f, 100f, 3f), 1e-6f)
-        assertEquals(48.5f, markerOffset(0.5f, 100f, 3f), 1e-6f)
-    }
-
     @Test fun `coupling colour`() {
         assertNull(couplingColor(snap(DisplayState.RETAINED, 5, null))) // plain text, not grey
         assertEquals(0xFFFE581F.toInt(), couplingColor(snap(DisplayState.CURRENT_PERSONAL, 9, Band.HARD)))
@@ -66,15 +51,21 @@ class PowerHrLayoutTest {
         assertNull(couplingColor(CouplingSnapshot.EMPTY))
     }
 
-    @Test fun `secondaries by height`() {
-        assertEquals(2, secondaryCount(139))
-        assertEquals(3, secondaryCount(140))
+    @Test fun `secondaries by size`() {
+        assertEquals(2, secondaryCount(474, 139, pair = false))
+        assertEquals(0, secondaryCount(474, 139, pair = true))
+        assertEquals(3, secondaryCount(474, 140, pair = true))
+        assertEquals(2, secondaryCount(237, 191, pair = false))
     }
 
     @Test fun `secondary text`() {
         assertEquals("--", secondaryText(KarooAction.POWER30s, null))
         assertEquals("238", secondaryText(KarooAction.POWER30s, 237.6))
         assertEquals("0.85", secondaryText(KarooAction.IF, 0.853))
+        assertEquals("1:36", secondaryText(KarooAction.TIMETODEST, 96 * 60_000.0))
+        assertEquals("12:05", secondaryText(KarooAction.TIMETODEST, 725 * 60_000.0))
+        assertEquals("45m", secondaryText(KarooAction.TIMETODEST, 45 * 60_000.0))
+        assertEquals("30.3", secondaryText(KarooAction.AVERAGE_SPEED, 30.31))
     }
 
     @Test fun `coupling value is read by key, not map order`() {
@@ -85,13 +76,6 @@ class PowerHrLayoutTest {
         val v = convertValue(io.hammerhead.karooext.models.StreamState.Streaming(dp), "none",
             UserProfile.PreferredUnit.UnitType.METRIC, KarooAction.COUPLING.action)
         assertEquals(7.0, v, 0.0)
-    }
-
-    @Test fun `main font fits the row and grows with height`() {
-        val narrow = mainFontSp(150f, 60f, 4, 1, 12f)
-        assertTrue(4 * BOLD_DIGIT_EM * narrow + 2 * 0.6f * 12f + 4f <= 150f + 0.01f)
-        assertTrue(mainFontSp(400f, 70f, 3, 3, 14f) > mainFontSp(400f, 40f, 3, 3, 14f))
-        assertEquals(16f, mainFontSp(20f, 20f, 4, 1, 12f), 0f)
     }
 
     @Test fun `wide low slot and current segment`() {

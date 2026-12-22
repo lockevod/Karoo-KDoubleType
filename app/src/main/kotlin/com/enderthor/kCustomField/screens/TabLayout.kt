@@ -42,6 +42,9 @@ import com.enderthor.kCustomField.manager.BackupStorage
 import com.enderthor.kCustomField.datatype.*
 import com.enderthor.kCustomField.extensions.*
 import com.enderthor.kCustomField.manager.ImportExportManager
+import com.enderthor.kCustomField.manager.LogReporter
+import com.enderthor.kCustomField.manager.ManualLogSend
+import com.enderthor.kCustomField.manager.installId
 import com.enderthor.kCustomField.R
 import kotlinx.coroutines.flow.first
 
@@ -1131,6 +1134,11 @@ fun ConfGeneral() {
     var isdivider by remember { mutableStateOf(true) }
     var distanceWithDecimals by remember { mutableStateOf(false) }
     var isfilelogging by remember { mutableStateOf(false) }
+    var isupdatecheck by remember { mutableStateOf(true) }
+    var logTag by remember { mutableStateOf("") }
+    val sendingLog by ManualLogSend.sending.collectAsState()
+    val sendStatus by ManualLogSend.status.collectAsState()
+    LaunchedEffect(Unit) { if (LogReporter.configured) logTag = runCatching { ctx.installId() }.getOrDefault("") }
     var bellsong by remember {mutableStateOf(KarooKey.BELL4) }
 
     var powerLoss by remember { mutableStateOf("2.2") }
@@ -1155,6 +1163,7 @@ fun ConfGeneral() {
             isdivider = settings.isdivider
             distanceWithDecimals = settings.distanceWithDecimals
             isfilelogging = settings.isfilelogging
+            isupdatecheck = settings.isupdatecheck
             bellsong = settings.bellBeepKey
         }
         ctx.streamStoredPowerSettings().collect { settings ->
@@ -1179,6 +1188,7 @@ fun ConfGeneral() {
                 isdivider = gs.isdivider
                 distanceWithDecimals = gs.distanceWithDecimals
                 isfilelogging = gs.isfilelogging
+                isupdatecheck = gs.isupdatecheck
                 bellsong = gs.bellBeepKey
 
                 val ps = ctx.streamStoredPowerSettings().first()
@@ -1468,6 +1478,22 @@ fun ConfGeneral() {
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(stringResource(R.string.file_logging_question))
             }
+            if (LogReporter.configured) {
+                Text(stringResource(R.string.log_upload_note, logTag))
+                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth().height(50.dp), enabled = !sendingLog,
+                    onClick = { ManualLogSend.start(ctx.applicationContext) }
+                ) { Text(stringResource(R.string.send_log_button)) }
+                sendStatus?.let { Text(it) }
+            }
+
+            Spacer(modifier = Modifier.height(2.dp))
+            TopAppBar(title = { Text(stringResource(R.string.update_check_title)) })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(checked = isupdatecheck, onCheckedChange = { isupdatecheck = it })
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(stringResource(R.string.update_check_question))
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -1486,8 +1512,9 @@ fun ConfGeneral() {
                      isdivider = isdivider,
                      bellBeepKey = bellsong,
                      distanceWithDecimals = distanceWithDecimals,
-                     isfilelogging = isfilelogging
-
+                     isfilelogging = isfilelogging,
+                     islogupload = isfilelogging && LogReporter.configured, // the notice about sending is on this screen
+                     isupdatecheck = isupdatecheck
                  )
 
                  val newPowerSettings = powerSettings(

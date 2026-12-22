@@ -137,11 +137,15 @@ internal class StickyEmitter(
 // Se espera justo antes del updateView, y solo lo que falte desde el anterior: a 1 Hz estable no
 // espera nunca (una pausa fija DESPUÉS sumaba el tiempo de composición y acumulaba retraso); en una
 // ráfaga, conflate() de delante deja que el siguiente render pinte el estado más reciente.
+// Cada colector espera también DESPUÉS de enviar, antes de coger el siguiente dato: si espera con el dato ya
+// cogido, pinta uno de hasta casi 1 s mientras el más reciente se queda en conflate().
 // Un solo colector por vista: sin concurrencia.
-internal class ViewPacer(private val now: () -> Long = SystemClock::elapsedRealtime) {
+// freeMs: margen inicial sin esperas (ver ViewSink.newPacer).
+internal class ViewPacer(freeMs: Long = 0L, private val now: () -> Long = SystemClock::elapsedRealtime) {
     private var lastUpdate = Long.MIN_VALUE / 2
+    private val freeUntil = now() + freeMs
 
-    fun waitMs(): Long = (lastUpdate + Delay.VIEW_UPDATE.time - now()).coerceAtLeast(0)
+    fun waitMs(): Long = now().let { t -> if (t < freeUntil) 0L else (lastUpdate + Delay.VIEW_UPDATE.time - t).coerceAtLeast(0) }
 
     suspend fun awaitSlot() { waitMs().takeIf { it > 0 }?.let { delay(it) } }
 
@@ -862,6 +866,9 @@ private object WPrimeBalanceState {
     var avgBelowCp = 0.0
     const val MAX_DT_SECONDS = 5.0
 }
+
+/** Whether the W′ model has had any power yet; until then its 100 % is only a placeholder. */
+fun wPrimeStarted(): Boolean = synchronized(WPrimeBalanceState) { WPrimeBalanceState.isInitialized }
 
 // Último % de W′ ya calculado, SIN avanzar el modelo. Se usa cuando no hay potencia
 // (Searching/NotAvailable) para CONGELAR el valor en pantalla en vez de mostrar una

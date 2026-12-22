@@ -1,6 +1,7 @@
 package com.enderthor.kCustomField.datatype
 
 import android.content.Context
+import android.os.SystemClock
 import android.widget.RemoteViews
 import androidx.compose.ui.unit.DpSize
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
@@ -39,31 +40,63 @@ import kotlin.coroutines.cancellation.CancellationException
 /** Frame shown when the carousel has no usable views. */
 private object EmptyFrame
 
+/** Text shown only when a view has drawn nothing after [SEARCHING_MS]. */
+internal const val SEARCHING_TEXT = "Searching ..."
+
+/** Start-up frames ("--") held back: on the Karoo the real data arrives 70-190 ms after the switch, and a frame shown stays 1 s. */
+private const val HOLD_MS = 300L
+private const val SEARCHING_MS = 2_000L
+
 /**
  * One startView's child: starts/stops the current child field and gates its frames by generation,
  * so a cancelled child (preview children keep running for a grace period) never paints over the new one.
  */
-private class ChildSlot(private val frames: MutableStateFlow<Any?>, private val diagKey: String?) {
+internal class ChildSlot(
+    private val frames: MutableStateFlow<Any?>,
+    private val diagKey: String?,
+    private val now: () -> Long = SystemClock::elapsedRealtime,
+) {
     private val lock = Any()
     private var gen = 0
     private var closed = false
     private var cancel: (() -> Unit)? = null
     // Last frame of each view: shown at once on a switch, so a tap shows up at the next 1 Hz slot instead of
-    // after the new child has started and got its data (re-taps were skipping views).
+    // after the new child has started and got its data (re-taps were skipping views). Saved when the view is
+    // left, and only if it was up long enough to have data: tapping past it keeps the previous good frame.
     private val lastFrame = HashMap<String, RemoteViews>()
+    private var currentId: String? = null
+    private var startedAt = 0L
+    // Newest frame of the current child; reaches the screen only once [held] is over.
+    private var latest: RemoteViews? = null
+    private var held = false
 
-    fun start(id: String, child: SinkView, context: Context, config: ViewConfig, placeholder: String) {
+    /** Until the child's first frame is let through, a view never seen before leaves the previous one on screen. */
+    fun start(id: String, child: SinkView, context: Context, config: ViewConfig) {
         stop()
         val proxy = synchronized(lock) {
             if (closed) return
-            frames.value = lastFrame[id] ?: placeholder
-            Proxy(++gen, id)
+            lastFrame[id]?.let { frames.value = it }
+            held = true
+            currentId = id
+            startedAt = now()
+            Proxy(++gen)
         }
         try {
             child.startInto(context, config, proxy)
         } catch (e: Exception) {
             Timber.e(e, "CAROUSEL child start failed")
         }
+    }
+
+    /** End of the start-up hold: shows what the child has drawn so far, and from now on every frame. */
+    fun release() = synchronized(lock) {
+        held = false
+        if (!closed) latest?.let { frames.value = it }
+    }
+
+    /** The child has drawn nothing: say so, instead of leaving the previous view or old numbers that look live. */
+    fun showSearching() = synchronized(lock) {
+        if (!closed && currentId != null && latest == null) frames.value = SEARCHING_TEXT
     }
 
     fun showEmpty() {
@@ -77,16 +110,26 @@ private class ChildSlot(private val frames: MutableStateFlow<Any?>, private val 
     }
 
     private fun stop() {
-        val c = synchronized(lock) { gen++; cancel.also { cancel = null } }
+        val c = synchronized(lock) {
+            gen++
+            val id = currentId
+            val frame = latest
+            latest = null
+            if (id != null && frame != null && now() - startedAt >= Delay.VIEW_UPDATE.time) lastFrame[id] = frame
+            currentId = null
+            cancel.also { cancel = null }
+        }
         try { c?.invoke() } catch (e: Exception) { Timber.e(e, "CAROUSEL child cancel failed") }
     }
 
-    private inner class Proxy(private val g: Int, private val id: String) : ViewSink {
+    private inner class Proxy(private val g: Int) : ViewSink {
+        override val standalone get() = false
+
         override fun onNext(event: ViewEvent) = Unit // the carousel owns header/stream state
 
         override fun updateView(view: RemoteViews) {
             val current = synchronized(lock) {
-                (g == gen && !closed).also { if (it) { frames.value = view; lastFrame[id] = view } }
+                (g == gen && !closed).also { if (it) { latest = view; if (!held) frames.value = view } }
             }
             if (current) Diag.input(diagKey)
         }
@@ -175,7 +218,13 @@ class CustomCarouselType(
                         // Bases keep one previewScope per instance: a shared child would cancel another preview.
                         frames.value = if (child == null) EmptyFrame else
                             "${context.getString(carouselTitleRes(carouselIndex))}\n${context.getString(carouselViewLabel(id))}"
-                    } else if (child == null) slot.showEmpty() else slot.start(id, child, context, config, context.getString(carouselViewLabel(id)))
+                    } else if (child == null) slot.showEmpty() else {
+                        slot.start(id, child, context, config)
+                        delay(HOLD_MS)
+                        slot.release()
+                        delay(SEARCHING_MS - HOLD_MS)
+                        slot.showSearching()
+                    }
                 }
         }
 
@@ -183,18 +232,19 @@ class CustomCarouselType(
         if (!config.preview) scope.launch {
             combine(
                 context.streamCarouselSettings().map {
-                    carouselAutoMs(it.getOrNull(carouselIndex)?.autoTime?.time ?: 0L) to viewsOf(it).size
+                    val s = it.getOrNull(carouselIndex)
+                    Triple(carouselAutoMs(s?.autoTime?.time ?: 0L), viewsOf(it).size, s?.isextratime == true)
                 }.distinctUntilChanged(),
                 CarouselState.index(carouselIndex),
             ) { auto, index -> auto to index }
                 .retryWhen { cause, attempt -> retryOrStop(cause, attempt) }
                 .catch { e -> Timber.e(e, "CAROUSEL auto flow error") }
                 .collectLatest { (auto, observed) ->
-                    val (time, size) = auto
+                    val (time, size, extraFirst) = auto
                     if (time > 0 && size > 1) {
-                        delay(time)
+                        delay(carouselStayMs(time, extraFirst, observed, size))
                         // Two live views of this carousel both wake here; only the first may advance.
-                        CarouselState.stepIf(carouselIndex, observed, +1)
+                        CarouselState.stepIf(carouselIndex, observed, +1, SystemClock.elapsedRealtime())
                     }
                 }
         }
@@ -236,8 +286,8 @@ class CustomCarouselType(
                 NotSupported(frame as? String ?: context.getString(R.string.carousel_empty), 21)
             }.remoteViews
         }
-        // Every frame (text placeholders too) is nested in a plain layout under the tap layer: without it, taps
-        // before a child's first frame were lost. Never nest Glance in Glance (see carousel_frame.xml).
+        // Every frame (texts too) is nested in a plain layout under the tap layer: without it, taps
+        // on a text were lost. Never nest Glance in Glance (see carousel_frame.xml).
         return RemoteViews(context.packageName, R.layout.carousel_frame).apply {
             addView(R.id.carousel_content, inner)
             if (!preview) {

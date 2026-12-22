@@ -3,6 +3,7 @@ package com.enderthor.kCustomField.datatype.coupling
 import com.enderthor.kCustomField.datatype.CarouselSettings
 import com.enderthor.kCustomField.datatype.ClimbFieldSettings
 import com.enderthor.kCustomField.datatype.ClimbProfileSettings
+import com.enderthor.kCustomField.datatype.ComboFieldSettings
 import com.enderthor.kCustomField.datatype.DoubleFieldSettings
 import com.enderthor.kCustomField.datatype.DoubleFieldType
 import com.enderthor.kCustomField.datatype.HrFieldSettings
@@ -24,6 +25,7 @@ class CouplingNeedTest {
     private val noPowerHr = PowerHrSettings(
         PowerFieldSettings(secondaries = listOf("POWER30s", "POWER_NORMALIZED", "IF")),
         HrFieldSettings(listOf("AVERAGE_HR", "HRPERCENT", "HR_ZONE")),
+        ComboFieldSettings(secondaries = listOf("POWER_NORMALIZED", "HRPERCENT", "IF")),
     )
     /** Every field configured without Coupling. */
     private val none = CouplingFieldSettings(
@@ -45,7 +47,7 @@ class CouplingNeedTest {
             "custom-one", "custom-two", "custom-three", "vertical-one", "vertical-two", "vertical-three",
             "sextuple-one", "sextuple-two", "sextuple-three", "triple-one", "triple-two", "triple-three",
             "rolling-one", "rolling-two", "rolling-three", "climb-one", "climbprofile-one",
-            "power-one", "hr-one", "carousel-one", "carousel-two", "custom-bell",
+            "power-one", "hr-one", "powerhr-one", "speed-one", "speeddistance-one", "gears-one", "carousel-one", "carousel-two", "custom-bell",
         )
         assertFalse(needed(none, *all.toTypedArray()))
         assertFalse(couplingNeeded(listOf(DataType.Type.HEART_RATE, DataType.Type.POWER), none))
@@ -91,6 +93,7 @@ class CouplingNeedTest {
         assertTrue(needed(p, "power-one"))
         assertFalse(needed(p, "hr-one"))
         assertTrue(needed(none.copy(powerHr = PowerHrSettings()), "hr-one")) // defaults include Coupling
+        assertTrue(needed(none.copy(powerHr = PowerHrSettings()), "powerhr-one"))
     }
 
     @Test fun carouselThroughItsViews() {
@@ -109,5 +112,16 @@ class CouplingNeedTest {
         assertTrue(couplingNeeded(listOf("TYPE_EXT::kcustomfield::triple-one"), tr))
         assertTrue(couplingNeeded(listOf("kcustomfield::triple-one"), tr))
         assertFalse(couplingNeeded(listOf("otherext::triple-one"), tr))
+    }
+
+    @Test fun wPrimeIsNeededWhileAnyFieldOrCarouselViewShowsIt() {
+        fun wNeeded(s: CouplingFieldSettings, typeId: String) = metricNeeded(listOf(id(typeId)), s, KarooAction.WPRIME_BALANCE)
+        val on = none.copy(powerHr = noPowerHr.copy(power = noPowerHr.power.copy(showWPrime = true)),
+            carousel = listOf(CarouselSettings(0, listOf("hr-one", "power-one")), CarouselSettings(1, listOf("hr-one"))))
+        assertTrue(wNeeded(on, "power-one"))
+        assertTrue(wNeeded(on, "carousel-one"))
+        assertFalse(wNeeded(on, "carousel-two"))
+        assertFalse(wNeeded(on.copy(powerHr = noPowerHr.copy(power = noPowerHr.power.copy(showWPrime = false))), "carousel-one"))
+        assertFalse(needed(on, "carousel-one"))
     }
 }

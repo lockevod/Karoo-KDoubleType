@@ -168,7 +168,7 @@ abstract class CustomClimbTypeBase(
         // congelaba la vista nueva el resto de la ruta, con todos sus streams vivos.
         val isCancelled = AtomicBoolean(false)
         val diagKey = Diag.viewKey("CLIMB", globalIndex, config.preview)
-        val pacer = ViewPacer()
+        val pacer = sink.newPacer()
         Diag.fieldStart(diagKey, "grid=${config.gridSize} text=${config.textSize}")
         ViewState.setCancelled(false)
 
@@ -214,7 +214,7 @@ abstract class CustomClimbTypeBase(
 
                 try {
 
-                    if (!config.preview) {
+                    if (!config.preview && sink.standalone) {
                             try {
                                 val initialRemoteViews = withContext(Dispatchers.Main) {
                                     glance.compose(context, DpSize.Unspecified) {
@@ -538,7 +538,7 @@ abstract class CustomClimbTypeBase(
                                 }.remoteViews
                                 // Timber.d("CLIMB Updating view: $extension $globalIndex values: $firstvalue, $secondvalue layout: $clayout")
                                 pacer.awaitSlot()
-                                if (!isCancelled.get()) { sink.updateView(newView); pacer.mark(); Diag.rendered(diagKey) }
+                                if (!isCancelled.get()) { sink.updateView(newView); pacer.mark(); Diag.rendered(diagKey); pacer.awaitSlot() }
                             }
                         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                             throw e   // cancelación de la vista (p.ej. durante pacer.awaitSlot): no es un error

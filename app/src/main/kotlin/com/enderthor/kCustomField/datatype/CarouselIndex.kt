@@ -17,7 +17,8 @@ val CAROUSEL_ALLOWED_VIEWS: List<String> = listOf(
     "rolling-one", "rolling-two", "rolling-three",
     "climb-one",
     "climbprofile-one",
-    "power-one", "hr-one",
+    "power-one", "hr-one", "powerhr-one",
+    "speed-one", "speeddistance-one", "gears-one",
 )
 const val CAROUSEL_MAX_VIEWS = 4
 
@@ -28,13 +29,19 @@ fun filterCarouselViews(ids: List<String>): List<String> =
 /** Auto-advance period from imported settings: <= 0 is off, otherwise at least 5 s (each switch restarts the child's streams). */
 fun carouselAutoMs(time: Long): Long = if (time <= 0) 0L else time.coerceAtLeast(5000L)
 
+/** How long the view at [index] stays: with [extraFirst] the first one gets x3, as in the rolling fields. */
+fun carouselStayMs(autoMs: Long, extraFirst: Boolean, index: Int, size: Int): Long =
+    if (extraFirst && carouselClamp(index, size) == 0) autoMs * 3 else autoMs
+
 /** Retry backoff for the carousel collectors: RETRY_SHORT doubled per attempt, capped at 30 s. */
 fun carouselRetryDelayMs(attempt: Long): Long =
     (Delay.RETRY_SHORT.time shl attempt.coerceIn(0L, 10L).toInt()).coerceAtMost(30_000L)
 
-private val LARGE_SINGLE_VIEWS = setOf("climb-one", "climbprofile-one", "power-one", "hr-one")
+private val LARGE_SINGLE_VIEWS = setOf(
+    "climb-one", "climbprofile-one", "power-one", "hr-one", "powerhr-one", "speed-one", "speeddistance-one", "gears-one",
+)
 
-/** Large views (sextuple, smart climb, climb profile, power, HR) need a big slot; the rest fit a small one. */
+/** Large views (sextuple, smart climb and the graphic ones) need a big slot; the rest fit a small one. */
 fun carouselViewIsLarge(id: String): Boolean = id.startsWith("sextuple-") || id in LARGE_SINGLE_VIEWS
 
 /** A carousel takes the size of its first view; true when its views mix sizes. */

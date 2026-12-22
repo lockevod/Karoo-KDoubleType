@@ -136,4 +136,28 @@
         graphical="true"
         icon="@drawable/ic_field"
         typeId="hr-one" />
+    <DataType
+        description="@string/powerhr_field_description"
+        displayName="@string/powerhr_field"
+        graphical="true"
+        icon="@drawable/ic_field"
+        typeId="powerhr-one" />
+    <DataType
+        description="@string/speed_field_description"
+        displayName="@string/speed_field"
+        graphical="true"
+        icon="@drawable/ic_field"
+        typeId="speed-one" />
+    <DataType
+        description="@string/speeddistance_field_description"
+        displayName="@string/speeddistance_field"
+        graphical="true"
+        icon="@drawable/ic_field"
+        typeId="speeddistance-one" />
+    <DataType
+        description="@string/gears_field_description"
+        displayName="@string/gears_field"
+        graphical="true"
+        icon="@drawable/ic_field"
+        typeId="gears-one" />
 </ExtensionInfo>

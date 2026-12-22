@@ -138,7 +138,7 @@ abstract class CustomTripleTypeBase(
         // congelaba la vista nueva el resto de la ruta, con todos sus streams vivos.
         val isCancelled = AtomicBoolean(false)
         val diagKey = Diag.viewKey("TRIPLE", globalIndex, config.preview)
-        val pacer = ViewPacer()
+        val pacer = sink.newPacer()
         Diag.fieldStart(diagKey, "grid=${config.gridSize} text=${config.textSize}")
         ViewState.setCancelled(false)
 
@@ -177,7 +177,7 @@ abstract class CustomTripleTypeBase(
                 Timber.d("TRIPLE Starting view: $extension $globalIndex ")
 
                 try {
-                    if (!config.preview) {
+                    if (!config.preview && sink.standalone) {
                         try {
                             val initialRemoteViews = withContext(Dispatchers.Main) {
                                 glance.compose(context, DpSize.Unspecified) {
@@ -354,7 +354,7 @@ abstract class CustomTripleTypeBase(
                                         )
                                     }.remoteViews
                                     pacer.awaitSlot()
-                                    if (!isCancelled.get()) { sink.updateView(newView); pacer.mark(); Diag.rendered(diagKey) }
+                                    if (!isCancelled.get()) { sink.updateView(newView); pacer.mark(); Diag.rendered(diagKey); pacer.awaitSlot() }
                                 }
                             } catch (e: Exception) {
                                 if (e is CancellationException) {

@@ -132,7 +132,7 @@ abstract class CustomRollingTypeBase(
         // congelaba la vista nueva el resto de la ruta, con todos sus streams vivos.
         val isCancelled = AtomicBoolean(false)
         val diagKey = Diag.viewKey("ROLLING", index, config.preview)
-        val pacer = ViewPacer()
+        val pacer = sink.newPacer()
         Diag.fieldStart(diagKey, "grid=${config.gridSize} text=${config.textSize}")
         ViewState.setCancelled(false)
 
@@ -186,7 +186,7 @@ abstract class CustomRollingTypeBase(
                 delay(50L + (Random.nextInt(4) * 15L))
 
                 try {
-                    if (!config.preview) {
+                    if (!config.preview && sink.standalone) {
                         withContext(Dispatchers.Main) {
                             val startedRemoteViews = glance.compose(context, DpSize.Unspecified) {
                                 NotSupported("Searching...", 22)
@@ -410,7 +410,7 @@ abstract class CustomRollingTypeBase(
                                 }.remoteViews
                                 //Timber.d("ROLLING Updating view: $extension $index cyclic: $cyclicIndex value: $value ")
                                 pacer.awaitSlot()
-                                if (!isCancelled.get()) { sink.updateView(newView); pacer.mark(); Diag.rendered(diagKey) }
+                                if (!isCancelled.get()) { sink.updateView(newView); pacer.mark(); Diag.rendered(diagKey); pacer.awaitSlot() }
                             }
                         } catch (e: CancellationException) {
                             throw e   // cancelación de la vista (p.ej. durante pacer.awaitSlot): no es un error

@@ -2,6 +2,8 @@ package com.enderthor.kCustomField.datatype.coupling
 
 import android.content.Context
 import android.os.SystemClock
+import com.enderthor.kCustomField.datatype.KarooAction
+import com.enderthor.kCustomField.datatype.calculateWPrimeBalance
 import com.enderthor.kCustomField.extensions.streamActiveRideProfile
 import com.enderthor.kCustomField.extensions.streamCarouselSettings
 import com.enderthor.kCustomField.extensions.streamClimbFieldSettings
@@ -11,6 +13,7 @@ import com.enderthor.kCustomField.extensions.streamOneFieldSettings
 import com.enderthor.kCustomField.extensions.streamPowerHrSettings
 import com.enderthor.kCustomField.extensions.streamSextupleFieldSettings
 import com.enderthor.kCustomField.extensions.streamTripleFieldSettings
+import com.enderthor.kCustomField.extensions.streamWPrimeBalanceSettings
 import com.enderthor.kCustomField.extensions.streamDataFlow
 import com.enderthor.kCustomField.extensions.streamRideState
 import com.enderthor.kCustomField.extensions.streamUserProfile
@@ -194,6 +197,7 @@ class CouplingRunner(private val karoo: KarooSystemService, private val context:
                     profileIds.value = a.profile.pages.flatMap { p -> p.elements.map { it.dataTypeId } }
                 }
             }
+            launch { keepWPrime(profileIds.filterNotNull(), kind) }
             launch {
                 combine(profileIds.filterNotNull(), fieldSettings().retrying("settings")) { ids, s -> couplingNeeded(ids, s) }
                     .distinctUntilChanged()
@@ -246,6 +250,21 @@ class CouplingRunner(private val karoo: KarooSystemService, private val context:
     }
 
     /** Every field setting that can show Coupling, read through the DataStore stream functions. */
+    /**
+     * W′ balance is integrated by whoever shows it, at most 5 s per step: with its view hidden (carousel, another
+     * page) the effort meanwhile was lost. This keeps it going during the ride while the profile shows it anywhere.
+     */
+    private suspend fun keepWPrime(profileIds: Flow<List<String>>, kind: Flow<RideKind?>) {
+        combine(profileIds, fieldSettings().retrying("settings"), kind) { ids, s, k ->
+            (k == RideKind.RECORDING || k == RideKind.PAUSED) && metricNeeded(ids, s, KarooAction.WPRIME_BALANCE)
+        }.distinctUntilChanged().flatMapLatest { on ->
+            if (!on) emptyFlow()
+            else combine(raw(DataType.Type.POWER), karoo.streamUserProfile(), context.streamWPrimeBalanceSettings()) { w, p, s ->
+                if (w != null) calculateWPrimeBalance(w, p, s)
+            }.retrying("W′")
+        }.collect {}
+    }
+
     private fun fieldSettings(): Flow<CouplingFieldSettings> = combine(
         combine(
             context.streamDoubleFieldSettings(), context.streamSextupleFieldSettings(), context.streamTripleFieldSettings(),

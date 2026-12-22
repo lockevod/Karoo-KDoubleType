@@ -29,13 +29,15 @@ import com.enderthor.kCustomField.datatype.BellActionDataType
 import com.enderthor.kCustomField.datatype.CustomCarouselType
 import com.enderthor.kCustomField.datatype.CustomClimbProfileType
 import com.enderthor.kCustomField.datatype.CustomClimbType
-import com.enderthor.kCustomField.datatype.CustomPowerHrType
+import com.enderthor.kCustomField.datatype.CustomGraphicType
 import com.enderthor.kCustomField.datatype.CustomDoubleType
 import com.enderthor.kCustomField.datatype.CustomSextupleType
 import com.enderthor.kCustomField.datatype.CustomTripleType
 import com.enderthor.kCustomField.datatype.CustomRollingType
 import com.enderthor.kCustomField.datatype.SinkView
 import com.enderthor.kCustomField.datatype.coupling.CouplingRunner
+import com.enderthor.kCustomField.manager.LogUploader
+import com.enderthor.kCustomField.manager.UpdateChecker
 
 
 import timber.log.Timber
@@ -87,8 +89,12 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
             CustomRollingType(karooSystem,  "rolling-three", 2),
             CustomClimbType(karooSystem,  "climb-one", 0),
             CustomClimbProfileType(karooSystem, "climbprofile-one", 0, navigationState),
-            CustomPowerHrType(karooSystem, "power-one", CustomPowerHrType.Kind.POWER),
-            CustomPowerHrType(karooSystem, "hr-one", CustomPowerHrType.Kind.HR),
+            CustomGraphicType(karooSystem, "power-one", CustomGraphicType.Kind.POWER, navigationState),
+            CustomGraphicType(karooSystem, "hr-one", CustomGraphicType.Kind.HR, navigationState),
+            CustomGraphicType(karooSystem, "powerhr-one", CustomGraphicType.Kind.POWER_HR, navigationState),
+            CustomGraphicType(karooSystem, "speed-one", CustomGraphicType.Kind.SPEED, navigationState),
+            CustomGraphicType(karooSystem, "speeddistance-one", CustomGraphicType.Kind.SPEED_DISTANCE, navigationState),
+            CustomGraphicType(karooSystem, "gears-one", CustomGraphicType.Kind.GEARS, navigationState),
             BellActionDataType( "custom-bell"),
             // Children are looked up lazily (on view start), so referencing `types` here is safe.
             CustomCarouselType(0, "carousel-one") { id -> types.firstOrNull { it.typeId == id } as? SinkView },
@@ -113,6 +119,8 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
                 .collect { navigationState.value = it }
         }
         CouplingRunner(karooSystem, applicationContext).start(serviceScope)
+        serviceScope.launch { UpdateChecker.run(applicationContext, karooSystem) }
+        serviceScope.launch { LogUploader(karooSystem, applicationContext).run() }
 
         Timber.d("Service KDouble created")
         karooSystem.connect { connected ->

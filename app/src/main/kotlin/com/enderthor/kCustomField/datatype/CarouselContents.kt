@@ -32,6 +32,10 @@ fun carouselViewMetrics(id: String, s: CarouselSources): List<KarooAction> {
         id == "climbprofile-one" -> s.climbProfile.at(0) { it.index }?.stripActions()
         id == "power-one" -> names(listOf(s.powerHr.power.main) + s.powerHr.power.secondaries)
         id == "hr-one" -> listOf(KarooAction.HR) + names(s.powerHr.hr.secondaries)
+        id == "powerhr-one" -> names(listOf(s.powerHr.combo.main)) + KarooAction.HR + names(s.powerHr.combo.secondaries)
+        id == "speed-one" -> listOf(KarooAction.SPEED) + names(s.powerHr.speed)
+        id == "speeddistance-one" -> listOf(KarooAction.SPEED, KarooAction.DISTANCE) + names(s.powerHr.speedDistance)
+        id == "gears-one" -> listOf(KarooAction.GEARS) + names(s.powerHr.gears)
         else -> null
     }.orEmpty()
 }

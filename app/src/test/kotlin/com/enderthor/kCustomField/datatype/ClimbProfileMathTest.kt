@@ -153,6 +153,41 @@ class ProfileFrameKeyTest {
         assertTrue(detectClimbs(b.map { it.copy(grade = if (it.grade > 0) 2.5 else 0.0) }).isEmpty())
     }
 
+    @Test fun aFalseFlatIsNotAClimbNorPartOfTheNextOne() {
+        val b = (0 until 40).map { i -> ProfileBlock(i * 100.0, 100.0, if (i < 30) 3.5 else 8.0, 0.0) }
+        assertEquals(listOf(ClimbSpan(3000.0, 1000.0)), detectClimbs(b))
+    }
+
+    private fun road(vararg parts: Pair<Int, Double>, from: Double = 0.0): List<ProfileBlock> =
+        parts.flatMap { (n, g) -> List(n) { g } }.mapIndexed { i, g -> ProfileBlock(from + i * 100.0, 100.0, g, 0.0) }
+
+    @Test fun aSteppedClimbIsOneClimb() {
+        assertEquals(listOf(ClimbSpan(0.0, 3200.0)), detectClimbs(road(4 to 8.0, 3 to 3.0, 4 to 8.0, 3 to 3.0, 4 to 8.0, 3 to 3.0, 4 to 8.0, 3 to 3.0, 4 to 8.0)))
+        // a flat of 300 m does separate them
+        assertEquals(2, detectClimbs(road(8 to 7.0, 3 to 0.0, 8 to 7.0)).size)
+    }
+
+    @Test fun aSteadyFivePercentWithNoiseIsStillAClimb() {
+        assertEquals(1, detectClimbs(road(5 to 5.4, 5 to 4.2, 5 to 5.1, 5 to 4.3)).size) // averages 4.75
+        assertTrue(detectClimbs(road(60 to 3.0)).isEmpty())
+    }
+
+    @Test fun anEasingOfExactlyTheMaximumJoinsAtFractionalDistances() {
+        for (k in 0..99) assertEquals(1, detectClimbs(road(6 to 7.0, 2 to 0.0, 6 to 7.0, from = k * 0.37)).size)
+    }
+
+    @Test fun aListedClimbKeepsItsEndWhenTheStreamsAreOutOfStep() {
+        val b = road(40 to 6.0)
+        val c = listOf(ClimbSpan(0.0, 3024.0))
+        for (d in listOf(520.0, 524.0, 528.0)) assertEquals(c[0], currentClimb(c, b, 2500.0, d))
+    }
+
+    @Test fun oneEasyBlockNearTheTopDoesNotRestartTheClimb() {
+        val b = road(10 to 0.0, 4 to 6.0, 1 to 0.6, 1 to 3.0)
+        assertEquals(1000.0, currentClimb(emptyList(), b, 1510.0, 22.0)!!.startM, 0.0)
+        assertTrue(currentClimb(emptyList(), road(20 to 0.0), 1500.0, 5.0)!!.lengthM >= 50.0)
+    }
+
     @Test fun currentClimbFollowsTheKaroosDistanceToTop() {
         val b = (0 until 30).map { i -> ProfileBlock(i * 100.0, 100.0, if (i in 10..19) 6.0 else 0.0, 100.0) }
         // listed climb holding the top
@@ -162,26 +197,52 @@ class ProfileFrameKeyTest {
         // no distance to top: falls back to the list
         assertEquals(ClimbSpan(1000.0, 1000.0), currentClimb(listOf(ClimbSpan(1000.0, 1000.0)), b, 1500.0, null))
         assertNull(currentClimb(emptyList(), b, 2500.0, 0.0))
+        // position unknown: a climb at the start of the route is not the current one
+        assertNull(currentClimb(listOf(ClimbSpan(0.0, 4000.0)), b, null, null))
     }
 
     @Test fun climbSectionsAndGradeAt() {
-        assertEquals(100.0, climbSectionM(800.0), 0.0)
-        assertEquals(300.0, climbSectionM(2900.0), 0.0)
+        assertEquals(100.0, climbSectionM(700.0), 0.0)
+        assertEquals(300.0, climbSectionM(2000.0), 0.0)
+        assertEquals(400.0, climbSectionM(2000.0, 200.0), 0.0) // whole blocks
         assertEquals(200.0, climbSectionM(900.0, 200.0), 0.0)
         val b = listOf(ProfileBlock(0.0, 100.0, 2.0, 0.0), ProfileBlock(100.0, 100.0, 7.0, 2.0))
         assertEquals(7.0, gradeAt(b, 150.0)!!, 0.0)
         assertNull(gradeAt(b, 250.0))
     }
 
-    @Test fun climbWindowMovesWithTheRiderAndSectionsAhead() {
+    @Test fun climbWindowMovesWithTheRiderAndSectionsStayOnTheRoad() {
         val b = (0 until 60).map { i -> ProfileBlock(i * 100.0, 100.0, 5.0 + (i % 3), 0.0) }
         val climb = ClimbSpan(0.0, 5000.0)
         val w = climbWindow(b, climb, 2000.0)
         assertTrue(w.inClimb); assertEquals(1500.0, w.fromM, 0.0); assertEquals(3500.0, w.toM, 0.0)
         assertEquals(3000.0, climbWindow(b, climb, 4900.0).fromM, 0.0) // never past the top
         assertEquals(0.0, climbWindow(b, climb, 100.0).fromM, 0.0)     // never before the start
-        val s = sectionsAhead(b, 2000.0, 5000.0, 400.0)
-        assertEquals(5, s.size)
-        assertEquals(2, sectionsAhead(b, 4500.0, 5000.0, 400.0).size) // stops at the top
+        val s = climbSections(w, 300.0)
+        assertEquals(listOf(1500.0, 1800.0, 2100.0, 2400.0, 2700.0, 3000.0, 3300.0), s.map { it.startM })
+        assertEquals(200.0, s.last().lengthM, 1e-9) // cut at the window's end
+        assertEquals(6.0, s.first().grade, 1e-9)    // mean of 5, 6 and 7 %
+        // 50 m further: same section limits inside the window
+        val moved = climbSections(climbWindow(b, climb, 2050.0), 300.0)
+        assertEquals(s.drop(1).map { it.startM }, moved.drop(1).map { it.startM })
+    }
+
+    @Test fun elevationAtClampsToTheEnds() {
+        val b = listOf(ProfileBlock(100.0, 100.0, 5.0, 10.0), ProfileBlock(200.0, 100.0, 10.0, 15.0))
+        assertEquals(10.0, elevationAt(b, 0.0), 1e-9)
+        assertEquals(12.5, elevationAt(b, 150.0), 1e-9)
+        assertEquals(20.0, elevationAt(b, 250.0), 1e-9)
+        assertEquals(25.0, elevationAt(b, 900.0), 1e-9)
+    }
+
+    @Test fun layoutGivesTheGraphTheLargestRowAndCapsTheBitmap() {
+        for (h in listOf(100, 191, 300, 700)) {
+            val l = climbLayout(474, h)
+            assertEquals("strip at $h", h >= 140, l.stripH > 0)
+            assertTrue("graph at $h", l.height - l.headerH - l.stripH > maxOf(l.headerH, l.stripH))
+            assertTrue("pixels at $h", l.width * l.height <= 120_000)
+        }
+        assertEquals(474, climbLayout(474, 191).width) // the common slot is not scaled
+        assertEquals(0, climbLayout(0, 0).height)
     }
 }

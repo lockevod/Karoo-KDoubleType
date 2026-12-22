@@ -32,4 +32,17 @@ class ViewPacerTest {
             t += 1_000
         }
     }
+
+    @Test
+    fun `a free start lets the first real frame follow the seed at once, then paces`() {
+        clock = 10_000
+        val child = ViewPacer(freeMs = 1_500) { clock }
+        child.mark()
+        clock = 10_100
+        assertEquals(0L, child.waitMs())
+        child.mark()
+        clock = 11_600; child.mark()
+        clock = 11_700
+        assertEquals(850L, child.waitMs())
+    }
 }

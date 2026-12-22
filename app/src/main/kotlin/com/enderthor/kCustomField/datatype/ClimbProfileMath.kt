@@ -224,24 +224,33 @@ fun mergeBlocks(blocks: List<ProfileBlock>, minLenM: Double): List<ProfileBlock>
 /**
  * Climbs found in the route profile, for when the Karoo does not flag one (it only lists climbs above its
  * own size threshold). A climb is a run of blocks at >= [minGrade] %, joining runs split by up to [maxGapM]
- * of easier road, kept when it is >= [minLenM] long, gains >= [minGainM] and averages >= [minAvg] %.
+ * of easier road (up to [maxStepM] if that road still climbs, >= [stepGrade] %: a stepped climb is one climb),
+ * kept when it is >= [minLenM] long, gains >= [minGainM] and averages >= [minAvg] %.
+ * 3 % is a false flat: left out of the runs too, or it would dilute the average of the climb after it.
+ * [minAvg] is 4.5 and not 5 because the noise of the profile hid a third of the real 5 % climbs.
  */
 fun detectClimbs(
-    blocks: List<ProfileBlock>, minGrade: Double = 2.0, maxGapM: Double = 200.0,
-    minLenM: Double = 500.0, minGainM: Double = 30.0, minAvg: Double = 3.0,
+    blocks: List<ProfileBlock>, minGrade: Double = 4.0, maxGapM: Double = 200.0,
+    minLenM: Double = 500.0, minGainM: Double = 30.0, minAvg: Double = 4.5,
+    maxStepM: Double = 400.0, stepGrade: Double = 2.0,
 ): List<ClimbSpan> {
     val runs = ArrayList<Pair<Double, Double>>() // start, end
+    val eps = 1.0 // reversed routes give fractional distances: 200.00000000000003 is still 200
+    fun joins(from: Double, to: Double): Boolean {
+        val gap = to - from
+        return gap <= maxGapM + eps || (gap <= maxStepM + eps && gainBetween(blocks, from, to) / gap * 100.0 >= stepGrade)
+    }
     for (b in blocks) {
         if (b.grade < minGrade) continue
         val end = b.startM + b.lengthM
         val last = runs.lastOrNull()
-        if (last != null && b.startM - last.second <= maxGapM) runs[runs.lastIndex] = last.first to end
+        if (last != null && joins(last.second, b.startM)) runs[runs.lastIndex] = last.first to end
         else runs += b.startM to end
     }
     return runs.mapNotNull { (s, e) ->
         val gain = gainBetween(blocks, s, e)
         val len = e - s
-        if (len >= minLenM && gain >= minGainM && gain / len * 100.0 >= minAvg) ClimbSpan(s, len) else null
+        if (len >= minLenM - eps && gain >= minGainM && gain / len * 100.0 >= minAvg) ClimbSpan(s, len) else null
     }
 }
 
@@ -258,24 +267,30 @@ fun gainBetween(blocks: List<ProfileBlock>, fromM: Double, toM: Double): Double 
 
 /**
  * The climb the rider is on. The Karoo's own "distance to top" (> 0 only on a climb, what KClimb uses) wins:
- * its top is pos + [distToTopM], its start comes from a listed climb that holds that top, else from walking
- * back from [posM] over uphill blocks. Without it, a listed or detected climb holding [posM].
+ * the climb is the listed one that holds the top (pos + [distToTopM]), else it is found by walking back from
+ * [posM] over uphill blocks. Without it, a listed or detected climb holding [posM].
+ * Position not known yet (no GPS): no climb, or a route that starts uphill would look like being on it.
  */
-fun currentClimb(climbs: List<ClimbSpan>, blocks: List<ProfileBlock>, posM: Double, distToTopM: Double?): ClimbSpan? {
+fun currentClimb(climbs: List<ClimbSpan>, blocks: List<ProfileBlock>, posM: Double?, distToTopM: Double?): ClimbSpan? {
+    if (posM == null) return null
     if (distToTopM != null && distToTopM > 0) {
         // Rounded to 50 m so the window (and the bitmap) does not change on every tick.
         val top = kotlin.math.round((posM + distToTopM) / 50.0) * 50.0
         climbs.firstOrNull { top >= it.startM && top <= it.startM + it.lengthM + 50.0 }?.let { c ->
             val start = minOf(c.startM, posM)
-            return ClimbSpan(start, maxOf(c.startM + c.lengthM, top) - start)
+            // Its own end, not the live top: both streams are not in step and the graph jumped between the two.
+            return ClimbSpan(start, maxOf(c.startM + c.lengthM, posM) - start)
         }
-        var start = posM
+        var start: Double = posM
+        var easy = 0
         for (b in blocks.asReversed()) {
             if (b.startM >= posM) continue
-            if (b.grade < 1.0 && posM - (b.startM + b.lengthM) > 0) break
+            // One easy block (a landing, the crest) does not start the climb again.
+            if (b.grade < 1.0 && posM - (b.startM + b.lengthM) > 0) { if (++easy > 1) break else continue }
+            easy = 0
             start = b.startM
         }
-        return ClimbSpan(start, top - start)
+        return ClimbSpan(start, maxOf(top - start, 50.0))
     }
     return climbs.firstOrNull { posM >= it.startM && posM <= it.startM + it.lengthM }
 }
@@ -284,9 +299,9 @@ fun currentClimb(climbs: List<ClimbSpan>, blocks: List<ProfileBlock>, posM: Doub
 fun gradeAt(blocks: List<ProfileBlock>, posM: Double): Double? =
     blocks.firstOrNull { posM >= it.startM && posM < it.startM + it.lengthM }?.grade
 
-/** Section length for a climb of [spanM]: about 10 sections, whole hundreds of metres, never under [blockM]. */
+/** Section length for a climb window of [spanM]: at most ~7 sections, so each has room for its grade; whole blocks. */
 fun climbSectionM(spanM: Double, blockM: Double = 100.0): Double =
-    maxOf(blockM, kotlin.math.ceil(spanM / 10.0 / 100.0) * 100.0)
+    maxOf(blockM, kotlin.math.ceil(spanM / 7.0 / blockM) * blockM)
 
 /**
  * Moving window on a climb, as the Karoo's climb panel: up to [maxLenM] (the whole climb if shorter), a
@@ -301,14 +316,33 @@ fun climbWindow(blocks: List<ProfileBlock>, climb: ClimbSpan, posM: Double, maxL
     return ProfileWindow(blocks.mapNotNull { it.clip(from, to) }, from, to, posM, true)
 }
 
-/** Grades (%) of the next [count] sections of [sectionM] from [posM], stopping at [untilM]. */
-fun sectionsAhead(blocks: List<ProfileBlock>, posM: Double, untilM: Double, sectionM: Double, count: Int = 5): List<Double> {
-    val out = ArrayList<Double>()
-    var s = posM
-    while (out.size < count && s < untilM - 1.0) {
-        val e = minOf(untilM, s + sectionM)
-        out += gainBetween(blocks, s, e) / (e - s) * 100.0
+/**
+ * The window cut into sections of [sectionM], counted from the route start so they stay on the same piece of
+ * road while the window moves; the first and last may be shorter.
+ */
+fun climbSections(window: ProfileWindow, sectionM: Double): List<ProfileBlock> {
+    val out = ArrayList<ProfileBlock>()
+    var s = window.fromM
+    while (s < window.toM - 1e-6) {
+        val e = minOf(window.toM, (kotlin.math.floor(s / sectionM + 1e-9) + 1) * sectionM)
+        out += ProfileBlock(s, e - s, gainBetween(window.blocks, s, e) / (e - s) * 100.0, elevationAt(window.blocks, s))
         s = e
     }
     return out
+}
+
+/** Elevation at [d]; outside the blocks, that of the nearest end. */
+fun elevationAt(blocks: List<ProfileBlock>, d: Double): Double {
+    val b = blocks.firstOrNull { d <= it.startM + it.lengthM } ?: blocks.last()
+    return b.elevStartM + b.grade * (d - b.startM).coerceIn(0.0, b.lengthM) / 100.0
+}
+
+/** The field's bitmap in pixels: header row, graph, and metric strip (0 when the slot is small). */
+data class ClimbLayout(val width: Int, val height: Int, val headerH: Int, val stripH: Int)
+
+fun climbLayout(slotW: Int, slotH: Int): ClimbLayout {
+    val scale = bitmapScale(slotW, slotH)
+    val strip = if (slotH < 140) 0.0 else (slotH * 0.25).coerceAtMost(90.0)
+    val header = ((slotH - strip) * (if (strip == 0.0) 0.46 else 0.36)).coerceAtMost(90.0)
+    return ClimbLayout((slotW * scale).toInt(), (slotH * scale).toInt(), (header * scale).roundToInt(), (strip * scale).roundToInt())
 }
