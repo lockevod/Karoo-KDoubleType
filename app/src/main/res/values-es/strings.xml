@@ -139,8 +139,9 @@
     <string name="climb_profile_no_route">Sin ruta</string>
     <string name="climb_profile_loading">Cargando perfil…</string>
     <string name="climb_profile_help">Perfil de la subida en la que estás, coloreado por pendiente. Necesita una ruta.</string>
-    <string name="climb_profile_block">Longitud del tramo</string>
+    <string name="climb_profile_block">Longitud de cada tramo (el número es su pendiente media)</string>
     <string name="climb_profile_metric">Métrica de la franja %1$d</string>
+    <string name="climb_profile_strip_zones">Colorear por zona las métricas de la franja (potencia, pulso, pendiente, W′, Coupling)</string>
     <string name="climb_profile_show_route">Mostrar el perfil del resto de ruta fuera de subida</string>
     <string name="custom_bell">Timbre</string>
     <string name="custom_bell_description1">Sonido Timbre</string>
@@ -214,4 +215,6 @@
     <string name="update_check_question">¿Avisar cuando haya una versión nueva de KDouble? Al arrancar el Karoo, nunca durante una salida y como mucho una vez cada 3 días.</string>
     <string name="update_available_title">Actualización de KDouble disponible</string>
     <string name="update_available_message">v%1$s disponible: actualízala desde las extensiones del Karoo</string>
+    <string name="action_carousel1_next">Carrusel 1: vista siguiente</string>
+    <string name="action_carousel2_next">Carrusel 2: vista siguiente</string>
 </resources>

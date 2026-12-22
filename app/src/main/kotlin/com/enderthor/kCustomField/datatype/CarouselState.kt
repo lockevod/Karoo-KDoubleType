@@ -39,6 +39,7 @@ object CarouselState {
     fun tap(n: Int, nowMs: Long): Boolean {
         if (n !in 0 until CAROUSEL_COUNT) return false
         synchronized(lock) {
+            if (counts[n] == 0) return false // never shown yet: nothing to change
             if (lastSwitchMs[n] != 0L && nowMs - lastSwitchMs[n] in 0 until TAP_GUARD_MS) return false
             lastSwitchMs[n] = nowMs
             indices[n].value = carouselStep(indices[n].value, 1, counts[n])

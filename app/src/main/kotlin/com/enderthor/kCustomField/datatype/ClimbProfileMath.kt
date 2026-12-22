@@ -12,6 +12,10 @@ data class ProfileWindow(
     val toM: Double,
     val posM: Double,
     val inClimb: Boolean,
+    /** Ridden stretches; null = everything behind [posM]. */
+    val ridden: List<Pair<Double, Double>>? = null,
+    /** false = the rider's place is not known: no marker. */
+    val marker: Boolean = true,
 )
 data class NextBlock(val grade: Double, val metresUntil: Double)
 
@@ -120,7 +124,15 @@ data class ProfileFrameKey(
     val blockMeters: Int,
     val routeKey: Int,
     val dimmed: Boolean,
+    val inClimb: Boolean = false,
+    val marker: Boolean = true,
+    /** Edges of the ridden stretches seen in the window, in pixels. */
+    val riddenPx: List<Int> = emptyList(),
 )
+
+fun riddenPx(window: ProfileWindow, widthPx: Int): List<Int> =
+    window.ridden.orEmpty().filter { it.second > window.fromM && it.first < window.toM }
+        .flatMap { listOf(it.first, it.second) }.map { markerPx(window.copy(posM = it), widthPx) }
 
 fun markerPx(window: ProfileWindow, widthPx: Int): Int {
     val span = window.toM - window.fromM
@@ -197,6 +209,28 @@ fun climbOverlay(
 /** Distance to destination usable as a position: not rejoining, present and > 0 (0 means "not computed yet"). */
 fun isTrustedRemaining(rejoining: Boolean, remainingM: Double?): Boolean =
     !rejoining && remainingM != null && remainingM > 0.0
+
+/**
+ * The climb whose top is ahead while the Karoo leads the rider back to the route. Its distances then run along
+ * that way back, so none is a position; but the one to the finish and the one to the top both include the detour,
+ * and their difference places the top on the route. null = no such climb on the route.
+ * [joinM], if known, is where the way back meets the route: a top before it is a climb of the way back, and what
+ * the climb has before it is not going to be ridden.
+ */
+fun rejoinClimb(climbs: List<ClimbSpan>, routeDistanceM: Double, remainingM: Double?, distToTopM: Double?, joinM: Double? = null): ClimbSpan? {
+    if (remainingM == null || remainingM <= 0 || distToTopM == null || distToTopM <= 0) return null
+    val top = minOf(routeDistanceM, routeDistanceM - (remainingM - distToTopM)) // the two streams are not in step
+    if (joinM != null && top <= joinM) return null
+    val c = climbs.firstOrNull { top >= it.startM && top <= it.startM + it.lengthM + 50.0 } ?: return null
+    val start = maxOf(c.startM, joinM ?: 0.0)
+    return ClimbSpan(start, c.startM + c.lengthM - start).takeIf { it.lengthM > 0 }
+}
+
+/** The whole [climb], without the rider: where on it they are is not known. */
+fun wholeClimbWindow(blocks: List<ProfileBlock>, climb: ClimbSpan): ProfileWindow {
+    val to = climb.startM + climb.lengthM
+    return ProfileWindow(blocks.mapNotNull { it.clip(climb.startM, to) }, climb.startM, to, climb.startM, true, marker = false)
+}
 
 /**
  * Consecutive blocks merged until each is at least [minLenM] long; grade = rise over run of the merged span,
@@ -299,20 +333,29 @@ fun currentClimb(climbs: List<ClimbSpan>, blocks: List<ProfileBlock>, posM: Doub
 fun gradeAt(blocks: List<ProfileBlock>, posM: Double): Double? =
     blocks.firstOrNull { posM >= it.startM && posM < it.startM + it.lengthM }?.grade
 
-/** Section length for a climb window of [spanM]: at most ~7 sections, so each has room for its grade; whole blocks. */
-fun climbSectionM(spanM: Double, blockM: Double = 100.0): Double =
-    maxOf(blockM, kotlin.math.ceil(spanM / 7.0 / blockM) * blockM)
+/** Sections across the graph: as many as leave room for a grade that can be read while riding. */
+fun climbSectionCount(widthPx: Int): Int = (widthPx / 44).coerceIn(4, 8)
+
+/** Section length for a climb window of [spanM]: one block, so its number always means the same; longer (whole blocks) only if [count] do not cover it. */
+fun climbSectionM(spanM: Double, blockM: Double, count: Int): Double =
+    maxOf(blockM, kotlin.math.ceil(spanM / count / blockM - 1e-6) * blockM)
 
 /**
- * Moving window on a climb, as the Karoo's climb panel: up to [maxLenM] (the whole climb if shorter), a
- * quarter behind the rider and the rest ahead, kept inside the climb; snapped to 50 m so it redraws in steps.
+ * Moving window on a climb, as the Karoo's climb panel: [count] sections of [sectionM] (the whole climb if it fits),
+ * starting with the one the rider is in, or the one before for its first quarter so the marker is never cut. It moves
+ * by whole sections: only the foot and the top of the climb can cut one.
  */
-fun climbWindow(blocks: List<ProfileBlock>, climb: ClimbSpan, posM: Double, maxLenM: Double = 2000.0): ProfileWindow {
+fun climbWindow(blocks: List<ProfileBlock>, climb: ClimbSpan, posM: Double, sectionM: Double, count: Int): ProfileWindow {
     val top = climb.startM + climb.lengthM
-    val len = minOf(maxLenM, climb.lengthM)
-    var from = kotlin.math.floor((posM - len * 0.25) / 50.0) * 50.0
-    from = from.coerceIn(climb.startM, maxOf(climb.startM, top - len))
-    val to = minOf(top, from + len)
+    val len = sectionM * count
+    var from = climb.startM
+    var to = top
+    if (climb.lengthM > len) {
+        val last = kotlin.math.ceil((top - len) / sectionM - 1e-6) * sectionM
+        val grid = minOf(kotlin.math.floor((maxOf(posM, climb.startM) - sectionM / 4) / sectionM) * sectionM, last)
+        from = maxOf(climb.startM, grid)
+        to = minOf(top, kotlin.math.floor(from / sectionM + 1e-6) * sectionM + len)
+    }
     return ProfileWindow(blocks.mapNotNull { it.clip(from, to) }, from, to, posM, true)
 }
 

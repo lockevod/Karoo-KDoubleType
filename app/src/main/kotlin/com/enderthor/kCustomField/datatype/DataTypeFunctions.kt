@@ -394,7 +394,7 @@ fun KarooSystemService.getFieldFlow(
     field: Any,
     headwindFlow: Flow<StreamHeadWindData>,
     generalSettings: GeneralSettings,
-    context: Context? = null,
+    context: Context, // the W′ and CP set by the user: with others the shared W′ model restarts at 100 %
     isCancelledProvider: () -> Boolean = { ViewState.isCancelledByEmitter }
 ): Flow<Any> {
   val diag = Diag.sub(when (field) {
@@ -569,7 +569,7 @@ fun KarooSystemService.getFieldFlow(
                             // inicial para que siempre produzca un primer valor.
                             streamDataFlow(DataType.Type.POWER).onStart { emit(StreamState.NotAvailable) },
                             streamUserProfile(),
-                            context?.streamWPrimeBalanceSettings() ?: flowOf(WPrimeBalanceSettings())
+                            context.streamWPrimeBalanceSettings()
                         ) { powerState, profile, wPrimeSettings ->
                             // Con potencia: avanza el modelo Skiba. Sin potencia (sin medidor o
                             // dropout del medidor): CONGELA el último valor sin integrar — así el

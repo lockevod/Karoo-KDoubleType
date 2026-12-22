@@ -294,38 +294,38 @@ abstract class CustomClimbTypeBase(
                             primaryField,
                             headwindFlow,
                             generalSettings,
-                            isCancelledProvider = { isCancelled.get() }
+                            context = context, isCancelledProvider = { isCancelled.get() }
                         ) else previewFlow()
                         val secondFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                             secondaryField,
                             headwindFlow,
                             generalSettings,
-                            isCancelledProvider = { isCancelled.get() }
+                            context = context, isCancelledProvider = { isCancelled.get() }
                         ) else previewFlow()
                         val thirdFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                             thirdField,
                             headwindFlow,
                             generalSettings,
-                            isCancelledProvider = { isCancelled.get() }
+                            context = context, isCancelledProvider = { isCancelled.get() }
                         ) else previewFlow()
                         val fourthFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                             fourthField,
                             headwindFlow,
                             generalSettings,
-                            isCancelledProvider = { isCancelled.get() }
+                            context = context, isCancelledProvider = { isCancelled.get() }
                         ) else previewFlow()
 
                         val climbStartFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                             climbField,
                             headwindFlow,
                             generalSettings,
-                            isCancelledProvider = { isCancelled.get() }
+                            context = context, isCancelledProvider = { isCancelled.get() }
                         ) else previewFlow()
                         val climbOnFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                             climbOnField,
                             headwindFlow,
                             generalSettings,
-                            isCancelledProvider = { isCancelled.get() }
+                            context = context, isCancelledProvider = { isCancelled.get() }
                         ) else previewFlow()
 
 

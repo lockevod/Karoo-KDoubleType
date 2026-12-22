@@ -4,6 +4,12 @@
     icon="@drawable/ic_field"
     id="kcustomfield"
     scansDevices="false">
+    <BonusAction
+        actionId="carousel-one-next"
+        displayName="@string/action_carousel1_next" />
+    <BonusAction
+        actionId="carousel-two-next"
+        displayName="@string/action_carousel2_next" />
     <DataType
         description="@string/custom_double_description1"
         displayName="@string/custom_double1"

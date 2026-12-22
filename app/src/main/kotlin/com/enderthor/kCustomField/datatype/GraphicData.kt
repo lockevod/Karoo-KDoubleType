@@ -58,15 +58,28 @@ fun batteryText(b: BatteryStatus?): String = when (b) {
 }
 
 /** Length of the route being navigated, and whether the rider is off it (the remaining distance is then not along it). */
-data class RouteLength(val meters: Double, val rejoining: Boolean)
+/** [ridden]: stretches of the route really ridden, and [posM] the last place on it, both from GPS; null = unknown. */
+data class RouteLength(
+    val meters: Double, val rejoining: Boolean, val ridden: List<Pair<Double, Double>>? = null, val posM: Double? = null,
+    val lost: Boolean = false, val atMs: Long = 0,
+)
 
 /**
  * Ridden part of the route (0..1), measured on the route: the ride's distance also counts what was ridden before
  * loading it. Null when unknown.
  */
-fun routeFraction(route: RouteLength?, remainingM: Double?): Float? =
-    if (route == null || route.rejoining || route.meters <= 0.0 || remainingM == null || remainingM <= 0.0) null
-    else (1.0 - remainingM / route.meters).coerceIn(0.0, 1.0).toFloat()
+fun routeFraction(route: RouteLength?, remainingM: Double?, nowMs: Long = 0): Float? {
+    if (route == null || route.meters <= 0.0 || remainingM == null || remainingM <= 0.0) return null
+    val karoo = remainingM.takeIf { !route.rejoining }?.let { (route.meters - it).coerceAtLeast(0.0) }
+    val ridden = route.ridden ?: return karoo?.let { (it / route.meters).toFloat() }
+    // Done of what this ride does of the route: what was skipped does not count, what is ahead but already ridden
+    // (joined a loop halfway, another lap) is not left, and it ends at 1. Without GPS only the position changes its source.
+    val fresh = !route.lost && nowMs - route.atMs < GPS_FRESH_MS
+    val pos = (if (fresh) route.posM ?: karoo else karoo ?: route.posM) ?: return null
+    val done = ridden.sumOf { it.second - it.first }
+    val left = splitRidden(pos, route.meters, ridden).sumOf { (from, to, r) -> if (r) 0.0 else to - from }
+    return if (done + left <= 0) 0f else (done / (done + left)).toFloat()
+}
 
 /** Without a route the route metrics have nothing to say: other metrics take their cells, unless already shown. */
 fun withoutRoute(cells: List<KarooAction>): List<KarooAction> = cells.map { a ->

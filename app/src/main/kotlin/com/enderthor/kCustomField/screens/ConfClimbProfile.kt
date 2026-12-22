@@ -66,6 +66,11 @@ fun ClimbProfileCard(ctx: Context, index: Int) {
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = c.stripZones, onCheckedChange = { loaded = c.copy(stripZones = it) })
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(R.string.climb_profile_strip_zones))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Switch(
                 checked = c.showRouteOffClimb,
                 onCheckedChange = { loaded = c.copy(showRouteOffClimb = it) }

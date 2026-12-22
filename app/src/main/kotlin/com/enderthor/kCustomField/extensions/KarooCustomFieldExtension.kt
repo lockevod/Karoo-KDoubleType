@@ -34,6 +34,9 @@ import com.enderthor.kCustomField.datatype.CustomDoubleType
 import com.enderthor.kCustomField.datatype.CustomSextupleType
 import com.enderthor.kCustomField.datatype.CustomTripleType
 import com.enderthor.kCustomField.datatype.CustomRollingType
+import com.enderthor.kCustomField.datatype.CarouselTapReceiver
+import com.enderthor.kCustomField.datatype.RouteTracker
+import com.enderthor.kCustomField.datatype.carouselForAction
 import com.enderthor.kCustomField.datatype.SinkView
 import com.enderthor.kCustomField.datatype.coupling.CouplingRunner
 import com.enderthor.kCustomField.manager.LogUploader
@@ -41,6 +44,7 @@ import com.enderthor.kCustomField.manager.UpdateChecker
 
 
 import timber.log.Timber
+import java.io.File
 
 // Sin corruptionHandler, un kill del proceso a mitad de un edit{} deja settings.preferences_pb
 // ilegible y DataStore relanza CorruptionException en CADA lectura, para siempre: los catch de
@@ -63,6 +67,8 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
     // A state snapshot fed by a live consumer, not a cached data stream, so the "never shareIn" rule does not apply.
     private val navigationState = MutableStateFlow<OnNavigationState.NavigationState?>(null)
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val routeTracker by lazy { RouteTracker(karooSystem, navigationState, serviceScope, File(filesDir, "route-progress.json")) }
 
     companion object {
         lateinit var instance: KarooCustomFieldExtension
@@ -88,12 +94,12 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
             CustomRollingType(karooSystem,  "rolling-two", 1),
             CustomRollingType(karooSystem,  "rolling-three", 2),
             CustomClimbType(karooSystem,  "climb-one", 0),
-            CustomClimbProfileType(karooSystem, "climbprofile-one", 0, navigationState),
+            CustomClimbProfileType(karooSystem, "climbprofile-one", 0, navigationState, routeTracker),
             CustomGraphicType(karooSystem, "power-one", CustomGraphicType.Kind.POWER, navigationState),
             CustomGraphicType(karooSystem, "hr-one", CustomGraphicType.Kind.HR, navigationState),
             CustomGraphicType(karooSystem, "powerhr-one", CustomGraphicType.Kind.POWER_HR, navigationState),
             CustomGraphicType(karooSystem, "speed-one", CustomGraphicType.Kind.SPEED, navigationState),
-            CustomGraphicType(karooSystem, "speeddistance-one", CustomGraphicType.Kind.SPEED_DISTANCE, navigationState),
+            CustomGraphicType(karooSystem, "speeddistance-one", CustomGraphicType.Kind.SPEED_DISTANCE, navigationState, routeTracker),
             CustomGraphicType(karooSystem, "gears-one", CustomGraphicType.Kind.GEARS, navigationState),
             BellActionDataType( "custom-bell"),
             // Children are looked up lazily (on view start), so referencing `types` here is safe.
@@ -129,6 +135,9 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
             }
         }
     }
+
+    /** A controller button (AXS...) the rider set to one of our actions. */
+    override fun onBonusAction(actionId: String) = CarouselTapReceiver.next(carouselForAction(actionId), "BUTTON")
 
     override fun onDestroy() {
         serviceScope.cancel() // awaitClose removes the navigation and coupling consumers

@@ -153,8 +153,9 @@
     <string name="climb_profile_no_route">No route</string>
     <string name="climb_profile_loading">Loading profile…</string>
     <string name="climb_profile_help">Profile of the climb you are on, coloured by grade. Needs a route.</string>
-    <string name="climb_profile_block">Block length</string>
+    <string name="climb_profile_block">Section length (each number is the average grade of one)</string>
     <string name="climb_profile_metric">Strip metric %1$d</string>
+    <string name="climb_profile_strip_zones">Colour the strip metrics by zone (power, heart rate, grade, W′, Coupling)</string>
     <string name="climb_profile_show_route">Show the remaining-route profile when not climbing</string>
     <string name="custom_bell">Bell</string>
     <string name="custom_bell_description1">Bell Sound</string>
@@ -228,4 +229,6 @@
     <string name="update_check_question">Tell me when there is a new KDouble version? After the Karoo starts, never during a ride, and at most once every 3 days.</string>
     <string name="update_available_title">KDouble update available</string>
     <string name="update_available_message">v%1$s is available: update it from the Karoo\'s extensions</string>
+    <string name="action_carousel1_next">Carousel 1: next view</string>
+    <string name="action_carousel2_next">Carousel 2: next view</string>
 </resources>

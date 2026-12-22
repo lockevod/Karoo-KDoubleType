@@ -188,6 +188,25 @@ class ProfileFrameKeyTest {
         assertTrue(currentClimb(emptyList(), road(20 to 0.0), 1500.0, 5.0)!!.lengthM >= 50.0)
     }
 
+    @Test fun climbIsFoundWhileTheKarooLeadsBackToTheRoute() {
+        // 5 km route, climb 1000-3000; both Karoo distances include a 600 m way back to the start.
+        val climbs = listOf(ClimbSpan(1000.0, 2000.0))
+        assertEquals(climbs[0], rejoinClimb(climbs, 5000.0, 5600.0, 3600.0))
+        // A long detour that joins just under the top: still that climb, whatever the distances.
+        assertEquals(climbs[0], rejoinClimb(climbs, 5000.0, 4500.0, 2500.0))
+        // The top is the finish and the remaining distance ticked first.
+        assertEquals(ClimbSpan(4000.0, 1000.0), rejoinClimb(listOf(ClimbSpan(4000.0, 1000.0)), 5000.0, 990.0, 1000.0))
+        assertNull(rejoinClimb(climbs, 5000.0, 5600.0, null))
+        assertNull(rejoinClimb(climbs, 5000.0, 0.0, 300.0))
+        assertNull(rejoinClimb(climbs, 5000.0, 5600.0, 300.0)) // the climb is on the way back
+        // Where the way back meets the route: a top before it is not on the route's part to ride.
+        assertNull(rejoinClimb(climbs, 5000.0, 4500.0, 2500.0, joinM = 3500.0))
+        assertEquals(ClimbSpan(2500.0, 500.0), rejoinClimb(climbs, 5000.0, 4500.0, 2500.0, joinM = 2500.0))
+        val w = wholeClimbWindow(road(10 to 0.0, 20 to 7.0, 20 to 0.0), climbs[0])
+        assertEquals(listOf(1000.0, 3000.0), listOf(w.fromM, w.toM))
+        assertEquals(false, w.marker)
+    }
+
     @Test fun currentClimbFollowsTheKaroosDistanceToTop() {
         val b = (0 until 30).map { i -> ProfileBlock(i * 100.0, 100.0, if (i in 10..19) 6.0 else 0.0, 100.0) }
         // listed climb holding the top
@@ -202,10 +221,12 @@ class ProfileFrameKeyTest {
     }
 
     @Test fun climbSectionsAndGradeAt() {
-        assertEquals(100.0, climbSectionM(700.0), 0.0)
-        assertEquals(300.0, climbSectionM(2000.0), 0.0)
-        assertEquals(400.0, climbSectionM(2000.0, 200.0), 0.0) // whole blocks
-        assertEquals(200.0, climbSectionM(900.0, 200.0), 0.0)
+        // A moving window is always cut into the configured length, whatever the climb and the slot.
+        for (w in listOf(237, 435, 474)) for (block in listOf(100.0, 200.0)) for (climb in listOf(500.0, 950.0, 3040.0)) {
+            val n = climbSectionCount(w)
+            assertEquals(block, climbSectionM(minOf(climb, n * block), block, n), 0.0)
+        }
+        assertEquals(400.0, climbSectionM(3000.0, 100.0, 8), 0.0) // a long climb drawn whole
         val b = listOf(ProfileBlock(0.0, 100.0, 2.0, 0.0), ProfileBlock(100.0, 100.0, 7.0, 2.0))
         assertEquals(7.0, gradeAt(b, 150.0)!!, 0.0)
         assertNull(gradeAt(b, 250.0))
@@ -214,17 +235,28 @@ class ProfileFrameKeyTest {
     @Test fun climbWindowMovesWithTheRiderAndSectionsStayOnTheRoad() {
         val b = (0 until 60).map { i -> ProfileBlock(i * 100.0, 100.0, 5.0 + (i % 3), 0.0) }
         val climb = ClimbSpan(0.0, 5000.0)
-        val w = climbWindow(b, climb, 2000.0)
-        assertTrue(w.inClimb); assertEquals(1500.0, w.fromM, 0.0); assertEquals(3500.0, w.toM, 0.0)
-        assertEquals(3000.0, climbWindow(b, climb, 4900.0).fromM, 0.0) // never past the top
-        assertEquals(0.0, climbWindow(b, climb, 100.0).fromM, 0.0)     // never before the start
-        val s = climbSections(w, 300.0)
-        assertEquals(listOf(1500.0, 1800.0, 2100.0, 2400.0, 2700.0, 3000.0, 3300.0), s.map { it.startM })
-        assertEquals(200.0, s.last().lengthM, 1e-9) // cut at the window's end
-        assertEquals(6.0, s.first().grade, 1e-9)    // mean of 5, 6 and 7 %
-        // 50 m further: same section limits inside the window
-        val moved = climbSections(climbWindow(b, climb, 2050.0), 300.0)
-        assertEquals(s.drop(1).map { it.startM }, moved.drop(1).map { it.startM })
+        fun window(pos: Double, c: ClimbSpan = climb) = climbWindow(b, c, pos, 100.0, 8)
+        val w = window(2050.0)
+        assertTrue(w.inClimb); assertEquals(2000.0, w.fromM, 0.0); assertEquals(2800.0, w.toM, 0.0)
+        assertEquals(w.fromM, window(2120.0).fromM, 0.0)     // moves by whole sections, once the marker fits
+        assertEquals(2100.0, window(2130.0).fromM, 0.0)
+        assertEquals(4200.0, window(4900.0).fromM, 0.0)      // never past the top
+        assertEquals(0.0, window(10.0).fromM, 0.0)           // never before the start
+        assertEquals(listOf(5.0, 6.0, 7.0), climbSections(window(30.0), 100.0).take(3).map { Math.round(it.grade * 10) / 10.0 })
+        // Climbs that do not start or end on a section: every other section is whole, all along the climb.
+        for (section in listOf(100.0, 200.0)) for (c in listOf(ClimbSpan(1234.0, 3333.0), ClimbSpan(970.0, 1650.0), ClimbSpan(1250.0, 780.0))) {
+            val top = c.startM + c.lengthM
+            var pos = c.startM - 20
+            while (pos <= top) {
+                val win = climbWindow(b, c, pos, section, 8)
+                assertTrue("$pos in $win", maxOf(pos, c.startM) in win.fromM..win.toM)
+                assertTrue(win.fromM >= c.startM && win.toM <= top && win.toM - win.fromM <= 8 * section + 1e-6)
+                for (s in climbSections(win, section))
+                    if (s.startM > c.startM + 1e-6 && s.startM + s.lengthM < top - 1e-6) assertEquals("$pos $c", section, s.lengthM, 1e-6)
+                pos += 10
+            }
+            assertEquals(top, climbWindow(b, c, top, section, 8).toM, 0.0)
+        }
     }
 
     @Test fun elevationAtClampsToTheEnds() {

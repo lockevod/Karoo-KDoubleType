@@ -96,6 +96,12 @@ class CarouselStateTest {
         assertEquals(30_000L, carouselRetryDelayMs(50))
     }
 
+    @Test fun anOrderBeforeTheCarouselIsShownDoesNotBlockTheNextOne() {
+        assertEquals(false, CarouselState.tap(0, 10_000))
+        CarouselState.setCount(0, 3)
+        assertEquals(true, CarouselState.tap(0, 10_100))
+    }
+
     @Test fun reTapWithinGuardIsIgnored() {
         CarouselState.setCount(0, 4)
         org.junit.Assert.assertTrue(CarouselState.tap(0, 10_000))

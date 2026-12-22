@@ -33,7 +33,13 @@
 
         <receiver
             android:name=".datatype.CarouselTapReceiver"
-            android:exported="false" />
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="com.enderthor.kCustomField.CAROUSEL_ONE_NEXT" />
+                <action android:name="com.enderthor.kCustomField.CAROUSEL_TWO_NEXT" />
+            </intent-filter>
+        </receiver>
 
         <!-- Provide Karoo System with information about delivery of your app -->
         <meta-data

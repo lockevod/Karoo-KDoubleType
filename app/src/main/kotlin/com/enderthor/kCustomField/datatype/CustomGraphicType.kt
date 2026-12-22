@@ -1,6 +1,7 @@
 package com.enderthor.kCustomField.datatype
 
 import android.content.Context
+import android.os.SystemClock
 import android.widget.RemoteViews
 import androidx.compose.ui.unit.DpSize
 import androidx.core.content.ContextCompat
@@ -55,6 +56,7 @@ class CustomGraphicType(
     datatype: String,
     val kind: Kind,
     private val navigation: StateFlow<NavigationState?>,
+    private val tracker: RouteTracker? = null,
 ) : DataTypeImpl("kcustomfield", datatype), SinkView {
 
     enum class Kind { POWER, HR, POWER_HR, SPEED, SPEED_DISTANCE, GEARS }
@@ -129,8 +131,12 @@ class CustomGraphicType(
             .map { CouplingSnapshot.EMPTY.copy(state = it.state, percent = it.percent, band = it.band) }
             .distinctUntilChanged()
 
-        val route = if (kind != Kind.SPEED_DISTANCE) flowOf(null) else navigation.map { n ->
-            (n as? NavigationState.NavigatingRoute)?.let { RouteLength(it.routeDistance, it.rejoinDistance != null) }
+        tracker?.start()
+        val route = if (kind != Kind.SPEED_DISTANCE) flowOf(null) else combine(navigation, tracker?.position ?: flowOf(null)) { n, p ->
+            (n as? NavigationState.NavigatingRoute)?.let { r ->
+                val own = p?.takeIf { it.route == r.routeId() }
+                RouteLength(r.routeDistance, r.rejoinDistance != null, own?.ridden, own?.posM, own?.lost == true, own?.atMs ?: 0)
+            }
         }.distinctUntilChanged()
 
         scope.launch {
@@ -243,7 +249,8 @@ class CustomGraphicType(
         }
         // Without a route the Karoo streams 0 remaining, not a missing value.
         val hasRoute = (raw(KarooAction.DISTANCE_REMAIN) ?: 0.0) > 0.0
-        val ridden = routeFraction(routeLength, raw(KarooAction.DISTANCE_REMAIN))
+        // Whole percents: more would redraw on every fix.
+        val percent = routeFraction(routeLength, raw(KarooAction.DISTANCE_REMAIN), SystemClock.elapsedRealtime())?.let { (it * 100 + 0.001f).toInt() }
         val distanceUnit = if (imperial) "mi" else "km"
         val (front, rear) = gearsOf(states[KarooAction.GEAR_RATIO])
         val ratio = gearRatio(front, rear)
@@ -257,7 +264,7 @@ class CustomGraphicType(
             Kind.SPEED -> listOf(speed())
             Kind.SPEED_DISTANCE -> listOf(speed(), GraphicMain(
                 oneDecimal(KarooAction.DISTANCE, shown(KarooAction.DISTANCE)), distanceUnit,
-                listOf(if (hasRoute) ProgressGauge(ridden ?: 0f, ridden?.let { "${(it * 100).toInt()}%" } ?: "--")
+                listOf(if (hasRoute) ProgressGauge((percent ?: 0) / 100f, percent?.let { "$it%" } ?: "--")
                     else ProgressGauge(0f, "LAP ${oneDecimal(KarooAction.DISTANCE_LAP, shown(KarooAction.DISTANCE_LAP))} $distanceUnit")),
             ))
             Kind.GEARS -> listOf(GraphicMain(gearText(front, rear), "",

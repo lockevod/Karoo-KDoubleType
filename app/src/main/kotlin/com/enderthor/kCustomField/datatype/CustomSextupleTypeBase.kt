@@ -242,37 +242,37 @@ abstract class CustomSextupleTypeBase(
                                 primaryField,
                                 headwindFlow,
                                 generalSettings,
-                                isCancelledProvider = { isCancelled.get() }
+                                context = context, isCancelledProvider = { isCancelled.get() }
                             ) else previewFlow()
                             val secondFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                                 secondaryField,
                                 headwindFlow,
                                 generalSettings,
-                                isCancelledProvider = { isCancelled.get() }
+                                context = context, isCancelledProvider = { isCancelled.get() }
                             ) else previewFlow()
                             val thirdFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                                 thirdField,
                                 headwindFlow,
                                 generalSettings,
-                                isCancelledProvider = { isCancelled.get() }
+                                context = context, isCancelledProvider = { isCancelled.get() }
                             ) else previewFlow()
                             val fourthFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                                 fourthField,
                                 headwindFlow,
                                 generalSettings,
-                                isCancelledProvider = { isCancelled.get() }
+                                context = context, isCancelledProvider = { isCancelled.get() }
                             ) else previewFlow()
                             val fifthFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                                 fifthField,
                                 headwindFlow,
                                 generalSettings,
-                                isCancelledProvider = { isCancelled.get() }
+                                context = context, isCancelledProvider = { isCancelled.get() }
                             ) else previewFlow()
                             val sixthFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                                 sixthField,
                                 headwindFlow,
                                 generalSettings,
-                                isCancelledProvider = { isCancelled.get() }
+                                context = context, isCancelledProvider = { isCancelled.get() }
                             ) else previewFlow()
                             val combinedFlow1 = combine(
                                 firstFieldFlow,

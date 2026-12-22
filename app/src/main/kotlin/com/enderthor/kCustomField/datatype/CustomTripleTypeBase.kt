@@ -224,19 +224,19 @@ abstract class CustomTripleTypeBase(
                                 primaryField,
                                 headwindFlow,
                                 generalSettings,
-                                isCancelledProvider = { isCancelled.get() }
+                                context = context, isCancelledProvider = { isCancelled.get() }
                             ) else previewFlow()
                             val secondFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                                 secondaryField,
                                 headwindFlow,
                                 generalSettings,
-                                isCancelledProvider = { isCancelled.get() }
+                                context = context, isCancelledProvider = { isCancelled.get() }
                             ) else previewFlow()
                             val thirdFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                                 tertiaryField,
                                 headwindFlow,
                                 generalSettings,
-                                isCancelledProvider = { isCancelled.get() }
+                                context = context, isCancelledProvider = { isCancelled.get() }
                             ) else previewFlow()
 
                             combine(

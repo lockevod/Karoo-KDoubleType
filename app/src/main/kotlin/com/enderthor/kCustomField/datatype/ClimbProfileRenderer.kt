@@ -15,9 +15,12 @@ import com.enderthor.kCustomField.extensions.slopeZones
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** What a frame shows around the graph. Stats and grade as "number unit"; [strip] = icon resource and text. */
+/** A metric under the graph; [color] = its zone, null when it has none. */
+internal class StripCell(val icon: Int, val text: String, val color: Int?)
+
+/** What a frame shows around the graph. Stats and grade as "number unit". */
 internal class ProfileTexts(
-    val grade: String, val gradeColor: Int?, val stats: List<String>, val strip: List<Pair<Int, String>>, val message: String?,
+    val grade: String, val gradeColor: Int?, val stats: List<String>, val strip: List<StripCell>, val message: String?,
 )
 
 /** Draws the whole climb profile field: header, graph and metric strip. */
@@ -48,7 +51,7 @@ internal class ClimbProfileRenderer : FieldPainter() {
                 drawGraph(color, ink, window, nextStartM, markerDimmed, blockMeters, ContextCompat.getColor(context, R.color.zone7), w, graphH)
             }
             color.restore(); ink.restore()
-            if (layout.stripH > 0) drawStrip(context, ink, texts.strip, w, h - layout.stripH, layout.stripH.toFloat())
+            if (layout.stripH > 0) drawStrip(context, color, ink, texts.strip, w, h - layout.stripH, layout.stripH.toFloat())
         }
     }
 
@@ -78,24 +81,34 @@ internal class ClimbProfileRenderer : FieldPainter() {
         }
     }
 
-    /** Icon and value per cell, one size for all: the largest that fits. */
-    private fun drawStrip(context: Context, ink: Canvas, cells: List<Pair<Int, String>>, w: Float, top: Float, h: Float) {
+    /** Icon and value per cell, on its zone colour if any; one size for all: the largest that fits. */
+    private fun drawStrip(context: Context, color: Canvas, ink: Canvas, cells: List<StripCell>, w: Float, top: Float, h: Float) {
         if (cells.isEmpty()) return
         val cellW = w / cells.size
         // At least 3 digits counted, so 99 -> 100 does not change the size.
-        val em = maxOf(cells.maxOf { em(it.second) }, em("000"))
-        val size = minOf(h * 0.98f, (cellW - h * 0.2f) / (ICON + ICON_GAP + em))
-        val mid = top + h / 2f
+        val em = maxOf(cells.maxOf { em(it.text) }, em("000"))
+        val pills = cells.any { it.color != null }
+        val size = minOf(h * 0.98f, (cellW - if (pills) minOf(h * 0.3f, cellW * 0.12f) else h * 0.2f) / (ICON + ICON_GAP + em))
+        val margin = h * 0.04f
+        val pillTop = top + h * 0.14f // keeps the colour apart from the graph's
+        val mid = if (pills) (pillTop + top + h - margin) / 2f else top + h / 2f
         for ((i, cell) in cells.withIndex()) {
-            val textW = em(cell.second) * size
+            val textW = em(cell.text) * size
             val icon = size * ICON
             val x = cellW * i + (cellW - icon - size * ICON_GAP - textW) / 2f
-            icons.getOrPut(cell.first) { ContextCompat.getDrawable(context, cell.first) }?.apply {
-                setBounds(x.roundToInt(), (mid - icon / 2f).roundToInt(), (x + icon).roundToInt(), (mid + icon / 2f).roundToInt())
-                draw(ink)
+            val c = if (cell.color == null) ink else color
+            val on = cell.color?.let { onColor(it) } ?: Color.BLACK
+            if (cell.color != null) {
+                fill.color = cell.color
+                c.drawRoundRect(cellW * i + margin, pillTop, cellW * (i + 1) - margin, top + h - margin, h * 0.16f, h * 0.16f, fill)
             }
-            write(ink, cell.second, x + icon + size * ICON_GAP, mid, size)
-            if (i > 0) divider(ink, cellW * i, top, h)
+            icons.getOrPut(cell.icon) { ContextCompat.getDrawable(context, cell.icon)?.mutate() }?.apply {
+                setTint(on)
+                setBounds(x.roundToInt(), (mid - icon / 2f).roundToInt(), (x + icon).roundToInt(), (mid + icon / 2f).roundToInt())
+                draw(c)
+            }
+            write(c, cell.text, x + icon + size * ICON_GAP, mid, size, on)
+            if (i > 0 && cell.color == null && cells[i - 1].color == null) divider(ink, cellW * i, top, h)
         }
     }
 
@@ -113,7 +126,8 @@ internal class ClimbProfileRenderer : FieldPainter() {
         }
         val eRange = (maxE - minE).coerceAtLeast(1.0)
         // The relief takes nearly the whole height: a band under it for the grade labels left the ramps flat.
-        val labelSize = minOf(h * 0.6f, w * 0.1f)
+        val count = climbSectionCount(w.toInt())
+        val labelSize = minOf(h * 0.6f, w / count * 0.73f) // two digits and their margins
         val labelH = labelSize * 0.82f // digits and their margins
         val foot = if (window.inClimb) h * 0.05f else 0f
         val drawH = h * 0.96f - foot
@@ -141,15 +155,22 @@ internal class ClimbProfileRenderer : FieldPainter() {
         }
 
         // On a climb, sections with room for their grade; on the whole route, blocks merged to at least ~4 px.
-        val sections = if (window.inClimb) climbSections(window, climbSectionM(span, blockMeters.toDouble()))
+        val sectionM = climbSectionM(span, blockMeters.toDouble(), count)
+        val sections = if (window.inClimb) climbSections(window, sectionM)
             else mergeBlocks(window.blocks, span * 4.0 / w)
+        // Not the usual length (a long climb drawn whole): say it, in the sky over its foot.
+        val lengthText = if (window.inClimb && sectionM > blockMeters) "${sectionM.roundToInt()} m" else null
+        val lengthSize = labelSize * 0.65f
+        val lengthEnd = if (lengthText == null) 0f else w * 0.03f + em(lengthText) * lengthSize
+        if (lengthText != null) write(ink, lengthText, w * 0.015f, lengthSize * 0.5f, lengthSize)
+        val ridden = window.ridden ?: listOf(window.fromM to pos)
         for (s in sections) {
             val end = s.startM + s.lengthM
             val color = getZone(slopeZones, s.grade)?.let { zoneColors[it.ordinal] } ?: fallback
             // Ridden part: on a climb its own colour faded, on the whole route grey.
-            area(s.startM, minOf(end, pos), if (window.inClimb) (color and 0x00FFFFFF) or 0x66000000 else DONE)
+            for ((a, b, done) in splitRidden(s.startM, end, ridden))
+                area(a, b, if (!done) color else if (window.inClimb) (color and 0x00FFFFFF) or 0x66000000 else DONE)
             val from = maxOf(s.startM, pos)
-            area(from, end, color)
             if (!window.inClimb) continue
             val half = w * 0.004f
             if (s.startM > window.fromM) c.drawRect(xOf(s.startM) - half, 0f, xOf(s.startM) + half, h, erase)
@@ -158,14 +179,20 @@ internal class ClimbProfileRenderer : FieldPainter() {
             // is left of the section, dropped when it does not fit there clear of the marker line. Inside the
             // colour, or over the road where the profile is still too low for it.
             val label = s.grade.roundToInt().toString()
-            val labelW = em(label) * labelSize
-            if (labelW <= xOf(end) - xOf(from) - labelSize * (if (from == pos) 0.4f else 0.15f)) {
+            val room = xOf(end) - xOf(from) - labelSize * (if (from == pos) 0.4f else 0.15f)
+            // A little smaller rather than missing ("-11"): a dip has the colour of a ramp, only its sign tells them apart.
+            val size = if (from == pos) labelSize else labelSize * (room / (em(label) * labelSize)).coerceIn(0.7f, 1f)
+            val labelW = em(label) * size
+            if (labelW <= room + 0.01f) {
                 val x = (xOf(from) + xOf(end) - labelW) / 2f
                 val road = (0..4).map { yOf(window.fromM + (x + labelW * it / 4f) / w * span) }
                 val area = h - road.max()
                 val sky = road.min()
-                if (area >= labelH || area >= sky) write(c, label, x, h - labelSize * 0.42f, labelSize, onColor(color))
-                else write(ink, label, x, (sky - labelSize * 0.46f).coerceAtLeast(labelSize * 0.38f), labelSize)
+                if (area >= labelH || area >= sky) write(c, label, x, h - labelSize * 0.42f, size, onColor(color))
+                else {
+                    val y = (sky - labelSize * 0.46f).coerceAtLeast(labelSize * 0.38f)
+                    if (x > lengthEnd || y - size * 0.38f > lengthSize) write(ink, label, x, y, size)
+                }
             }
         }
         path.rewind()
@@ -181,6 +208,7 @@ internal class ClimbProfileRenderer : FieldPainter() {
             stroke.pathEffect = null
         }
 
+        if (!window.marker) return
         val alpha = if (markerDimmed) 128 else 255
         val mx = xOf(pos)
         val r = minOf(h * 0.08f + 3f, w * 0.025f)

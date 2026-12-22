@@ -106,6 +106,10 @@ object Diag {
         emit("CLIMBPROFILE $l")
     }
 
+    fun climbProfileEvent(line: () -> String) {
+        if (on) emit("CLIMBPROFILE ${line()}")
+    }
+
     /** Toques y cambios de vista del carrusel (solo eventos, nunca por frame). */
     fun carousel(line: () -> String) {
         if (on) emit("CAROUSEL ${line()}")

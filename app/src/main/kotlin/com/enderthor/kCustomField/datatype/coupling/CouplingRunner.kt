@@ -94,16 +94,16 @@ internal class RetryBackoff {
  * Only emissions for which [isData] holds reset the backoff (a missing sensor re-seeds "no value").
  */
 @OptIn(FlowPreview::class)
-private fun <T> Flow<T>.retrying(what: String, timeoutMs: Long? = null, isData: (T) -> Boolean = { true }): Flow<T> {
+internal fun <T> Flow<T>.retrying(what: String, timeoutMs: Long? = null, tag: String = "COUPLING", isData: (T) -> Boolean = { true }): Flow<T> {
     val backoff = RetryBackoff()
     val source = if (timeoutMs == null) this else timeout(timeoutMs.milliseconds)
     return source.onEach { if (isData(it)) backoff.onEmit() }.retryWhen { cause, attempt ->
         val timedOut = cause is TimeoutCancellationException
         if (!timedOut && cause is CancellationException) return@retryWhen false
-        if (!timedOut) Timber.w("COUPLING $what stream ended ($cause), retry $attempt")
+        if (!timedOut) Timber.w("$tag $what stream ended ($cause), retry $attempt")
         delay(backoff.nextDelayMs(timedOut))
         true
-    }.catch { e -> Timber.e(e, "COUPLING $what stream stopped") }
+    }.catch { e -> Timber.e(e, "$tag $what stream stopped") }
 }
 
 /**

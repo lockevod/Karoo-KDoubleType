@@ -15,6 +15,12 @@ class ClimbProfileSettingsTest {
     }
 
     @Test
+    fun `strip is coloured unless switched off`() {
+        assertEquals(true, jsonWithUnknownKeys.decodeFromString<ClimbProfileSettings>("""{"index":0}""").stripZones)
+        assertEquals(false, padClimbProfileSettings(listOf(ClimbProfileSettings(0, stripZones = false)))[0].stripZones)
+    }
+
+    @Test
     fun `strip round trips by name`() {
         val s = ClimbProfileSettings(strip = listOf("SPEED", "HR", "CADENCE"))
         val back = jsonWithUnknownKeys.decodeFromString<ClimbProfileSettings>(kotlinx.serialization.json.Json.encodeToString(ClimbProfileSettings.serializer(), s))

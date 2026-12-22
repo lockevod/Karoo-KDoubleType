@@ -272,7 +272,7 @@ abstract class CustomRollingTypeBase(
                             primaryField,
                             headwindFlow,
                             generalSetting,
-                            isCancelledProvider = { isCancelled.get() }
+                            context = context, isCancelledProvider = { isCancelled.get() }
                         ) else previewFlow()
                         // Un campo que no puede llegar a mostrarse no se suscribe: solo abría un
                         // consumer Binder invisible cuyas emisiones, al no haber dedup aquí,
@@ -291,7 +291,7 @@ abstract class CustomRollingTypeBase(
                                 secondaryField,
                                 headwindFlow,
                                 generalSetting,
-                                isCancelledProvider = { isCancelled.get() }
+                                context = context, isCancelledProvider = { isCancelled.get() }
                             )
                         }
                         val thirdFieldFlow = when {
@@ -301,7 +301,7 @@ abstract class CustomRollingTypeBase(
                                 thirdField,
                                 headwindFlow,
                                 generalSetting,
-                                isCancelledProvider = { isCancelled.get() }
+                                context = context, isCancelledProvider = { isCancelled.get() }
                             )
                         }
 

@@ -434,7 +434,8 @@ data class ClimbProfileSettings(
     val blockMeters: Int = 100,
     // KarooAction enum names as strings: an unknown/renamed name must not fail the whole decode
     val strip: List<String> = DEFAULT_CLIMB_STRIP,
-    val showRouteOffClimb: Boolean = true
+    val showRouteOffClimb: Boolean = true,
+    val stripZones: Boolean = true,
 )
 
 val DEFAULT_CLIMB_STRIP = listOf("POWER3s", "HR", "CADENCE")

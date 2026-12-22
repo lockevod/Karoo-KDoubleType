@@ -65,6 +65,26 @@ class GraphicDataTest {
         assertNull(routeFraction(r.copy(rejoining = true), 38_000.0))
     }
 
+    @Test fun `route fraction from GPS does not count what was skipped nor jump without GPS`() {
+        val r = RouteLength(20_000.0, false, ridden = listOf(0.0 to 2_000.0), posM = 18_000.0, atMs = 1_000)
+        assertEquals(0.5f, routeFraction(r, 2_000.0, 2_000)!!, 1e-6f)
+        assertEquals(0.5f, routeFraction(r, 2_000.0, 60_000)!!, 1e-6f) // stale: what the Karoo says is left
+        assertEquals(0.8f, routeFraction(r, 500.0, 60_000)!!, 1e-6f)
+        assertEquals(0.5f, routeFraction(r.copy(rejoining = true), 500.0, 60_000)!!, 1e-6f) // held
+        assertEquals(0f, routeFraction(RouteLength(20_000.0, false, emptyList(), null), 10_000.0)!!, 0f) // loaded at km 10
+        assertNull(routeFraction(r, 0.0, 2_000))
+    }
+
+    @Test fun `road already ridden is not left`() {
+        // A 40 km loop joined at km 12, back at its start and then home.
+        fun at(pos: Double, ridden: List<Pair<Double, Double>>) = routeFraction(RouteLength(40_000.0, false, ridden, pos), 1.0)!!
+        assertEquals(1f, at(40_000.0, listOf(12_000.0 to 40_000.0)), 1e-6f)
+        assertEquals(0.7f, at(0.0, listOf(12_000.0 to 40_000.0)), 1e-6f)
+        assertEquals(1f, at(12_000.0, listOf(0.0 to 40_000.0)), 1e-6f)
+        // Another lap of a loop already ridden.
+        assertEquals(1f, at(500.0, listOf(0.0 to 40_000.0)), 1e-6f)
+    }
+
     @Test fun `route cells are replaced without a route, never duplicated`() {
         val avg = KarooAction.AVERAGE_SPEED
         assertEquals(listOf(avg, KarooAction.MAX_SPEED, KarooAction.SPEED_LAP),
