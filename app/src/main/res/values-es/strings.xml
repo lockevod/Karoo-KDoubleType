@@ -213,8 +213,8 @@
     <string name="send_log_failed">No enviado (%1$s). Revisa la conexión con la app Companion y vuelve a intentarlo.</string>
     <string name="update_check_title">Actualizaciones</string>
     <string name="update_check_question">¿Avisar cuando haya una versión nueva de KDouble? Al arrancar el Karoo, nunca durante una salida y como mucho una vez cada 3 días.</string>
-    <string name="update_available_title">Actualización de KDouble disponible</string>
-    <string name="update_available_message">v%1$s disponible: actualízala desde las extensiones del Karoo</string>
+    <string name="update_available_title">Actualización de KDouble</string>
+    <string name="update_available_message">v%1$s: actualiza en Extensiones</string>
     <string name="action_carousel1_next">Carrusel 1: vista siguiente</string>
     <string name="action_carousel2_next">Carrusel 2: vista siguiente</string>
 </resources>

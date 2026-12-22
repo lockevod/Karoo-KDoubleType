@@ -227,8 +227,8 @@
     <string name="send_log_failed">Not sent (%1$s). Check the connection with the Companion app and try again.</string>
     <string name="update_check_title">Updates</string>
     <string name="update_check_question">Tell me when there is a new KDouble version? After the Karoo starts, never during a ride, and at most once every 3 days.</string>
-    <string name="update_available_title">KDouble update available</string>
-    <string name="update_available_message">v%1$s is available: update it from the Karoo\'s extensions</string>
+    <string name="update_available_title">KDouble update</string>
+    <string name="update_available_message">v%1$s: update it in Extensions</string>
     <string name="action_carousel1_next">Carousel 1: next view</string>
     <string name="action_carousel2_next">Carousel 2: next view</string>
 </resources>
