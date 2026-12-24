@@ -380,12 +380,15 @@ fun elevationAt(blocks: List<ProfileBlock>, d: Double): Double {
     return b.elevStartM + b.grade * (d - b.startM).coerceIn(0.0, b.lengthM) / 100.0
 }
 
-/** The field's bitmap in pixels: header row, graph, and metric strip (0 when the slot is small). */
-data class ClimbLayout(val width: Int, val height: Int, val headerH: Int, val stripH: Int)
+/**
+ * The field's bitmap in pixels: header row, graph, and metric strip (0 when the slot is small). [radarW]: left edge
+ * that the Karoo's radar lane covers.
+ */
+data class ClimbLayout(val width: Int, val height: Int, val headerH: Int, val stripH: Int, val radarW: Int)
 
 fun climbLayout(slotW: Int, slotH: Int): ClimbLayout {
     val scale = bitmapScale(slotW, slotH)
     val strip = if (slotH < 140) 0.0 else (slotH * 0.25).coerceAtMost(90.0)
     val header = ((slotH - strip) * (if (strip == 0.0) 0.46 else 0.36)).coerceAtMost(90.0)
-    return ClimbLayout((slotW * scale).toInt(), (slotH * scale).toInt(), (header * scale).roundToInt(), (strip * scale).roundToInt())
+    return ClimbLayout((slotW * scale).toInt(), (slotH * scale).toInt(), (header * scale).roundToInt(), (strip * scale).roundToInt(), (radarPx(slotW) * scale).roundToInt())
 }

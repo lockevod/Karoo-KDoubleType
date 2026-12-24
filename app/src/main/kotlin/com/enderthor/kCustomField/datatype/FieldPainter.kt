@@ -30,6 +30,12 @@ private const val MAX_BITMAP_PIXELS = 120_000.0
 fun bitmapScale(slotW: Int, slotH: Int): Double =
     minOf(1.0, kotlin.math.sqrt(MAX_BITMAP_PIXELS / (slotW.toDouble() * slotH).coerceAtLeast(1.0)))
 
+/**
+ * Slot pixels on the left that the Karoo's radar lane covers: 20 dp (37.5 px) from the screen's edge, where the
+ * field starts 3 px in. Only full width: a narrower slot may be on the right, and nothing tells which.
+ */
+fun radarPx(slotW: Int): Int = if (slotW > 400) 36 else 0
+
 /** [color]: the same in both themes. [ink]: alpha only, tinted by the host with the day/night text colour. */
 internal class FieldBitmaps(val color: Bitmap, val ink: Bitmap)
 

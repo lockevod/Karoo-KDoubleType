@@ -276,5 +276,9 @@ class ProfileFrameKeyTest {
         }
         assertEquals(474, climbLayout(474, 191).width) // the common slot is not scaled
         assertEquals(0, climbLayout(0, 0).height)
+        assertEquals(36, climbLayout(474, 191).radarW) // full width: clear of the radar lane
+        assertEquals(0, climbLayout(236, 191).radarW)
+        val tall = climbLayout(474, 700)
+        assertEquals(36f / 474, tall.radarW.toFloat() / tall.width, 0.003f) // scaled with the bitmap
     }
 }

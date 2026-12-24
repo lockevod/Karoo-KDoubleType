@@ -41,7 +41,7 @@ internal class ClimbProfileRenderer : FieldPainter() {
         val top = layout.headerH.toFloat()
         val graphH = h - top - layout.stripH
         return paint(layout.width, layout.height) { color, ink ->
-            drawHeader(color, ink, texts, w, top)
+            drawHeader(color, ink, texts, layout.radarW.toFloat(), w, top)
             for (c in listOf(color, ink)) { c.save(); c.translate(0f, top); c.clipRect(0f, 0f, w, graphH) }
             if (texts.message != null) {
                 val em = em(texts.message)
@@ -55,21 +55,22 @@ internal class ClimbProfileRenderer : FieldPainter() {
         }
     }
 
-    /** Grade on its colour, then distance and climbing left, all at the largest size that fits the row. */
-    private fun drawHeader(color: Canvas, ink: Canvas, t: ProfileTexts, w: Float, h: Float) {
+    /** From [left]: grade on its colour, then distance and climbing left, all at the largest size that fits the row. */
+    private fun drawHeader(color: Canvas, ink: Canvas, t: ProfileTexts, left: Float, w: Float, h: Float) {
         if (h <= 0f) return
         val items = listOf(t.grade) + t.stats
         val mid = h / 2f
         // Widths in ems. The grade counts as at least "10.0 %" so the size does not jump around 10 %.
         val ems = items.mapIndexed { i, s -> maxOf(value(null, s, 0f, 0f, 100f), if (i == 0) value(null, "10.0 %", 0f, 0f, 100f) else 0f) / 100f }
-        val size = minOf(h * 0.98f, (w - h * 0.1f) / (ems.sum() + PILL_PAD * 2 + STAT_GAP * t.stats.size))
+        val size = minOf(h * 0.98f, (w - left - h * 0.1f) / (ems.sum() + PILL_PAD * 2 + STAT_GAP * t.stats.size))
         val inset = h * 0.05f
         val gradeW = value(null, t.grade, 0f, 0f, size)
-        val pillEnd = inset + (ems[0] + PILL_PAD * 2) * size
-        val gradeX = inset + (pillEnd - inset - gradeW) / 2f
+        val pillStart = left + inset
+        val pillEnd = pillStart + (ems[0] + PILL_PAD * 2) * size
+        val gradeX = pillStart + (pillEnd - pillStart - gradeW) / 2f
         if (t.gradeColor != null) {
             fill.color = t.gradeColor
-            color.drawRoundRect(inset, inset, pillEnd, h - inset, h * 0.16f, h * 0.16f, fill)
+            color.drawRoundRect(pillStart, inset, pillEnd, h - inset, h * 0.16f, h * 0.16f, fill)
             value(color, t.grade, gradeX, mid, size, onColor(t.gradeColor))
         } else value(ink, t.grade, gradeX, mid, size)
         if (t.stats.isEmpty()) return

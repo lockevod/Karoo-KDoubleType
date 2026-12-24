@@ -120,13 +120,16 @@ internal class GraphicRenderer : FieldPainter() {
         val scale = bitmapScale(slotW, slotH)
         val bw = (slotW * scale).toInt()
         val bh = (slotH * scale).toInt()
-        val w = bw.toFloat()
+        val left = (radarPx(slotW) * scale).toFloat()
+        val w = bw - left
         val h = bh.toFloat()
         return paint(bw, bh) { c, ink ->
+            c.translate(left, 0f)
+            ink.translate(left, 0f)
             val cellsH = if (f.cells.isEmpty()) 0f else h * 0.35f
             val top = h - cellsH
             if (f.mains.size == 1) {
-                if (isWideLow(w, h)) drawBeside(c, ink, f.mains[0], w, top) else drawStacked(c, ink, f.mains[0], 0f, w, top)
+                if (isWideLow(bw.toFloat(), h)) drawBeside(c, ink, f.mains[0], w, top) else drawStacked(c, ink, f.mains[0], 0f, w, top)
             } else {
                 val half = w / f.mains.size
                 // Half a half-width slot: a unit would be 0.5 mm tall, its room goes to the digits.
