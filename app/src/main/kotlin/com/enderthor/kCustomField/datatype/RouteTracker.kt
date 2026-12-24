@@ -42,7 +42,10 @@ fun NavigationState.NavigatingRoute.routeId() = RouteId(routePolyline, reversed,
 data class RoutePosition(
     val route: RouteId, val posM: Double?, val onLine: Boolean, val lost: Boolean, val ridden: List<Pair<Double, Double>>, val atMs: Long,
     val joinM: Double? = null,
-)
+) {
+    /** What the profile draws as ridden: judged from this same GPS position, or from where the way back leads if that is before. */
+    fun drawnRidden(): List<Pair<Double, Double>>? = posM?.let { leftBehind(ridden, minOf(it, joinM ?: it)) }
+}
 
 @Serializable
 private data class SavedRoute(val route: Int, val atMs: Long, val progress: SavedProgress)

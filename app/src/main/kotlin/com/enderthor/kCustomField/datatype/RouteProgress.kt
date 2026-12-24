@@ -289,6 +289,14 @@ class RouteProgress(private val path: RoutePath, private var baseOdoM: Double = 
     }
 }
 
+/** For drawing only: [ridden] with the skipped parts that ended [LEFT_BEHIND_M] or more before [posM] filled in. */
+fun leftBehind(ridden: List<Pair<Double, Double>>, posM: Double): List<Pair<Double, Double>> {
+    val i = ridden.indexOfLast { it.first <= posM - LEFT_BEHIND_M }
+    return if (i < 0) ridden else listOf(0.0 to ridden[i].second) + ridden.drop(i + 1)
+}
+
+private const val LEFT_BEHIND_M = 1000.0
+
 /** [fromM]..[toM] cut at the edges of [ridden]: (from, to, was it ridden). */
 fun splitRidden(fromM: Double, toM: Double, ridden: List<Pair<Double, Double>>): List<Triple<Double, Double, Boolean>> {
     val out = ArrayList<Triple<Double, Double, Boolean>>()

@@ -12,7 +12,7 @@ data class ProfileWindow(
     val toM: Double,
     val posM: Double,
     val inClimb: Boolean,
-    /** Ridden stretches; null = everything behind [posM]. */
+    /** Stretches drawn as ridden; null = everything behind [posM]. */
     val ridden: List<Pair<Double, Double>>? = null,
     /** false = the rider's place is not known: no marker. */
     val marker: Boolean = true,

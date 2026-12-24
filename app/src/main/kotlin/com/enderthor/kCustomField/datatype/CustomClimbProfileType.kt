@@ -329,7 +329,7 @@ class CustomClimbProfileType(
                 cfg.settings.showRouteOffClimb ->
                     profileWindow(route.blocks, emptyList(), floor(pos / bm) * bm, route.routeDistance, true)
                 else -> null
-            }?.copy(ridden = ofRoute?.ridden?.takeIf { gpsPos != null })
+            }?.copy(ridden = ofRoute?.drawnRidden())
             val next = nextBlock(route.blocks, pos, if (inClimb && window != null) window.toM else Double.MAX_VALUE)
             // A climb the Karoo did not flag has no "to the top" streams: compute them from the profile.
             val top = climb?.let { it.startM + it.lengthM }

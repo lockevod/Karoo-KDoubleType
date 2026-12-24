@@ -248,6 +248,26 @@ class RouteProgressTest {
         assertTrue(r.ridden.isEmpty())
     }
 
+    @Test fun aSkippedPartCountsAsDoneOnceLeftOneKilometreBehind() {
+        val ridden = listOf(0.0 to 11254.0, 13458.0 to 18640.0, 20412.0 to 20677.0, 21335.0 to 21884.0)
+        val justSkipped = listOf(0.0 to 11254.0, 13458.0 to 14400.0)
+        assertEquals(justSkipped, leftBehind(justSkipped, 14400.0))
+        assertEquals(listOf(0.0 to 14458.0), leftBehind(listOf(0.0 to 11254.0, 13458.0 to 14458.0), 14458.0))
+        assertEquals(listOf(0.0 to 20677.0, 21335.0 to 21884.0), leftBehind(ridden, 21884.0))
+        assertEquals(ridden, leftBehind(ridden, 11300.0)) // turned back to ride it
+        assertEquals(listOf(0.0 to 9500.0), leftBehind(listOf(8000.0 to 9500.0), 9500.0)) // joined further on
+        assertEquals(emptyList<Pair<Double, Double>>(), leftBehind(emptyList(), 39000.0)) // on the way to the start of a loop
+    }
+
+    @Test fun ledBackToASkippedPartItsColoursReturn() {
+        val ridden = listOf(0.0 to 11254.0, 13458.0 to 14500.0)
+        val at = RoutePosition(RouteId("", false, 22700.0), 14500.0, false, true, ridden, 0L)
+        assertEquals(listOf(0.0 to 14500.0), at.drawnRidden())
+        assertEquals(ridden, at.copy(joinM = 11254.0).drawnRidden())
+        assertEquals(listOf(0.0 to 14500.0), at.copy(joinM = 15000.0).drawnRidden())
+        assertNull(at.copy(posM = null).drawnRidden())
+    }
+
     @Test fun splitsAtTheEdgesOfWhatWasRidden() {
         assertEquals(
             listOf(Triple(0.0, 10.0, true), Triple(10.0, 80.0, false), Triple(80.0, 90.0, true), Triple(90.0, 100.0, false)),
