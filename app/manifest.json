@@ -8,5 +8,12 @@
   "developer": "github.com/lockevod",
   "description": "This extension for Karoo adds custom data fields: double, triple and sextuple fields (HR, power, etc.) with vertical and horizontal layouts, rolling fields, a carousel that shows your fields one at a time, a graphical climb profile, graphical power, heart rate, speed and gears fields, a Coupling metric (heart rate vs power), smart climb field, W prime, FTP and a bell option",
   "releaseNotes": "New: Carousel, Climb profile and large graphical fields, Lap Speed, Lap Distance and Coupling metrics, Special settings tab. Update notices. Flight Attendant fixes.",
+  "screenshotUrls": [
+    "https://raw.githubusercontent.com/lockevod/Karoo-KDoubleType/main/docs/images/climb-profile.png",
+    "https://raw.githubusercontent.com/lockevod/Karoo-KDoubleType/main/docs/images/route-profile.png",
+    "https://raw.githubusercontent.com/lockevod/Karoo-KDoubleType/main/docs/images/power.png",
+    "https://raw.githubusercontent.com/lockevod/Karoo-KDoubleType/main/docs/images/heart-rate.png",
+    "https://raw.githubusercontent.com/lockevod/Karoo-KDoubleType/main/docs/images/data-page.png"
+  ],
   "tags": ["entertainment","health","performance"]
 }

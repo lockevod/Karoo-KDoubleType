@@ -2,6 +2,25 @@
 
 KDoubleType allows you to use custom fields with double types (HR, Power, etc.), plus a carousel that shows your fields one at a time, a graphical climb profile, graphical power, heart-rate, speed and gears fields, and a Coupling metric.
 
+<table>
+  <tr>
+    <td><img src="docs/images/climb-profile.png" width="160" alt="Climb profile field on a climb, with the grade of each section"></td>
+    <td><img src="docs/images/route-profile.png" width="160" alt="Climb profile field showing the whole route"></td>
+    <td><img src="docs/images/power.png" width="160" alt="Graphic power field with zone and W prime"></td>
+    <td><img src="docs/images/heart-rate.png" width="160" alt="Graphic heart rate field with zone and Coupling"></td>
+    <td><img src="docs/images/data-page.png" width="160" alt="Data page with Double fields"></td>
+  </tr>
+  <tr>
+    <td align="center">Climb profile</td>
+    <td align="center">Whole route</td>
+    <td align="center">Power</td>
+    <td align="center">Heart rate</td>
+    <td align="center">Double fields</td>
+  </tr>
+</table>
+
+<sub>Recorded on a Karoo 3 with a replayed ride. The left/right balance values are examples.</sub>
+
 ## Requirements
 - Karoo (tested on latest firmware) with version 1.527 or later
 - Tested with Karoo 2 and Karoo 3 in both metric and imperial configurations
@@ -43,6 +62,9 @@ KDoubleType allows you to use custom fields with double types (HR, Power, etc.),
 - **Sextuple fields**: show six metrics simultaneously in a compact 2×3 grid. Best used in a full-width or large slot. Up to 3 independent sextuple fields available. ⚠️ Avoid using more than one sextuple field simultaneously in the same profile on low-resource devices.
 - **Smart Climb field**: designed for the Karoo map page (1×2 large space). Displays 4 configurable metrics plus a smart center panel that shows a *start-of-climb* metric by default and automatically switches to an *on-climb* metric (e.g. distance-to-top) when a climb is detected. The field respects the reduced slot size inside the Karoo climber screen.
 - **Climb profile field**: a graphic of the elevation ahead, coloured by grade like the Grade field. On a climb it shows that climb (the Karoo's climbs, plus any stretch of at least 500 m averaging about 5 % or more that the Karoo does not flag); off a climb it shows the whole route with the part you have ridden in grey (optional). If you take a shortcut or join the route further on, the part you skipped keeps its colours until you are 1 km past it, and then turns grey too. On a climb the graph moves with you and is cut into sections of a fixed length, each with its average grade: 8 of them in a full-width slot, about 700 m ahead with 100 m sections or 1.4 km with 200 m. Only when you have left the route and a long climb ahead is drawn whole are they longer, and then their length is written in the corner. Below the graphic is a strip of 3 metrics you choose. It needs a route loaded on the Karoo (it shows "No route" otherwise), and the strip is hidden when the slot is too small. It also works inside a Carousel.
+
+  <img src="docs/images/climb-profile-steep.png" width="240" alt="Climb profile on a 10 % ramp: the part already ridden is faded">
+
 - **Carousel field**: one slot that swaps between up to 4 of the fields you have already configured (Double, Triple, Rolling, Sextuple, Smart Climb, Climb profile, graphic fields), so you can fit more data on the map page. Tap anywhere on the field to show the next view. Optionally it advances by itself every 5–30 s, and the first view can stay 3× longer than the others. Bell and other carousels can't be added.
 - **Graphic fields**: large fields made to be read while riding, each with three secondary metrics you pick in the Special tab. Smaller slots show fewer so everything stays readable: two in half-width and low slots, none in a low slot for the two fields with a pair of values. They also work inside a Carousel.
   - **Power** and **Heart rate**: the value and its zone bar (Power also shows W′). **Power + HR** puts both side by side.
