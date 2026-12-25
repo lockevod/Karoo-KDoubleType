@@ -26,6 +26,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 import com.enderthor.kCustomField.BuildConfig
 import com.enderthor.kCustomField.datatype.BellActionDataType
+import com.enderthor.kCustomField.datatype.CustomCarouselType
 import com.enderthor.kCustomField.datatype.CustomClimbProfileType
 import com.enderthor.kCustomField.datatype.CustomClimbType
 import com.enderthor.kCustomField.datatype.CustomGraphicType
@@ -36,6 +37,7 @@ import com.enderthor.kCustomField.datatype.CustomRollingType
 import com.enderthor.kCustomField.datatype.CarouselTapReceiver
 import com.enderthor.kCustomField.datatype.RouteTracker
 import com.enderthor.kCustomField.datatype.carouselForAction
+import com.enderthor.kCustomField.datatype.SinkView
 import com.enderthor.kCustomField.datatype.coupling.CouplingRunner
 import com.enderthor.kCustomField.manager.LogUploader
 import com.enderthor.kCustomField.manager.UpdateChecker
@@ -96,7 +98,13 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
             CustomGraphicType(karooSystem, "power-one", CustomGraphicType.Kind.POWER, navigationState),
             CustomGraphicType(karooSystem, "hr-one", CustomGraphicType.Kind.HR, navigationState),
             CustomGraphicType(karooSystem, "powerhr-one", CustomGraphicType.Kind.POWER_HR, navigationState),
+            CustomGraphicType(karooSystem, "speed-one", CustomGraphicType.Kind.SPEED, navigationState),
+            CustomGraphicType(karooSystem, "speeddistance-one", CustomGraphicType.Kind.SPEED_DISTANCE, navigationState, routeTracker),
+            CustomGraphicType(karooSystem, "gears-one", CustomGraphicType.Kind.GEARS, navigationState),
             BellActionDataType( "custom-bell"),
+            // Children are looked up lazily (on view start), so referencing `types` here is safe.
+            CustomCarouselType(0, "carousel-one") { id -> types.firstOrNull { it.typeId == id } as? SinkView },
+            CustomCarouselType(1, "carousel-two") { id -> types.firstOrNull { it.typeId == id } as? SinkView },
         )
     }
 
