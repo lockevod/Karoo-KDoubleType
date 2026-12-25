@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Carousel wrapper, built without Glance: a Glance child nested in a Glance tree made the host's
+     RemoteViews.apply hit the wrong view ("FrameLayout doesn't have method setImageResource") and drop the field. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <FrameLayout
+        android:id="@+id/carousel_content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Transparent full-field tap layer on top of the child -->
+    <FrameLayout
+        android:id="@+id/carousel_tap"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+</FrameLayout>

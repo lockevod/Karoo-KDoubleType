@@ -71,7 +71,7 @@ abstract class CustomDoubleTypeBase(
     private val karooSystem: KarooSystemService,
     datatype: String,
     private val globalIndex: Int
-) : DataTypeImpl("kcustomfield", datatype) {
+) : DataTypeImpl("kcustomfield", datatype), SinkView {
 
 
     private val glance = GlanceRemoteViews()
@@ -110,8 +110,11 @@ abstract class CustomDoubleTypeBase(
     }.flowOn(Dispatchers.IO)
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-    override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) {
-        Timber.d("DOUBLE StartView: field $extension index $globalIndex field $dataTypeId config: $config emitter: $emitter")
+    override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) =
+        startInto(context, config, EmitterSink(emitter))
+
+    override fun startInto(context: Context, config: ViewConfig, sink: ViewSink) {
+        Timber.d("DOUBLE StartView: field $extension index $globalIndex field $dataTypeId config: $config emitter: $sink")
         Timber.d("VIEWCONFIG [DOUBLE/$dataTypeId]: viewSize=${config.viewSize} gridSize=${config.gridSize} textSize=${config.textSize} effectiveFieldSize=${getEffectiveFieldSize(config.gridSize.second, config.textSize)}")
 
         val scopeJob = Job()
@@ -135,7 +138,7 @@ abstract class CustomDoubleTypeBase(
         // congelaba la vista nueva el resto de la ruta, con todos sus streams vivos.
         val isCancelled = AtomicBoolean(false)
         val diagKey = Diag.viewKey("DOUBLE", globalIndex, config.preview)
-        val pacer = ViewPacer()
+        val pacer = sink.newPacer()
         Diag.fieldStart(diagKey, "grid=${config.gridSize} text=${config.textSize}")
         ViewState.setCancelled(false)
         val effectiveFieldSize = getEffectiveFieldSize(config.gridSize.second, config.textSize)
@@ -163,8 +166,8 @@ abstract class CustomDoubleTypeBase(
 
 
         val configjob = scope.launch {
-            emitter.onNext(UpdateGraphicConfig(showHeader = false))
-            emitter.onNext(ShowCustomStreamState(message = "", color = null))
+            sink.onNext(UpdateGraphicConfig(showHeader = false))
+            sink.onNext(ShowCustomStreamState(message = "", color = null))
             awaitCancellation()
         }
 
@@ -175,7 +178,7 @@ abstract class CustomDoubleTypeBase(
                 Timber.d("DOUBLE Starting view: $extension $globalIndex ")
 
                 try {
-                    if (!config.preview) {
+                    if (!config.preview && sink.standalone) {
                             try {
                                 val initialRemoteViews = withContext(Dispatchers.Main) {
                                     glance.compose(context, DpSize.Unspecified) {
@@ -183,7 +186,7 @@ abstract class CustomDoubleTypeBase(
                                     }.remoteViews
                                 }
                                 withContext(Dispatchers.Main) {
-                                    emitter.updateView(initialRemoteViews); pacer.mark()
+                                    sink.updateView(initialRemoteViews); pacer.mark()
                                 }
 
                             } catch (e: Exception) {
@@ -221,8 +224,8 @@ abstract class CustomDoubleTypeBase(
                                 if (listOf(primaryField, secondaryField).any { it.kaction.name == "HEADWIND" } && generalSettings.isheadwindenabled)
                                     createHeadwindFlow(karooSystem, refreshTime) else flowOf(StreamHeadWindData(0.0, 0.0))
 
-                            val firstFieldFlow = if (!config.preview) karooSystem.getFieldFlow(primaryField, headwindFlow, generalSettings, isCancelledProvider = { isCancelled.get() }) else previewFlow()
-                            val secondFieldFlow = if (!config.preview) karooSystem.getFieldFlow(secondaryField, headwindFlow, generalSettings, isCancelledProvider = { isCancelled.get() }) else previewFlow()
+                            val firstFieldFlow = if (!config.preview) karooSystem.getFieldFlow(primaryField, headwindFlow, generalSettings, context = context, isCancelledProvider = { isCancelled.get() }) else previewFlow()
+                            val secondFieldFlow = if (!config.preview) karooSystem.getFieldFlow(secondaryField, headwindFlow, generalSettings, context = context, isCancelledProvider = { isCancelled.get() }) else previewFlow()
 
                             combine(firstFieldFlow, secondFieldFlow) { firstState, secondState ->
                                 Triple(firstState, secondState, state)
@@ -359,7 +362,7 @@ abstract class CustomDoubleTypeBase(
                                         )
                                     }.remoteViews
                                     pacer.awaitSlot()
-                                    if (!isCancelled.get()) { emitter.updateView(newView); pacer.mark(); Diag.rendered(diagKey) }
+                                    if (!isCancelled.get()) { sink.updateView(newView); pacer.mark(); Diag.rendered(diagKey); pacer.awaitSlot() }
                                 }
                             } catch (e: Exception) {
                                 if (e is CancellationException) {
@@ -425,7 +428,7 @@ abstract class CustomDoubleTypeBase(
             }
         }
 
-        emitter.setCancellable {
+        sink.setCancellable {
             try {
                 Timber.d("CANCEL DOUBLE config.preview=%s", config.preview)
                 if (config.preview) {

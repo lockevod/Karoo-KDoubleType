@@ -9,18 +9,40 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
 
 import io.hammerhead.karooext.KarooSystemService
+import io.hammerhead.karooext.extension.DataTypeImpl
 import io.hammerhead.karooext.extension.KarooExtension
+import io.hammerhead.karooext.models.OnNavigationState
+import com.enderthor.kCustomField.datatype.carouselRetryDelayMs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 import com.enderthor.kCustomField.BuildConfig
 import com.enderthor.kCustomField.datatype.BellActionDataType
+import com.enderthor.kCustomField.datatype.CustomClimbProfileType
 import com.enderthor.kCustomField.datatype.CustomClimbType
+import com.enderthor.kCustomField.datatype.CustomGraphicType
 import com.enderthor.kCustomField.datatype.CustomDoubleType
 import com.enderthor.kCustomField.datatype.CustomSextupleType
 import com.enderthor.kCustomField.datatype.CustomTripleType
 import com.enderthor.kCustomField.datatype.CustomRollingType
+import com.enderthor.kCustomField.datatype.CarouselTapReceiver
+import com.enderthor.kCustomField.datatype.RouteTracker
+import com.enderthor.kCustomField.datatype.carouselForAction
+import com.enderthor.kCustomField.datatype.coupling.CouplingRunner
+import com.enderthor.kCustomField.manager.LogUploader
+import com.enderthor.kCustomField.manager.UpdateChecker
 
 
 import timber.log.Timber
+import java.io.File
 
 // Sin corruptionHandler, un kill del proceso a mitad de un edit{} deja settings.preferences_pb
 // ilegible y DataStore relanza CorruptionException en CADA lectura, para siempre: los catch de
@@ -39,13 +61,20 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
 
     lateinit var karooSystem: KarooSystemService
 
+    // One service-scoped OnNavigationState consumer; views read its latest state (null = no event yet).
+    // A state snapshot fed by a live consumer, not a cached data stream, so the "never shareIn" rule does not apply.
+    private val navigationState = MutableStateFlow<OnNavigationState.NavigationState?>(null)
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val routeTracker by lazy { RouteTracker(karooSystem, navigationState, serviceScope, File(filesDir, "route-progress.json")) }
+
     companion object {
         lateinit var instance: KarooCustomFieldExtension
             private set
     }
 
 
-    override val types by lazy {
+    override val types: List<DataTypeImpl> by lazy {
         listOf(
             CustomDoubleType(karooSystem, "custom-one", 0) ,
             CustomDoubleType(karooSystem, "custom-two", 1) ,
@@ -63,7 +92,11 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
             CustomRollingType(karooSystem,  "rolling-two", 1),
             CustomRollingType(karooSystem,  "rolling-three", 2),
             CustomClimbType(karooSystem,  "climb-one", 0),
-            BellActionDataType( "custom-bell")
+            CustomClimbProfileType(karooSystem, "climbprofile-one", 0, navigationState, routeTracker),
+            CustomGraphicType(karooSystem, "power-one", CustomGraphicType.Kind.POWER, navigationState),
+            CustomGraphicType(karooSystem, "hr-one", CustomGraphicType.Kind.HR, navigationState),
+            CustomGraphicType(karooSystem, "powerhr-one", CustomGraphicType.Kind.POWER_HR, navigationState),
+            BellActionDataType( "custom-bell"),
         )
     }
 
@@ -72,6 +105,20 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
         super.onCreate()
         instance = this
         karooSystem = KarooSystemService(applicationContext)
+        serviceScope.launch {
+            karooSystem.streamNavigationState()
+                .retryWhen { cause, attempt ->
+                    if (cause is CancellationException) return@retryWhen false
+                    Timber.w("CLIMBPROFILE navigation stream ended ($cause), retry $attempt")
+                    delay(carouselRetryDelayMs(attempt))
+                    true
+                }
+                .catch { e -> Timber.e(e, "CLIMBPROFILE navigation stream stopped") }
+                .collect { navigationState.value = it }
+        }
+        CouplingRunner(karooSystem, applicationContext).start(serviceScope)
+        serviceScope.launch { UpdateChecker.run(applicationContext, karooSystem) }
+        serviceScope.launch { LogUploader(karooSystem, applicationContext).run() }
 
         Timber.d("Service KDouble created")
         karooSystem.connect { connected ->
@@ -81,7 +128,11 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
         }
     }
 
+    /** A controller button (AXS...) the rider set to one of our actions. */
+    override fun onBonusAction(actionId: String) = CarouselTapReceiver.next(carouselForAction(actionId), "BUTTON")
+
     override fun onDestroy() {
+        serviceScope.cancel() // awaitClose removes the navigation and coupling consumers
         karooSystem.disconnect()
         super.onDestroy()
     }

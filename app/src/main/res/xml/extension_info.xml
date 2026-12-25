@@ -101,9 +101,33 @@
         icon="@drawable/ic_field"
         typeId="climb-one" />
     <DataType
+        description="@string/climb_profile_description"
+        displayName="@string/climb_profile_one"
+        graphical="true"
+        icon="@drawable/ic_field"
+        typeId="climbprofile-one" />
+    <DataType
         description="@string/custom_bell_description1"
         displayName="@string/custom_bell"
         graphical="true"
         icon="@drawable/ic_field"
         typeId="custom-bell" />
+    <DataType
+        description="@string/power_field_description"
+        displayName="@string/power_field"
+        graphical="true"
+        icon="@drawable/ic_field"
+        typeId="power-one" />
+    <DataType
+        description="@string/hr_field_description"
+        displayName="@string/hr_field"
+        graphical="true"
+        icon="@drawable/ic_field"
+        typeId="hr-one" />
+    <DataType
+        description="@string/powerhr_field_description"
+        displayName="@string/powerhr_field"
+        graphical="true"
+        icon="@drawable/ic_field"
+        typeId="powerhr-one" />
 </ExtensionInfo>

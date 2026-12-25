@@ -1,0 +1,95 @@
+package com.enderthor.kCustomField.datatype
+
+import com.enderthor.kCustomField.datatype.coupling.Band
+import com.enderthor.kCustomField.datatype.coupling.CouplingSnapshot
+import com.enderthor.kCustomField.datatype.coupling.DisplayState
+import io.hammerhead.karooext.models.UserProfile
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GraphicLayoutTest {
+    private val z = listOf(
+        UserProfile.Zone(0, 100), UserProfile.Zone(101, 200), UserProfile.Zone(201, 300), UserProfile.Zone(301, 2000),
+    )
+
+    private fun snap(state: DisplayState, p: Int?, band: Band?) =
+        CouplingSnapshot.EMPTY.copy(state = state, percent = p, band = band)
+
+    @Test fun `marker sits inside its zone segment`() {
+        assertEquals(0.0f, markerFraction(0.0, z)!!, 1e-6f)
+        assertEquals(0.125f, markerFraction(50.0, z)!!, 1e-6f)
+        assertEquals((2 + 0.5f) / 4, markerFraction(250.5, z)!!, 1e-6f)
+    }
+
+    @Test fun `marker clamps at both ends and is absent without value or zones`() {
+        assertEquals(1.0f, markerFraction(5000.0, z)!!, 1e-6f)
+        assertEquals(0.0f, markerFraction(-10.0, z)!!, 1e-6f)
+        assertNull(markerFraction(null, z))
+        assertNull(markerFraction(150.0, emptyList()))
+    }
+
+    @Test fun `value in a gap between zones belongs to the lower zone`() {
+        assertEquals(0, zoneIndexOf(100.5, z))
+        assertEquals(1, zoneIndexOf(101.0, z))
+    }
+
+    @Test fun `coupling text`() {
+        assertEquals("+3%", couplingText(snap(DisplayState.CURRENT_PERSONAL, 3, Band.NORMAL)))
+        assertEquals("~+3%", couplingText(snap(DisplayState.CURRENT_CAL, 3, null)))
+        assertEquals("-4%", couplingText(snap(DisplayState.RETAINED, -4, null)))
+        assertEquals("0%", couplingText(snap(DisplayState.CURRENT_PERSONAL, 0, Band.NORMAL)))
+        assertEquals("--", couplingText(CouplingSnapshot.EMPTY))
+    }
+
+    @Test fun `coupling colour`() {
+        assertNull(couplingColor(snap(DisplayState.RETAINED, 5, null))) // plain text, not grey
+        assertEquals(0xFFFE581F.toInt(), couplingColor(snap(DisplayState.CURRENT_PERSONAL, 9, Band.HARD)))
+        assertNull(couplingColor(snap(DisplayState.CURRENT_PERSONAL, 1, Band.NORMAL)))
+        assertNull(couplingColor(snap(DisplayState.CURRENT_CAL, 9, Band.HARD)))
+        assertNull(couplingColor(CouplingSnapshot.EMPTY))
+    }
+
+    @Test fun `secondaries by size`() {
+        assertEquals(2, secondaryCount(474, 139, pair = false))
+        assertEquals(0, secondaryCount(474, 139, pair = true))
+        assertEquals(3, secondaryCount(474, 140, pair = true))
+        assertEquals(2, secondaryCount(237, 191, pair = false))
+    }
+
+    @Test fun `secondary text`() {
+        assertEquals("--", secondaryText(KarooAction.POWER30s, null))
+        assertEquals("238", secondaryText(KarooAction.POWER30s, 237.6))
+        assertEquals("0.85", secondaryText(KarooAction.IF, 0.853))
+        assertEquals("1:36", secondaryText(KarooAction.TIMETODEST, 96 * 60_000.0))
+        assertEquals("12:05", secondaryText(KarooAction.TIMETODEST, 725 * 60_000.0))
+        assertEquals("45m", secondaryText(KarooAction.TIMETODEST, 45 * 60_000.0))
+        assertEquals("30.3", secondaryText(KarooAction.AVERAGE_SPEED, 30.31))
+    }
+
+    @Test fun `coupling value is read by key, not map order`() {
+        val dp = io.hammerhead.karooext.models.DataPoint(
+            "COUPLING",
+            mapOf(COUPLING_BAND_FIELD to 2.0, io.hammerhead.karooext.models.DataType.Field.SINGLE to 7.0),
+        )
+        val v = convertValue(io.hammerhead.karooext.models.StreamState.Streaming(dp), "none",
+            UserProfile.PreferredUnit.UnitType.METRIC, KarooAction.COUPLING.action)
+        assertEquals(7.0, v, 0.0)
+    }
+
+    @Test fun `wide low slot and current segment`() {
+        assertTrue(isWideLow(316f, 127f))
+        assertTrue(!isWideLow(200f, 200f))
+        assertEquals(2, currentSegment(0.45f, 5))
+        assertEquals(4, currentSegment(1f, 5))
+        assertNull(currentSegment(null, 5))
+    }
+
+    @Test fun `w prime battery is green when full and red when empty`() {
+        assertEquals(com.enderthor.kCustomField.R.color.zone1, wprimeBatteryColor(100.0))
+        assertEquals(com.enderthor.kCustomField.R.color.zone3, wprimeBatteryColor(60.0))
+        assertEquals(com.enderthor.kCustomField.R.color.zone6, wprimeBatteryColor(40.0))
+        assertEquals(com.enderthor.kCustomField.R.color.zone7, wprimeBatteryColor(10.0))
+    }
+}

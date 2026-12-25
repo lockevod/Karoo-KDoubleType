@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.enderthor.kCustomField.R
 import com.enderthor.kCustomField.datatype.DoubleFieldType
+import com.enderthor.kCustomField.datatype.GRAPHIC_ONLY_ACTIONS
 import com.enderthor.kCustomField.datatype.GeneralSettings
 import com.enderthor.kCustomField.datatype.KarooAction
 import com.enderthor.kCustomField.datatype.OneFieldType
@@ -143,7 +144,7 @@ fun KarooKeyDropdown(remotekey: String, options: List<DropdownOption>, selectedO
 fun DropdownOneField(enabled: Boolean, firstpos: Boolean, label: String, action: OneFieldType,  generalSettings: GeneralSettings = GeneralSettings(), onActionChange: (OneFieldType) -> Unit) {
 
     // Orden alfabético por label (igual que el resto): así KPW.../Ghost... no caen al final.
-    var dropdownOptions = KarooAction.entries.map { DropdownOption(it.action, it.label) }
+    var dropdownOptions = (KarooAction.entries - GRAPHIC_ONLY_ACTIONS).map { DropdownOption(it.action, it.label) }
         .sortedBy { it.name }
 
     if (!generalSettings.isheadwindenabled) {
@@ -190,29 +191,22 @@ fun DropdownOneField(enabled: Boolean, firstpos: Boolean, label: String, action:
 
 
 
+/** Alphabetical metric options minus the extensions whose toggle is off; [selected] stays listed (non-destructive). */
+// KPower/KGhost are non-destructive (selected one stays listed); HEADWIND is the exception, callers reset it to SPEED.
+internal fun karooActionOptions(
+    generalSettings: GeneralSettings, selected: KarooAction, allowed: List<KarooAction> = KarooAction.entries - GRAPHIC_ONLY_ACTIONS,
+): List<DropdownOption> {
+    var options = allowed.map { DropdownOption(it.action, it.label) }.sortedBy { it.name }
+    if (!generalSettings.isheadwindenabled) options = options.filter { it.id != KarooAction.HEADWIND.action }
+    if (!generalSettings.iskpowerenabled) options = options.filter { !it.id.contains("::kpower::") }
+    if (!generalSettings.iskghostenabled) options = options.filter { !it.id.contains("::kghost::") }
+    if (options.none { it.id == selected.action }) options = options + DropdownOption(selected.action, selected.label)
+    return options
+}
+
 @Composable
 fun DropdownDoubleField(label: String, action: DoubleFieldType, generalSettings: GeneralSettings, onActionChange: (DoubleFieldType) -> Unit) {
-    // Orden alfabético por label (igual que el resto): así KPW.../Ghost... no caen al final.
-    var dropdownOptions = KarooAction.entries.map { DropdownOption(it.action, it.label) }
-        .sortedBy { it.name }
-
-    // Filtrar opciones de extensiones cuyo toggle esté apagado.
-    if (!generalSettings.isheadwindenabled) {
-        dropdownOptions = dropdownOptions.filter { it.id != KarooAction.HEADWIND.action }
-    }
-    if (!generalSettings.iskpowerenabled) {
-        dropdownOptions = dropdownOptions.filter { !it.id.contains("::kpower::") }
-    }
-    if (!generalSettings.iskghostenabled) {
-        dropdownOptions = dropdownOptions.filter { !it.id.contains("::kghost::") }
-    }
-
-    // Mantener visible el campo YA seleccionado aunque su toggle esté apagado: declutter sin
-    // destruir la configuración. KPower/KGhost pintan "---" sin la extensión, así que (al revés
-    // que headwind) no se resetean a SPEED al ocultarlos.
-    if (dropdownOptions.none { it.id == action.kaction.action }) {
-        dropdownOptions = dropdownOptions + DropdownOption(action.kaction.action, action.kaction.label)
-    }
+    val dropdownOptions = karooActionOptions(generalSettings, action.kaction)
 
     val dropdownInitialSelection by remember(action) {
         mutableStateOf(

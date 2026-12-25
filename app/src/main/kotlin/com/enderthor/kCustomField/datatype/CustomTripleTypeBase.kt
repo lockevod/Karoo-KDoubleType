@@ -70,7 +70,7 @@ abstract class CustomTripleTypeBase(
     private val karooSystem: KarooSystemService,
     datatype: String,
     private val globalIndex: Int
-) : DataTypeImpl("kcustomfield", datatype) {
+) : DataTypeImpl("kcustomfield", datatype), SinkView {
 
 
     private val glance = GlanceRemoteViews()
@@ -109,8 +109,11 @@ abstract class CustomTripleTypeBase(
     }.flowOn(Dispatchers.IO)
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-    override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) {
-        Timber.d("TRIPLE StartView: field $extension index $globalIndex field $dataTypeId config: $config emitter: $emitter")
+    override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) =
+        startInto(context, config, EmitterSink(emitter))
+
+    override fun startInto(context: Context, config: ViewConfig, sink: ViewSink) {
+        Timber.d("TRIPLE StartView: field $extension index $globalIndex field $dataTypeId config: $config emitter: $sink")
         val effectiveFieldSize = getEffectiveFieldSize(config.gridSize.second, config.textSize)
         Timber.d("VIEWCONFIG [TRIPLE/$dataTypeId]: viewSize=${config.viewSize} gridSize=${config.gridSize} textSize=${config.textSize} effectiveFieldSize=$effectiveFieldSize")
 
@@ -135,7 +138,7 @@ abstract class CustomTripleTypeBase(
         // congelaba la vista nueva el resto de la ruta, con todos sus streams vivos.
         val isCancelled = AtomicBoolean(false)
         val diagKey = Diag.viewKey("TRIPLE", globalIndex, config.preview)
-        val pacer = ViewPacer()
+        val pacer = sink.newPacer()
         Diag.fieldStart(diagKey, "grid=${config.gridSize} text=${config.textSize}")
         ViewState.setCancelled(false)
 
@@ -162,8 +165,8 @@ abstract class CustomTripleTypeBase(
 
 
         val configjob = scope.launch {
-            emitter.onNext(UpdateGraphicConfig(showHeader = false))
-            emitter.onNext(ShowCustomStreamState(message = "", color = null))
+            sink.onNext(UpdateGraphicConfig(showHeader = false))
+            sink.onNext(ShowCustomStreamState(message = "", color = null))
             awaitCancellation()
         }
 
@@ -174,7 +177,7 @@ abstract class CustomTripleTypeBase(
                 Timber.d("TRIPLE Starting view: $extension $globalIndex ")
 
                 try {
-                    if (!config.preview) {
+                    if (!config.preview && sink.standalone) {
                         try {
                             val initialRemoteViews = withContext(Dispatchers.Main) {
                                 glance.compose(context, DpSize.Unspecified) {
@@ -182,7 +185,7 @@ abstract class CustomTripleTypeBase(
                                 }.remoteViews
                             }
                             withContext(Dispatchers.Main) {
-                                emitter.updateView(initialRemoteViews); pacer.mark()
+                                sink.updateView(initialRemoteViews); pacer.mark()
                             }
 
                         } catch (e: Exception) {
@@ -221,19 +224,19 @@ abstract class CustomTripleTypeBase(
                                 primaryField,
                                 headwindFlow,
                                 generalSettings,
-                                isCancelledProvider = { isCancelled.get() }
+                                context = context, isCancelledProvider = { isCancelled.get() }
                             ) else previewFlow()
                             val secondFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                                 secondaryField,
                                 headwindFlow,
                                 generalSettings,
-                                isCancelledProvider = { isCancelled.get() }
+                                context = context, isCancelledProvider = { isCancelled.get() }
                             ) else previewFlow()
                             val thirdFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                                 tertiaryField,
                                 headwindFlow,
                                 generalSettings,
-                                isCancelledProvider = { isCancelled.get() }
+                                context = context, isCancelledProvider = { isCancelled.get() }
                             ) else previewFlow()
 
                             combine(
@@ -351,7 +354,7 @@ abstract class CustomTripleTypeBase(
                                         )
                                     }.remoteViews
                                     pacer.awaitSlot()
-                                    if (!isCancelled.get()) { emitter.updateView(newView); pacer.mark(); Diag.rendered(diagKey) }
+                                    if (!isCancelled.get()) { sink.updateView(newView); pacer.mark(); Diag.rendered(diagKey); pacer.awaitSlot() }
                                 }
                             } catch (e: Exception) {
                                 if (e is CancellationException) {
@@ -417,7 +420,7 @@ abstract class CustomTripleTypeBase(
             }
         }
 
-        emitter.setCancellable {
+        sink.setCancellable {
             try {
                 if (config.preview) {
                     // Cancelar el scope aquí mismo dejaba el editor de perfiles en blanco, así

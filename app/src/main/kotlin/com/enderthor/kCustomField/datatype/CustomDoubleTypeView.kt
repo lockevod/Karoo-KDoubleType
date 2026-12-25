@@ -187,7 +187,9 @@ fun formatGhostGap(action: KarooAction, value: Double): String? = when (action) 
 fun ghostOrNumber(
     action: KarooAction, value: Double, isInt: Boolean, isTime: Boolean = false,
     isCivil: Boolean = false, isClimb: Boolean = false, thousandsSuffix: Char = 'k'
-): String = formatGhostGap(action, value) ?: formatNumber(truncateDistance(action, value, isInt, isClimb), isInt, isTime, isCivil, isClimb, thousandsSuffix)
+): String = formatGhostGap(action, value)
+    ?: (if (action == KarooAction.COUPLING) formatCoupling(value) else null)
+    ?: formatNumber(truncateDistance(action, value, isInt, isClimb), isInt, isTime, isCivil, isClimb, thousandsSuffix)
 
 // Distancia se TRUNCA a la precisión mostrada (como el campo nativo de Karoo): con redondeo,
 // 12.6 km salía "13" y el campo iba medio km por delante de lo recorrido. formatNumber luego
@@ -724,6 +726,7 @@ fun RollingFieldScreen(
 
 fun checkRealZone(action: KarooAction, iszone: Boolean, dNumber: Double, secondValue: Double): Boolean {
 
+    if (action == KarooAction.COUPLING) return couplingHasZoneColor(secondValue.toInt())
     return if( isPedalBalanceAction(action.name) && iszone && action.powerField)
             !((dNumber > secondValue * 0.85 && dNumber < secondValue * 1.07) || (dNumber == 0.0))
         else true
@@ -1052,6 +1055,14 @@ fun SextupleScreenSelector(
 
 // Una celda del campo triple: valor (y segundo valor para pares L/R), métrica y colores.
 data class TripleCell(val value: Double, val valueRight: Double, val field: DoubleFieldType, val iconColor: ColorProvider, val zoneColor: ColorProvider, val state: StreamState?)
+
+/** A strip cell's text, formatted like the triple field; "--" when the stream has no value. */
+fun stripCellNumber(cell: TripleCell, distanceWithDecimals: Boolean): String {
+    if (cell.state != null && cell.state !is StreamState.Streaming) return "--"
+    val k = cell.field.kaction
+    val isInt = isIntField(k, k.powerField, false, distanceWithDecimals)
+    return trimCell(formatCellNumber(k, cell.state, cell.value, cell.valueRight, isInt), k, isInt)
+}
 
 // Celda ya formateada, lista para pintar.
 private data class TripleCellView(val number: String, val icon: Int, val iconColor: ColorProvider, val zoneColor: ColorProvider, val iszone: Boolean, val isHeadwind: Boolean, val isPair: Boolean, val thousandsSuffix: Char)

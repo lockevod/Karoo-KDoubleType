@@ -1,7 +1,14 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.jetbrains.kotlin.serialization)
+}
+
+// Not versioned. Without calib.relay_url the build simply never uploads logs.
+val localProps = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
 android {
@@ -12,8 +19,10 @@ android {
         applicationId = "com.enderthor.kCustomField"
         minSdk = 23
         targetSdk = 34
-        versionCode = 202612191
-        versionName = "4.7.0"
+        versionCode = 202612211
+        versionName = "5.0.0"
+        // Write-only log relay: it holds the bot token, the APK carries only the URL.
+        buildConfigField("String", "LOG_RELAY_URL", "\"${localProps.getProperty("calib.relay_url", "")}\"")
     }
 
     buildTypes {

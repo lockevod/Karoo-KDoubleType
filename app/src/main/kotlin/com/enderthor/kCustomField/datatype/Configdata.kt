@@ -126,6 +126,7 @@ enum class KarooAction(val action: String, val label: String, val icon: Int, val
     DISTANCE_REMAIN(DataType.Type.DISTANCE_TO_DESTINATION, "Distance Remain", R.drawable.ic_distance_remain, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "distance"),
     DISTANCE_FROM_BOTTOM(DataType.Type.DISTANCE_FROM_BOTTOM, "Distance from Bottom", R.drawable.ic_distance_from_bottom, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "none"),
     DISTANCE_TO_TOP(DataType.Type.DISTANCE_TO_TOP, "Distance to Top", R.drawable.ic_distance_to_top, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "none"),
+    DISTANCE_LAP(DataType.Type.DISTANCE_LAP, "Lap Distance", R.drawable.ic_distance, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "distance"),
     ELEVATION_FROM_BOTTOM(DataType.Type.ELEVATION_FROM_BOTTOM, "Elevation to Bottom", R.drawable.ic_elevation_from_bottom, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "elevation"),
     ELEVATION_TO_TOP(DataType.Type.ELEVATION_TO_TOP, "Elevation to Top", R.drawable.ic_elevation_to_top, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "elevation"),
     //FTP(DataType.dataTypeId("FTP", "FTP"), "FTP", R.drawable.ic_ftp, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "none"),
@@ -138,6 +139,9 @@ enum class KarooAction(val action: String, val label: String, val icon: Int, val
     GEARS(DataType.dataTypeId("GEARS", "GEARS"), "Gears", R.drawable.ic_front_gear, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "none"),
     GEARS_FRONT(DataType.Type.SHIFTING_FRONT_GEAR, "Gears Front", R.drawable.ic_front_gear, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "none"),
     GEARS_REAR(DataType.Type.SHIFTING_REAR_GEAR, "Gears Rear", R.drawable.ic_rear_gear, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "none"),
+    // Only in the graphic Gears field (see GRAPHIC_ONLY_ACTIONS): their stream is not one plain number.
+    GEAR_RATIO(DataType.Type.SHIFTING_GEARS, "Gear Ratio", R.drawable.ic_front_gear, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "none"),
+    GEAR_BATTERY(DataType.Type.SHIFTING_BATTERY, "Shifting Battery", R.drawable.ic_battery_charging_60, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "none"),
     // Streams publicados por KGhost (inter-extension, como karoo-headwind): gap respecto
     // al "fantasma" (tu yo pasado o un ritmo fijo). Con signo: + por delante, − por detrás.
     // Emiten a ~1Hz y solo Streaming/Searching (no Idle), así que van por el camino normal,
@@ -165,6 +169,7 @@ enum class KarooAction(val action: String, val label: String, val icon: Int, val
     POWER_NORMALIZED(DataType.Type.NORMALIZED_POWER, "Power Normalized", R.drawable.ic_power_norm, R.color.hh_success_green_700, R.color.hh_success_green_400, "powerZones", "none"),
     POWER_ZONE(DataType.Type.POWER_ZONE, "Power Zone", R.drawable.ic_power_zone, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "none"),
     SPEED(DataType.Type.SPEED, "Speed", R.drawable.ic_speed, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "speed"),
+    SPEED_LAP(DataType.Type.AVERAGE_SPEED_LAP, "Lap Speed", R.drawable.ic_speed_average, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "speed"),
     TEMPERATURE(DataType.Type.TEMPERATURE, "Temperature", R.drawable.ic_temperature, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "none"),
     TIMETODEST(DataType.Type.TIME_TO_DESTINATION, "Time to Dest.", R.drawable.ic_time_to_dest, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "none"),
     // "pressure" estaba en la ranura `zone` (que getColorZone no conoce → no hacía nada) en vez
@@ -177,6 +182,7 @@ enum class KarooAction(val action: String, val label: String, val icon: Int, val
     VAM(DataType.Type.VERTICAL_SPEED, "VAM3s", R.drawable.ic_vam, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "none"),
     VO2MAX(DataType.dataTypeId("vo2", "VO2max"), "VO2max", R.drawable.ic_vo2max, R.color.hh_success_green_700, R.color.hh_success_green_400, "none", "none"),
     WPRIME_BALANCE(DataType.dataTypeId("WPRIME_BALANCE", "WPRIME_BALANCE"), "W Bal %", R.drawable.ic_battery_charging_60, R.color.hh_success_green_700, R.color.hh_success_green_400, "wprimeZones", "none"),
+    COUPLING(DataType.dataTypeId("coupling", "COUPLING"), "Coupling", R.drawable.ic_hr, R.color.hh_success_green_700, R.color.hh_success_green_400, "couplingZones", "none"),
     // Streams publicados por la extensión KPower (inter-extension, como KSafe/KGhost): si
     // KPower no está instalado, o no hay medidor habilitado / no se está grabando, el campo
     // queda en Searching/blank como cualquier sensor ausente. Cada DataPoint trae un único
@@ -197,6 +203,9 @@ enum class KarooAction(val action: String, val label: String, val icon: Int, val
     // (TORQUE / AVERAGE_TORQUE / MAX_TORQUE / PEDAL_POWER_BALANCE / TORQUE_EFFECTIVENESS /
     // PEDAL_SMOOTHNESS) y KPower los escribe al FIT, pero ya no publica streams propios para ellos.
 }
+
+/** Metrics the generic fields cannot show: hidden from their pickers. */
+val GRAPHIC_ONLY_ACTIONS = setOf(KarooAction.GEAR_RATIO, KarooAction.GEAR_BATTERY)
 
 @Serializable
 enum class BellBeepPattern(val displayName: String, val tones: List<PlayBeepPattern.Tone>) {
@@ -368,6 +377,10 @@ data class GeneralSettings(
     val bellBeepKey: KarooKey = KarooKey.BELL4,
     val distanceWithDecimals: Boolean = false,
     val isfilelogging: Boolean = false,
+    // Set when the log is switched on from the screen that says it is also sent: who had it on from a
+    // version that only wrote the file has not agreed to that.
+    val islogupload: Boolean = false,
+    val isupdatecheck: Boolean = true,
 )
 //############################## CHECK
 data class GlobalConfigState(
@@ -404,6 +417,45 @@ val previewTripleFieldSettings = listOf(
     TripleFieldSettings(2, DoubleFieldType(KarooAction.HR, true), DoubleFieldType(KarooAction.POWER3s, true), DoubleFieldType(KarooAction.CADENCE, false), false)
 )
 val defaultTripleFieldSettings = Json.encodeToString(previewTripleFieldSettings)
+
+@Serializable
+data class CarouselSettings(
+    val index: Int = 0,
+    val views: List<String> = emptyList(),
+    val autoTime: RollingTime = RollingTime("ZERO", "0", 0L),
+    val isextratime: Boolean = false,
+)
+
+val defaultCarouselSettings = Json.encodeToString(listOf(CarouselSettings(0), CarouselSettings(1)))
+
+@Serializable
+data class ClimbProfileSettings(
+    val index: Int = 0,
+    val blockMeters: Int = 100,
+    // KarooAction enum names as strings: an unknown/renamed name must not fail the whole decode
+    val strip: List<String> = DEFAULT_CLIMB_STRIP,
+    val showRouteOffClimb: Boolean = true,
+    val stripZones: Boolean = true,
+)
+
+val DEFAULT_CLIMB_STRIP = listOf("POWER3s", "HR", "CADENCE")
+
+val defaultClimbProfileSettings = Json.encodeToString(listOf(ClimbProfileSettings(0), ClimbProfileSettings(1)))
+
+/** Known actions only, padded with the defaults to exactly 3. */
+fun ClimbProfileSettings.stripActions(): List<KarooAction> {
+    val known = strip.mapNotNull { n -> runCatching { KarooAction.valueOf(n) }.getOrNull() }
+    return (known + DEFAULT_CLIMB_STRIP.drop(known.size).map { KarooAction.valueOf(it) }).take(3)
+}
+
+/** Values are used directly as sizes: force block to 100/200 and strip to exactly 3 valid names. */
+fun ClimbProfileSettings.sanitized() = copy(
+    blockMeters = if (blockMeters == 200) 200 else 100,
+    strip = stripActions().map { it.name }
+)
+
+fun padClimbProfileSettings(list: List<ClimbProfileSettings>) =
+    List(2) { i -> (list.firstOrNull { it.index == i } ?: ClimbProfileSettings(index = i)).sanitized() }
 val defaultDoubleFieldSettings = Json.encodeToString(previewDoubleFieldSettings)
 val defaultSextupleFieldSettings = Json.encodeToString(previewSextupleFieldSettings)
 val previewOneFieldSettings = listOf(OneFieldSettings(index=0),OneFieldSettings(1, OneFieldType(KarooAction.POWER_NORMALIZED, false,
@@ -428,4 +480,74 @@ val fieldSizeRanges = listOf(
     FieldSizeRange(FieldSize.MEDIUM, 14, 15),
     FieldSizeRange(FieldSize.LARGE, 16, 18),
     FieldSizeRange(FieldSize.EXTRA_LARGE, 19, Int.MAX_VALUE)
+)
+// Power / HR field settings. Names are KarooAction enum names (strings, so a renamed one cannot fail the decode).
+val DEFAULT_POWER_SECONDARIES = listOf("POWER30s", "POWER_NORMALIZED", "COUPLING")
+val DEFAULT_HR_SECONDARIES = listOf("AVERAGE_HR", "HRPERCENT", "COUPLING")
+
+@Serializable
+data class PowerFieldSettings(
+    val main: String = "POWER3s",
+    val secondaries: List<String> = DEFAULT_POWER_SECONDARIES,
+    val showWPrime: Boolean = true
+)
+
+@Serializable
+data class HrFieldSettings(val secondaries: List<String> = DEFAULT_HR_SECONDARIES)
+
+val DEFAULT_COMBO_SECONDARIES = listOf("POWER_NORMALIZED", "HRPERCENT", "COUPLING")
+val DEFAULT_SPEED_SECONDARIES = listOf("AVERAGE_SPEED", "MAX_SPEED", "SPEED_LAP")
+val DEFAULT_SPEED_DISTANCE_SECONDARIES = listOf("AVERAGE_SPEED", "DISTANCE_REMAIN", "TIMETODEST")
+val DEFAULT_GEARS_SECONDARIES = listOf("GEAR_RATIO", "CADENCE", "GEAR_BATTERY")
+
+@Serializable
+data class ComboFieldSettings(val main: String = "POWER3s", val secondaries: List<String> = DEFAULT_COMBO_SECONDARIES)
+
+/** Every graphic field except the climb profile (stored as "powerhrsettings": it started with power and HR). */
+@Serializable
+data class PowerHrSettings(
+    val power: PowerFieldSettings = PowerFieldSettings(),
+    val hr: HrFieldSettings = HrFieldSettings(),
+    val combo: ComboFieldSettings = ComboFieldSettings(),
+    val speed: List<String> = DEFAULT_SPEED_SECONDARIES,
+    val speedDistance: List<String> = DEFAULT_SPEED_DISTANCE_SECONDARIES,
+    val gears: List<String> = DEFAULT_GEARS_SECONDARIES,
+)
+
+val POWER_MAIN_OPTIONS = listOf(KarooAction.POWER, KarooAction.POWER3s, KarooAction.POWER5s)
+val POWER_SECONDARY_OPTIONS = listOf(
+    KarooAction.POWER, KarooAction.POWER3s, KarooAction.POWER5s, KarooAction.POWER30s, KarooAction.POWER20m,
+    KarooAction.AVERAGE_POWER, KarooAction.POWER_LAP, KarooAction.POWER_NORMALIZED, KarooAction.IF,
+    KarooAction.TSS, KarooAction.WPRIME_BALANCE, KarooAction.COUPLING
+)
+val HR_SECONDARY_OPTIONS = listOf(KarooAction.AVERAGE_HR, KarooAction.HRPERCENT, KarooAction.HR_ZONE, KarooAction.COUPLING)
+
+val COMBO_SECONDARY_OPTIONS = (POWER_SECONDARY_OPTIONS + HR_SECONDARY_OPTIONS).distinct()
+val SPEED_SECONDARY_OPTIONS = listOf(
+    KarooAction.AVERAGE_SPEED, KarooAction.MAX_SPEED, KarooAction.SPEED_LAP, KarooAction.DISTANCE, KarooAction.DISTANCE_LAP,
+    KarooAction.DISTANCE_REMAIN, KarooAction.TIMETODEST, KarooAction.SLOPE, KarooAction.CADENCE,
+)
+val GEARS_SECONDARY_OPTIONS = listOf(
+    KarooAction.GEAR_RATIO, KarooAction.GEAR_BATTERY, KarooAction.CADENCE, KarooAction.SPEED, KarooAction.SLOPE,
+    KarooAction.POWER3s, KarooAction.HR,
+)
+
+/** Exactly 3 names, each allowed or replaced by the default at its position. */
+private fun sanitizeSecondaries(names: List<String>, allowed: List<KarooAction>, defaults: List<String>): List<String> {
+    val ok = allowed.map { it.name }.toSet()
+    return List(3) { i -> names.getOrNull(i)?.takeIf { it in ok } ?: defaults[i] }
+}
+
+private fun sanitizeMain(name: String) = if (POWER_MAIN_OPTIONS.any { it.name == name }) name else PowerFieldSettings().main
+
+fun PowerHrSettings.sanitized() = PowerHrSettings(
+    power = power.copy(
+        main = sanitizeMain(power.main),
+        secondaries = sanitizeSecondaries(power.secondaries, POWER_SECONDARY_OPTIONS, DEFAULT_POWER_SECONDARIES)
+    ),
+    hr = hr.copy(secondaries = sanitizeSecondaries(hr.secondaries, HR_SECONDARY_OPTIONS, DEFAULT_HR_SECONDARIES)),
+    combo = ComboFieldSettings(sanitizeMain(combo.main), sanitizeSecondaries(combo.secondaries, COMBO_SECONDARY_OPTIONS, DEFAULT_COMBO_SECONDARIES)),
+    speed = sanitizeSecondaries(speed, SPEED_SECONDARY_OPTIONS, DEFAULT_SPEED_SECONDARIES),
+    speedDistance = sanitizeSecondaries(speedDistance, SPEED_SECONDARY_OPTIONS, DEFAULT_SPEED_DISTANCE_SECONDARIES),
+    gears = sanitizeSecondaries(gears, GEARS_SECONDARY_OPTIONS, DEFAULT_GEARS_SECONDARIES),
 )

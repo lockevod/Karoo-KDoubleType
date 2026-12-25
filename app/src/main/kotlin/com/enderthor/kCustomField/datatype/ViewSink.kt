@@ -1,0 +1,35 @@
+package com.enderthor.kCustomField.datatype
+
+import android.content.Context
+import android.widget.RemoteViews
+import io.hammerhead.karooext.internal.ViewEmitter
+import io.hammerhead.karooext.models.ViewConfig
+import io.hammerhead.karooext.models.ViewEvent
+
+/** karoo-ext's ViewEmitter is final; this seam lets a field's view be started into something else. */
+interface ViewSink {
+    /**
+     * False inside a carousel, which already keeps a frame on screen and paces the Karoo updates
+     * itself: the field must not send its own "Searching" frame nor hold back its first real one.
+     */
+    val standalone: Boolean get() = true
+    fun onNext(event: ViewEvent)
+    fun updateView(view: RemoteViews)
+    fun setCancellable(cancellable: () -> Unit)
+}
+
+class EmitterSink(private val emitter: ViewEmitter) : ViewSink {
+    override fun onNext(event: ViewEvent) = emitter.onNext(event)
+    override fun updateView(view: RemoteViews) = emitter.updateView(view)
+    override fun setCancellable(cancellable: () -> Unit) = emitter.setCancellable(cancellable)
+}
+
+interface SinkView {
+    fun startInto(context: Context, config: ViewConfig, sink: ViewSink)
+}
+
+/**
+ * The view's pacer. Inside a carousel the first 1.5 s are free: the seed frame ("--") must not make the first
+ * one with data wait 950 ms, which made it just miss the carousel's own slot and show up a second late.
+ */
+internal fun ViewSink.newPacer() = ViewPacer(freeMs = if (standalone) 0L else 1_500L)

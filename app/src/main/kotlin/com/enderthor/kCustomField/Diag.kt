@@ -26,6 +26,7 @@ import java.util.concurrent.atomic.AtomicInteger
  *  VALUE     valores crudos + unidades + valor convertido: primera muestra por métrica, luego cada
  *            5 min o al cambiar de unidades. Sin claves de posición (no se registra la ubicación).
  *  SUBEND    fin de una suscripción.
+ *  COUPLING  si el perfil activo muestra Coupling (needed=) y apertura/cierre de su sesión, solo en cambios.
  *
  * Escribe directamente en [FileLogTree.write], no con Timber (R8 quita Timber.i en release).
  * El registro de vistas se mantiene aunque el log esté apagado (coste por ciclo de vida, no por
@@ -88,6 +89,31 @@ object Diag {
     }
 
     fun settings(s: GeneralSettings) = changed("SETTINGS", "SETTINGS $s")
+
+    /** Decisión de necesidad y apertura/cierre de sesión del Coupling; el llamante escribe solo en cambios. */
+    fun coupling(line: String) {
+        if (on) emit("COUPLING $line")
+    }
+
+    /** Decisión subida/no subida del perfil; solo se escribe cuando cambia. */
+    private var lastClimbLine: String? = null
+    fun climbProfile(line: () -> String) {
+        if (!on) return
+        val l = line()
+        // pos changes every tick: compare only the decision part
+        val decision = l.substringAfter("->").substringBefore("+")
+        synchronized(lock) { if (decision == lastClimbLine) return; lastClimbLine = decision }
+        emit("CLIMBPROFILE $l")
+    }
+
+    fun climbProfileEvent(line: () -> String) {
+        if (on) emit("CLIMBPROFILE ${line()}")
+    }
+
+    /** Toques y cambios de vista del carrusel (solo eventos, nunca por frame). */
+    fun carousel(line: () -> String) {
+        if (on) emit("CAROUSEL ${line()}")
+    }
 
     /** Clave única de una vista: tipo#índice/vN. Null en preview (el editor no interesa). */
     fun viewKey(type: String, index: Int, preview: Boolean): String? =

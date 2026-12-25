@@ -14,3 +14,4 @@ gradle.properties
 settings.gradle.kts
 # Kotlin compiler session cache
 .kotlin/
+.superpowers/

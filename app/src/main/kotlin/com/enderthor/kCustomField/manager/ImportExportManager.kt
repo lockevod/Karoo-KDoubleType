@@ -33,6 +33,9 @@ object ImportExportManager {
         val doubleFields = ctx.streamDoubleFieldSettings().first()
         val sextupleFields = ctx.streamSextupleFieldSettings().first()
         val tripleFields = ctx.streamTripleFieldSettings().first()
+        val carouselFields = ctx.streamCarouselSettings().first()
+        val climbProfile = ctx.streamClimbProfileSettings().first()
+        val powerHr = ctx.streamPowerHrSettings().first()
         val oneFields = ctx.streamOneFieldSettings().first()
         val smartFields = ctx.streamSmartFieldSettings().first()
         val climbFields = ctx.streamClimbFieldSettings().first()
@@ -51,6 +54,9 @@ object ImportExportManager {
              doubleFieldSettings = doubleFields,
              sextupleFieldSettings = sextupleFields,
              tripleFieldSettings = tripleFields,
+             carouselSettings = carouselFields,
+             climbProfileSettings = climbProfile,
+             powerHrSettings = powerHr,
              oneFieldSettings = oneFields,
              smartFieldSettings = smartFields,
              climbFieldSettings = climbFields,
@@ -115,12 +121,15 @@ object ImportExportManager {
         // apply known sections using existing save helpers
         // El log de diagnóstico es del dispositivo, no de la config: un backup no lo enciende ni lo apaga.
         payload.generalSettings?.let {
-            val logging = runCatching { ctx.streamGeneralSettings().first().isfilelogging }.getOrDefault(false)
-            saveGeneralSettings(ctx, it.copy(isfilelogging = logging))
+            val cur = runCatching { ctx.streamGeneralSettings().first() }.getOrDefault(GeneralSettings())
+            saveGeneralSettings(ctx, it.copy(isfilelogging = cur.isfilelogging, islogupload = cur.islogupload))
         }
         payload.doubleFieldSettings?.let { saveDoubleFieldSettings(ctx, it) }
         payload.sextupleFieldSettings?.let { saveSextupleFieldSettings(ctx, it) }
         payload.tripleFieldSettings?.let { saveTripleFieldSettings(ctx, it) }
+        payload.carouselSettings?.let { saveCarouselSettings(ctx, it) }
+        payload.climbProfileSettings?.let { saveClimbProfileSettings(ctx, it) }
+        payload.powerHrSettings?.let { savePowerHrSettings(ctx, it) }
         payload.oneFieldSettings?.let { saveOneFieldSettings(ctx, it) }
         payload.smartFieldSettings?.let { saveSmartFieldSettings(ctx, it) }
         payload.climbFieldSettings?.let { saveClimbFieldSettings(ctx, it) }
@@ -149,6 +158,9 @@ object ImportExportManager {
         if (payload.doubleFieldSettings != null) list.add("Custom Fields")
         if (payload.sextupleFieldSettings != null) list.add("Sextuple Fields")
         if (payload.tripleFieldSettings != null) list.add("Triple Fields")
+        if (payload.carouselSettings != null) list.add("Carousel")
+        if (payload.climbProfileSettings != null) list.add("Climb profile")
+        if (payload.powerHrSettings != null) list.add("Graphic fields")
         if (payload.oneFieldSettings != null) list.add("Rolling Fields")
         if (payload.smartFieldSettings != null) list.add("Smart Fields")
         if (payload.climbFieldSettings != null) list.add("Climb Fields")

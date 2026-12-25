@@ -71,7 +71,7 @@ abstract class CustomClimbTypeBase(
     private val karooSystem: KarooSystemService,
     datatype: String,
     private val globalIndex: Int
-) : DataTypeImpl("kcustomfield", datatype) {
+) : DataTypeImpl("kcustomfield", datatype), SinkView {
 
 
     private val glance = GlanceRemoteViews()
@@ -135,8 +135,11 @@ abstract class CustomClimbTypeBase(
 
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-    override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) {
-        Timber.d("CLIMB StartView: field $extension index $globalIndex field $dataTypeId config: $config emitter: $emitter")
+    override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) =
+        startInto(context, config, EmitterSink(emitter))
+
+    override fun startInto(context: Context, config: ViewConfig, sink: ViewSink) {
+        Timber.d("CLIMB StartView: field $extension index $globalIndex field $dataTypeId config: $config emitter: $sink")
         val effectiveFieldSize = getEffectiveFieldSize(config.gridSize.second, config.textSize)
         Timber.d("VIEWCONFIG [CLIMB/$dataTypeId]: viewSize=${config.viewSize} gridSize=${config.gridSize} textSize=${config.textSize} effectiveFieldSize=$effectiveFieldSize")
 
@@ -165,7 +168,7 @@ abstract class CustomClimbTypeBase(
         // congelaba la vista nueva el resto de la ruta, con todos sus streams vivos.
         val isCancelled = AtomicBoolean(false)
         val diagKey = Diag.viewKey("CLIMB", globalIndex, config.preview)
-        val pacer = ViewPacer()
+        val pacer = sink.newPacer()
         Diag.fieldStart(diagKey, "grid=${config.gridSize} text=${config.textSize}")
         ViewState.setCancelled(false)
 
@@ -201,8 +204,8 @@ abstract class CustomClimbTypeBase(
 
 
         val configjob = scope.launch {
-            emitter.onNext(UpdateGraphicConfig(showHeader = false))
-            emitter.onNext(ShowCustomStreamState(message = "", color = null))
+            sink.onNext(UpdateGraphicConfig(showHeader = false))
+            sink.onNext(ShowCustomStreamState(message = "", color = null))
             awaitCancellation()
         }
 
@@ -211,7 +214,7 @@ abstract class CustomClimbTypeBase(
 
                 try {
 
-                    if (!config.preview) {
+                    if (!config.preview && sink.standalone) {
                             try {
                                 val initialRemoteViews = withContext(Dispatchers.Main) {
                                     glance.compose(context, DpSize.Unspecified) {
@@ -219,7 +222,7 @@ abstract class CustomClimbTypeBase(
                                     }.remoteViews
                                 }
                                 withContext(Dispatchers.Main) {
-                                    emitter.updateView(initialRemoteViews); pacer.mark()
+                                    sink.updateView(initialRemoteViews); pacer.mark()
                                 }
 
 
@@ -291,38 +294,38 @@ abstract class CustomClimbTypeBase(
                             primaryField,
                             headwindFlow,
                             generalSettings,
-                            isCancelledProvider = { isCancelled.get() }
+                            context = context, isCancelledProvider = { isCancelled.get() }
                         ) else previewFlow()
                         val secondFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                             secondaryField,
                             headwindFlow,
                             generalSettings,
-                            isCancelledProvider = { isCancelled.get() }
+                            context = context, isCancelledProvider = { isCancelled.get() }
                         ) else previewFlow()
                         val thirdFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                             thirdField,
                             headwindFlow,
                             generalSettings,
-                            isCancelledProvider = { isCancelled.get() }
+                            context = context, isCancelledProvider = { isCancelled.get() }
                         ) else previewFlow()
                         val fourthFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                             fourthField,
                             headwindFlow,
                             generalSettings,
-                            isCancelledProvider = { isCancelled.get() }
+                            context = context, isCancelledProvider = { isCancelled.get() }
                         ) else previewFlow()
 
                         val climbStartFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                             climbField,
                             headwindFlow,
                             generalSettings,
-                            isCancelledProvider = { isCancelled.get() }
+                            context = context, isCancelledProvider = { isCancelled.get() }
                         ) else previewFlow()
                         val climbOnFieldFlow = if (!config.preview) karooSystem.getFieldFlow(
                             climbOnField,
                             headwindFlow,
                             generalSettings,
-                            isCancelledProvider = { isCancelled.get() }
+                            context = context, isCancelledProvider = { isCancelled.get() }
                         ) else previewFlow()
 
 
@@ -535,7 +538,7 @@ abstract class CustomClimbTypeBase(
                                 }.remoteViews
                                 // Timber.d("CLIMB Updating view: $extension $globalIndex values: $firstvalue, $secondvalue layout: $clayout")
                                 pacer.awaitSlot()
-                                if (!isCancelled.get()) { emitter.updateView(newView); pacer.mark(); Diag.rendered(diagKey) }
+                                if (!isCancelled.get()) { sink.updateView(newView); pacer.mark(); Diag.rendered(diagKey); pacer.awaitSlot() }
                             }
                         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                             throw e   // cancelación de la vista (p.ej. durante pacer.awaitSlot): no es un error
@@ -606,7 +609,7 @@ abstract class CustomClimbTypeBase(
             }
         }
 
-        emitter.setCancellable {
+        sink.setCancellable {
             try {
                 // Si esta vista está en modo preview (p.ej. Profile del Karoo), no hacemos la cancelación completa
                 Timber.d("CANCEL CLIMB and config.preview is = %s", config.preview)

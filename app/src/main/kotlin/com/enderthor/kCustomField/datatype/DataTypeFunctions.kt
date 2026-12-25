@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.mapNotNull
+import com.enderthor.kCustomField.datatype.coupling.CouplingHub
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onCompletion
@@ -110,6 +111,8 @@ internal class StickyEmitter(
         // pasan tal cual, sin sticky. El sticky extendido solo puentea el
         // Searching transitorio de la re-suscripción tras timeout.
         val processedState = when {
+            // In-process StateFlow, not a sensor: nothing to bridge, and the sticky could freeze an old value.
+            actionName == KarooAction.COUPLING.name -> state
             isStickyExtStream && (state is StreamState.Idle || state is StreamState.NotAvailable) -> {
                 // Estado "sin dato" deliberado: limpia el sticky para que el
                 // Searching de la re-suscripción tras el timeout no muestre el
@@ -134,11 +137,15 @@ internal class StickyEmitter(
 // Se espera justo antes del updateView, y solo lo que falte desde el anterior: a 1 Hz estable no
 // espera nunca (una pausa fija DESPUÉS sumaba el tiempo de composición y acumulaba retraso); en una
 // ráfaga, conflate() de delante deja que el siguiente render pinte el estado más reciente.
+// Cada colector espera también DESPUÉS de enviar, antes de coger el siguiente dato: si espera con el dato ya
+// cogido, pinta uno de hasta casi 1 s mientras el más reciente se queda en conflate().
 // Un solo colector por vista: sin concurrencia.
-internal class ViewPacer(private val now: () -> Long = SystemClock::elapsedRealtime) {
+// freeMs: margen inicial sin esperas (ver ViewSink.newPacer).
+internal class ViewPacer(freeMs: Long = 0L, private val now: () -> Long = SystemClock::elapsedRealtime) {
     private var lastUpdate = Long.MIN_VALUE / 2
+    private val freeUntil = now() + freeMs
 
-    fun waitMs(): Long = (lastUpdate + Delay.VIEW_UPDATE.time - now()).coerceAtLeast(0)
+    fun waitMs(): Long = now().let { t -> if (t < freeUntil) 0L else (lastUpdate + Delay.VIEW_UPDATE.time - t).coerceAtLeast(0) }
 
     suspend fun awaitSlot() { waitMs().takeIf { it > 0 }?.let { delay(it) } }
 
@@ -220,7 +227,8 @@ fun convertValue(
         // KGhost emite 2 valores en el DataPoint (SINGLE = gap, "estimated" = flag). El
         // getter singleValue del SDK devuelve values.firstOrNull(), que solo acierta porque
         // KGhost pone SINGLE primero; leemos la clave explícita para no depender de ese orden.
-        KarooAction.GHOST_GAP_TIME.action, KarooAction.GHOST_GAP_DIST.action ->
+        // COUPLING carries COUPLING_BAND too: same reason.
+        KarooAction.GHOST_GAP_TIME.action, KarooAction.GHOST_GAP_DIST.action, KarooAction.COUPLING.action ->
             dataPoint?.values?.get(DataType.Field.SINGLE)
         else -> dataPoint?.singleValue
     } ?: dataPoint?.singleValue ?: 0.0
@@ -386,7 +394,7 @@ fun KarooSystemService.getFieldFlow(
     field: Any,
     headwindFlow: Flow<StreamHeadWindData>,
     generalSettings: GeneralSettings,
-    context: Context? = null,
+    context: Context, // the W′ and CP set by the user: with others the shared W′ model restarts at 100 %
     isCancelledProvider: () -> Boolean = { ViewState.isCancelledByEmitter }
 ): Flow<Any> {
   val diag = Diag.sub(when (field) {
@@ -550,6 +558,10 @@ fun KarooSystemService.getFieldFlow(
                             .timeout(STREAM_TIMEOUT.milliseconds)
                     }
 
+                    action.name == "COUPLING" ->
+                        // StateFlow never completes: no timeout needed
+                        CouplingHub.snapshot.map { s -> StreamState.Streaming(couplingDataPoint(s)) }.distinctUntilChanged()
+
                     action.name == "WPRIME_BALANCE" -> {
                         combine(
                             // onStart: sin medidor el stream de POWER puede no emitir nunca y el
@@ -557,7 +569,7 @@ fun KarooSystemService.getFieldFlow(
                             // inicial para que siempre produzca un primer valor.
                             streamDataFlow(DataType.Type.POWER).onStart { emit(StreamState.NotAvailable) },
                             streamUserProfile(),
-                            context?.streamWPrimeBalanceSettings() ?: flowOf(WPrimeBalanceSettings())
+                            context.streamWPrimeBalanceSettings()
                         ) { powerState, profile, wPrimeSettings ->
                             // Con potencia: avanza el modelo Skiba. Sin potencia (sin medidor o
                             // dropout del medidor): CONGELA el último valor sin integrar — así el
@@ -753,6 +765,12 @@ fun updateFieldState(
     //Timber.d("updateFieldState: fieldSettings: $fieldSettings, kaction: ${kaction.name}, iszone: $iszone")
     val (value, valueRight) = if (kaction.powerField) {
         multipleStreamValues(fieldState, kaction)
+    } else if (kaction == KarooAction.COUPLING) {
+        // valueRight carries the band code, so checkRealZone and the colour read the same data as the value
+        Pair(
+            convertValue(fieldState, kaction.convert, userProfile.preferredUnit.distance, kaction.action),
+            ((fieldState as? StreamState.Streaming)?.dataPoint?.values?.get(COUPLING_BAND_FIELD) ?: 0.0)
+        )
     } else {
         // aquí se llama convertValue con kaction.convert y la unidad del usuario
         Pair(
@@ -774,6 +792,9 @@ fun updateFieldState(
 
     val colorZone = if ((kaction.zone in listOf("heartRateZones", "powerZones", "slopeZones")) && iszone) {
         getColorZone(context, kaction.zone, value, userProfile, isPaletteZwift)
+    } else if (kaction.zone == "couplingZones" && iszone) {
+        couplingColorFromCode(valueRight.toInt())?.let { ColorProvider(Color(it), Color(it)) }
+            ?: ColorProvider(Color.White, Color.Black)
     } else if (shouldUseWPrimeZones) {
         getColorZone(context, kaction.zone, value, userProfile, isPaletteZwift)
     } else if( isPedalBalanceAction(kaction.name) && iszone && kaction.powerField)
@@ -845,6 +866,9 @@ private object WPrimeBalanceState {
     var avgBelowCp = 0.0
     const val MAX_DT_SECONDS = 5.0
 }
+
+/** Whether the W′ model has had any power yet; until then its 100 % is only a placeholder. */
+fun wPrimeStarted(): Boolean = synchronized(WPrimeBalanceState) { WPrimeBalanceState.isInitialized }
 
 // Último % de W′ ya calculado, SIN avanzar el modelo. Se usa cuando no hay potencia
 // (Searching/NotAvailable) para CONGELAR el valor en pantalla en vez de mostrar una

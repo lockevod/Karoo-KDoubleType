@@ -104,7 +104,7 @@ object FileLogTree : Timber.Tree() {
         write(if (t == null) message else message + '\n' + Log.getStackTraceString(t))
     }
 
-    private fun flush() { synchronized(writerLock) {
+    fun flush() { synchronized(writerLock) {
         val lines = synchronized(buffer) {
             if (buffer.isEmpty() && dropped == 0) return
             val note = if (dropped > 0) "${ts.format(Date())} DROPPED $dropped lines (buffer full)" else null
@@ -127,9 +127,22 @@ object FileLogTree : Timber.Tree() {
         }
     } }
 
+    private fun dir(ctx: Context) = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "logs")
+
+    private fun logFiles(ctx: Context) = dir(ctx).listFiles { f -> f.name.endsWith(".log") }.orEmpty().sortedBy { it.lastModified() }
+
+    /** Files written by this process, oldest first. */
+    fun sessionFiles(): List<File> = appContext?.let { ctx -> logFiles(ctx).filter { it.name.startsWith("kdouble-$stamp-") } }.orEmpty()
+
+    /** Files of the last day with a log: a ride may span several (restarts), and the newest may be just a reboot after it. */
+    fun recentFiles(ctx: Context): List<File> = logFiles(ctx).let { all ->
+        val newest = all.lastOrNull()?.lastModified() ?: 0L
+        all.filter { it.length() > 0 && newest - it.lastModified() < 24 * 3_600_000L }
+    }
+
     private fun openNext(): BufferedWriter? {
         val ctx = appContext ?: return null
-        val dir = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "logs").apply { mkdirs() }
+        val dir = dir(ctx).apply { mkdirs() }
         val file = File(dir, "kdouble-$stamp-${part++}.log")
         purgeOldLogs(dir, file)
         fileBytes = 0
