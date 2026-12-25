@@ -19,8 +19,8 @@ android {
         applicationId = "com.enderthor.kCustomField"
         minSdk = 23
         targetSdk = 34
-        versionCode = 202612211
-        versionName = "5.0.0"
+        versionCode = 202612251
+        versionName = "5.1.0"
         // Write-only log relay: it holds the bot token, the APK carries only the URL.
         buildConfigField("String", "LOG_RELAY_URL", "\"${localProps.getProperty("calib.relay_url", "")}\"")
     }
