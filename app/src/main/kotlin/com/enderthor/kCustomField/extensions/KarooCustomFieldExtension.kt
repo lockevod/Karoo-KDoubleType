@@ -37,7 +37,11 @@ import com.enderthor.kCustomField.datatype.CustomRollingType
 import com.enderthor.kCustomField.datatype.CarouselTapReceiver
 import com.enderthor.kCustomField.datatype.RouteTracker
 import com.enderthor.kCustomField.datatype.carouselForAction
+import com.enderthor.kCustomField.Diag
 import com.enderthor.kCustomField.datatype.SinkView
+import com.enderthor.kCustomField.datatype.VisiblePage
+import com.enderthor.kCustomField.datatype.coupling.retrying
+import kotlinx.coroutines.flow.onCompletion
 import com.enderthor.kCustomField.datatype.coupling.CouplingRunner
 import com.enderthor.kCustomField.manager.LogUploader
 import com.enderthor.kCustomField.manager.UpdateChecker
@@ -123,6 +127,16 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
                 }
                 .catch { e -> Timber.e(e, "CLIMBPROFILE navigation stream stopped") }
                 .collect { navigationState.value = it }
+        }
+        serviceScope.launch {
+            karooSystem.streamActiveRidePage()
+                .onCompletion { VisiblePage.fields.value = null } // unknown again: draw everything
+                .retrying("ride page", tag = "PAGE")
+                .collect { e ->
+                    val fields = VisiblePage.fieldsOf(e.page.elements.map { it.dataTypeId })
+                    VisiblePage.fields.value = fields
+                    Diag.page(fields)
+                }
         }
         CouplingRunner(karooSystem, applicationContext).start(serviceScope)
         serviceScope.launch { UpdateChecker.run(applicationContext, karooSystem) }

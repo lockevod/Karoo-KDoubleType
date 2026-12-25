@@ -79,7 +79,6 @@ private class ReadyRoute(
 
 private data class RouteKey(val polyline: String, val reversed: Boolean, val routeDistance: Double, val blockMeters: Int)
 
-/** Everything displayed. Equal frames are skipped (no compose, no updateView). */
 private data class ProfileFrame(
     val mode: ProfileMode,
     val key: ProfileFrameKey?,
@@ -91,6 +90,17 @@ private data class ProfileFrame(
     val cfg: ProfileCfg?,
 ) {
     // Not part of equality: the key already captures what the bitmap shows.
+    var window: ProfileWindow? = null
+}
+
+/** Everything displayed, as displayed. Equal drawings are skipped (no compose, no updateView). */
+private data class ProfileDrawing(
+    val key: ProfileFrameKey?,
+    val nextStartM: Double?,
+    val texts: ProfileTexts,
+    val zwift: Boolean,
+) {
+    // Not part of equality, as in ProfileFrame.
     var window: ProfileWindow? = null
 }
 
@@ -144,7 +154,7 @@ class CustomClimbProfileType(
         }.coerceAtLeast(100L)
 
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) =
-        startInto(context, config, EmitterSink(emitter))
+        startInto(context, config, EmitterSink(emitter, config, typeId))
 
     /** The route's climbs as last listed on it: a view opened while rejoining gets another list (the way back's). */
     @Volatile private var knownClimbs: Pair<RouteId, List<NavigationState.Climb>>? = null
@@ -347,6 +357,7 @@ class CustomClimbProfileType(
         }
 
         scope.launch {
+            var lastSent: ProfileDrawing? = null
             cfgFlow
                 .flatMapLatest { cfg ->
                     val actions = cfg.settings.stripActions()
@@ -366,18 +377,22 @@ class CustomClimbProfileType(
                     retryOrStop(cause, attempt)
                 }
                 .distinctUntilChanged()
-                .onEach { Diag.input(diagKey) }
+                .whileShown(sink.shown)
                 .conflate()
                 .catch { e -> Timber.e(e, "CLIMBPROFILE flow stopped $dataTypeId") }
                 .collect { frame ->
                     try {
+                        val drawing = drawingOf(context, frame)
+                        if (drawing == lastSent) return@collect // the strip changes in decimals that are not shown
+                        Diag.input(diagKey)
                         pacer.awaitSlot()
                         if (isCancelled.get()) return@collect
                         Diag.renderStart(diagKey)
-                        val view = composeFrame(context, frame, layout, renderer)
+                        val view = composeFrame(context, drawing, layout, renderer)
                         if (isCancelled.get()) return@collect
                         sink.updateView(view)
                         pacer.mark()
+                        lastSent = drawing
                         Diag.rendered(diagKey)
                         pacer.awaitSlot()
                     } catch (e: CancellationException) {
@@ -410,13 +425,10 @@ class CustomClimbProfileType(
         }
         val overlay = climbOverlay(7.5, 1150.0, NextBlock(PREVIEW_GRADES[4], 50.0), true, top - pos, gainBetween(blocks, pos, top), null, null, false)
         val frame = ProfileFrame(ProfileMode.PROFILE, null, null, overlay, 7.5, true, strip, null).also { it.window = window }
-        return composeFrame(context, frame, layout, renderer, preview = settings)
+        return composeFrame(context, drawingOf(context, frame, preview = settings), layout, renderer)
     }
 
-    private suspend fun composeFrame(
-        context: Context, frame: ProfileFrame, layout: ClimbLayout, renderer: ClimbProfileRenderer,
-        preview: ClimbProfileSettings? = null,
-    ): RemoteViews {
+    private fun drawingOf(context: Context, frame: ProfileFrame, preview: ClimbProfileSettings? = null): ProfileDrawing {
         val cfg = frame.cfg
         val white = TextDayNight // day/night text, like the other KDouble fields
         // Strip cells: same formatting and colours as the triple field's small cells.
@@ -459,12 +471,18 @@ class CustomClimbProfileType(
                 StripCell(it.field.kaction.icon, text, color)
             }, message,
         )
-        val bitmaps = renderer.render(context, layout, frame.window, frame.nextStartM, texts,
-            frame.key?.dimmed == true, frame.key?.blockMeters ?: 100, general.ispalettezwift)
+        return ProfileDrawing(frame.key, frame.nextStartM, texts, general.ispalettezwift).also { it.window = frame.window }
+    }
 
+    private suspend fun composeFrame(
+        context: Context, drawing: ProfileDrawing, layout: ClimbLayout, renderer: ClimbProfileRenderer,
+    ): RemoteViews {
+        val texts = drawing.texts
+        val bitmaps = renderer.render(context, layout, drawing.window, drawing.nextStartM, texts,
+            drawing.key?.dimmed == true, drawing.key?.blockMeters ?: 100, drawing.zwift)
         return withContext(Dispatchers.Main) {
             glance.compose(context, DpSize.Unspecified) {
-                PaintedField(bitmaps, (listOf(frame.overlay.grade) + stats).joinToString())
+                PaintedField(bitmaps, (listOf(texts.grade) + texts.stats).joinToString())
             }.remoteViews
         }
     }

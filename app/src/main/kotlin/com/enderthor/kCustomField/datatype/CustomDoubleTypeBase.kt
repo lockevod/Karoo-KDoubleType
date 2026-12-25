@@ -111,7 +111,7 @@ abstract class CustomDoubleTypeBase(
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) =
-        startInto(context, config, EmitterSink(emitter))
+        startInto(context, config, EmitterSink(emitter, config, typeId))
 
     override fun startInto(context: Context, config: ViewConfig, sink: ViewSink) {
         Timber.d("DOUBLE StartView: field $extension index $globalIndex field $dataTypeId config: $config emitter: $sink")
@@ -236,6 +236,7 @@ abstract class CustomDoubleTypeBase(
                     // la igualdad es estructural: si la terna repite, la composición Glance y el
                     // updateView por Binder que vendrían detrás son trabajo tirado.
                     .distinctUntilChanged()
+                    .whileShown(sink.shown)
                     .onEach { Diag.input(diagKey) }
                     .conflate()
                     .onEach { Diag.renderStart(diagKey) }.onEach { (firstFieldState, secondFieldState, globalConfig) ->

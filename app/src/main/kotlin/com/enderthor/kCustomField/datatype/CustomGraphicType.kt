@@ -64,7 +64,7 @@ class CustomGraphicType(
     private val glance = GlanceRemoteViews()
 
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) =
-        startInto(context, config, EmitterSink(emitter))
+        startInto(context, config, EmitterSink(emitter, config, typeId))
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun startInto(context: Context, config: ViewConfig, sink: ViewSink) {
@@ -168,13 +168,14 @@ class CustomGraphicType(
                     true
                 }
                 .distinctUntilChanged()
-                .onEach { Diag.input(diagKey) }
+                .whileShown(sink.shown)
                 .conflate()
                 .catch { e -> Timber.e(e, "GRAPHIC flow stopped $dataTypeId") }
                 .collect { frame ->
                     try {
                         pacer.awaitSlot()
                         if (isCancelled.get() || frame == lastSent) return@collect
+                        Diag.input(diagKey) // after the check: a skipped frame would look like a stalled render
                         Diag.renderStart(diagKey)
                         val view = compose(context, renderer, frame, w, h)
                         if (isCancelled.get()) return@collect

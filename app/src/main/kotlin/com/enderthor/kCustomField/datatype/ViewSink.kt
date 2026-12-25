@@ -5,6 +5,8 @@ import android.widget.RemoteViews
 import io.hammerhead.karooext.internal.ViewEmitter
 import io.hammerhead.karooext.models.ViewConfig
 import io.hammerhead.karooext.models.ViewEvent
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /** karoo-ext's ViewEmitter is final; this seam lets a field's view be started into something else. */
 interface ViewSink {
@@ -13,12 +15,15 @@ interface ViewSink {
      * itself: the field must not send its own "Searching" frame nor hold back its first real one.
      */
     val standalone: Boolean get() = true
+    /** False while the ride page on screen does not have this field. */
+    val shown: Flow<Boolean> get() = flowOf(true)
     fun onNext(event: ViewEvent)
     fun updateView(view: RemoteViews)
     fun setCancellable(cancellable: () -> Unit)
 }
 
-class EmitterSink(private val emitter: ViewEmitter) : ViewSink {
+class EmitterSink(private val emitter: ViewEmitter, config: ViewConfig, typeId: String) : ViewSink {
+    override val shown = if (config.preview) flowOf(true) else VisiblePage.shows(typeId)
     override fun onNext(event: ViewEvent) = emitter.onNext(event)
     override fun updateView(view: RemoteViews) = emitter.updateView(view)
     override fun setCancellable(cancellable: () -> Unit) = emitter.setCancellable(cancellable)

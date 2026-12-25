@@ -117,6 +117,8 @@ class ProfileFrameKeyTest {
         assertNotEquals(key(win(2000.0)), key(win(2000.0), wpx = 480))
         assertNotEquals(key(win(2000.0)), key(win(2000.0), hpx = 170))
     }
+    @Test fun nothingRiddenIsNotRiddenUnknown() =
+        assertNotEquals(riddenPx(win(2000.0).copy(ridden = null), 400), riddenPx(win(2000.0).copy(ridden = emptyList()), 400))
     @Test fun degenerateWindowIsZero() =
         assertEquals(0, markerPx(ProfileWindow(emptyList(), 5.0, 5.0, 5.0, true), 400))
 

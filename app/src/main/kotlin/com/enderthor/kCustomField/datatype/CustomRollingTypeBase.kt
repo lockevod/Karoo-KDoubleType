@@ -104,7 +104,7 @@ abstract class CustomRollingTypeBase(
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) =
-        startInto(context, config, EmitterSink(emitter))
+        startInto(context, config, EmitterSink(emitter, config, typeId))
 
     override fun startInto(context: Context, config: ViewConfig, sink: ViewSink) {
         Timber.d("ROLLING StartView: field $extension index $index field $dataTypeId config: $config")
@@ -330,6 +330,7 @@ abstract class CustomRollingTypeBase(
                     .distinctUntilChanged()
                     // conflate() descarta emisiones intermedias mientras el render está ocupado
                     // (composición o espera de ViewPacer): el siguiente pinta el estado más reciente.
+                    .whileShown(sink.shown)
                     .onEach { Diag.input(diagKey) }
                     .conflate()
                     .onEach { Diag.renderStart(diagKey) }

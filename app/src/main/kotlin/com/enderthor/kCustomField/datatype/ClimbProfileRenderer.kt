@@ -16,10 +16,10 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** A metric under the graph; [color] = its zone, null when it has none. */
-internal class StripCell(val icon: Int, val text: String, val color: Int?)
+internal data class StripCell(val icon: Int, val text: String, val color: Int?)
 
 /** What a frame shows around the graph. Stats and grade as "number unit". */
-internal class ProfileTexts(
+internal data class ProfileTexts(
     val grade: String, val gradeColor: Int?, val stats: List<String>, val strip: List<StripCell>, val message: String?,
 )
 

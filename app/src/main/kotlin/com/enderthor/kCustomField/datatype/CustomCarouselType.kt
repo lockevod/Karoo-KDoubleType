@@ -22,12 +22,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.retryWhen
@@ -54,6 +56,7 @@ private const val SEARCHING_MS = 2_000L
 internal class ChildSlot(
     private val frames: MutableStateFlow<Any?>,
     private val diagKey: String?,
+    private val shown: Flow<Boolean> = flowOf(true),
     private val now: () -> Long = SystemClock::elapsedRealtime,
 ) {
     private val lock = Any()
@@ -124,6 +127,7 @@ internal class ChildSlot(
 
     private inner class Proxy(private val g: Int) : ViewSink {
         override val standalone get() = false
+        override val shown get() = this@ChildSlot.shown // its own type is not on the page, the carousel is
 
         override fun onNext(event: ViewEvent) = Unit // the carousel owns header/stream state
 
@@ -155,14 +159,14 @@ class CustomCarouselType(
         filterCarouselViews(settings.getOrNull(carouselIndex)?.views.orEmpty()).filter { resolveChild(it) != null }
 
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) {
-        val sink = EmitterSink(emitter)
+        val sink = EmitterSink(emitter, config, typeId)
         Timber.d("CAROUSEL startView $dataTypeId preview=${config.preview}")
         // Per invocation: the SDK may cancel the previous view after this one started.
         val isCancelled = AtomicBoolean(false)
         val diagKey = Diag.viewKey("CAROUSEL", carouselIndex, config.preview)
         val pacer = ViewPacer()
         val frames = MutableStateFlow<Any?>(null)
-        val slot = ChildSlot(frames, diagKey)
+        val slot = ChildSlot(frames, diagKey, sink.shown)
         val scope = CoroutineScope(Dispatchers.IO + Job())
         // Whatever ends the scope (cancel, preview grace) also stops the child.
         scope.coroutineContext[Job]?.invokeOnCompletion { slot.close() }

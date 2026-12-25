@@ -126,13 +126,13 @@ data class ProfileFrameKey(
     val dimmed: Boolean,
     val inClimb: Boolean = false,
     val marker: Boolean = true,
-    /** Edges of the ridden stretches seen in the window, in pixels. */
-    val riddenPx: List<Int> = emptyList(),
+    /** Edges of the ridden stretches seen in the window, in pixels; null = not known, all behind is drawn as ridden. */
+    val riddenPx: List<Int>? = null,
 )
 
-fun riddenPx(window: ProfileWindow, widthPx: Int): List<Int> =
-    window.ridden.orEmpty().filter { it.second > window.fromM && it.first < window.toM }
-        .flatMap { listOf(it.first, it.second) }.map { markerPx(window.copy(posM = it), widthPx) }
+fun riddenPx(window: ProfileWindow, widthPx: Int): List<Int>? =
+    window.ridden?.filter { it.second > window.fromM && it.first < window.toM }
+        ?.flatMap { listOf(it.first, it.second) }?.map { markerPx(window.copy(posM = it), widthPx) }
 
 fun markerPx(window: ProfileWindow, widthPx: Int): Int {
     val span = window.toM - window.fromM

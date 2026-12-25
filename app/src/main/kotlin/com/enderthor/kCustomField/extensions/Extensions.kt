@@ -37,6 +37,7 @@ import com.enderthor.kCustomField.datatype.RollingTime
 import com.enderthor.kCustomField.datatype.defaultRollingTimes
 
 import io.hammerhead.karooext.KarooSystemService
+import io.hammerhead.karooext.models.ActiveRidePage
 import io.hammerhead.karooext.models.ActiveRideProfile
 import io.hammerhead.karooext.models.HttpResponseState
 import io.hammerhead.karooext.models.KarooEvent
@@ -386,6 +387,15 @@ fun KarooSystemService.streamActiveRideProfile(): Flow<ActiveRideProfile> = call
     val listenerId = addConsumer<ActiveRideProfile>(
         onError = { msg -> close(IllegalStateException("ride profile stream error: $msg")) },
         onComplete = { close(IllegalStateException("ride profile stream completed")) },
+    ) { event -> trySend(event) }
+    awaitClose { removeConsumer(listenerId) }
+}.buffer(Channel.CONFLATED)
+
+/** Ride page on screen, same shape as [streamNavigationState]. */
+fun KarooSystemService.streamActiveRidePage(): Flow<ActiveRidePage> = callbackFlow {
+    val listenerId = addConsumer<ActiveRidePage>(
+        onError = { msg -> close(IllegalStateException("ride page stream error: $msg")) },
+        onComplete = { close(IllegalStateException("ride page stream completed")) },
     ) { event -> trySend(event) }
     awaitClose { removeConsumer(listenerId) }
 }.buffer(Channel.CONFLATED)

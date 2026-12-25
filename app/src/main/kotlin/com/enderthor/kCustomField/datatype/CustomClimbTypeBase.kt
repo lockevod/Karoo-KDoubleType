@@ -136,7 +136,7 @@ abstract class CustomClimbTypeBase(
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) =
-        startInto(context, config, EmitterSink(emitter))
+        startInto(context, config, EmitterSink(emitter, config, typeId))
 
     override fun startInto(context: Context, config: ViewConfig, sink: ViewSink) {
         Timber.d("CLIMB StartView: field $extension index $globalIndex field $dataTypeId config: $config emitter: $sink")
@@ -378,6 +378,7 @@ abstract class CustomClimbTypeBase(
                     // correcto: 6 streams a 1Hz recomponiendo sin que cambie nada era el mayor
                     // desperdicio de CPU de la vista.
                     .distinctUntilChanged()
+                    .whileShown(sink.shown)
                     .onEach { Diag.input(diagKey) }
                     .conflate()
                     .onEach { Diag.renderStart(diagKey) }.onEach { (result, isOnClimb) ->
