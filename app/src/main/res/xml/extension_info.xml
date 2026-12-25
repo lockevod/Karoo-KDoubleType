@@ -4,12 +4,6 @@
     icon="@drawable/ic_field"
     id="kcustomfield"
     scansDevices="false">
-    <BonusAction
-        actionId="carousel-one-next"
-        displayName="@string/action_carousel1_next" />
-    <BonusAction
-        actionId="carousel-two-next"
-        displayName="@string/action_carousel2_next" />
     <DataType
         description="@string/custom_double_description1"
         displayName="@string/custom_double1"
@@ -119,18 +113,6 @@
         icon="@drawable/ic_field"
         typeId="custom-bell" />
     <DataType
-        description="@string/carousel_description"
-        displayName="@string/carousel_one"
-        graphical="true"
-        icon="@drawable/ic_field"
-        typeId="carousel-one" />
-    <DataType
-        description="@string/carousel_description"
-        displayName="@string/carousel_two"
-        graphical="true"
-        icon="@drawable/ic_field"
-        typeId="carousel-two" />
-    <DataType
         description="@string/power_field_description"
         displayName="@string/power_field"
         graphical="true"
@@ -148,22 +130,4 @@
         graphical="true"
         icon="@drawable/ic_field"
         typeId="powerhr-one" />
-    <DataType
-        description="@string/speed_field_description"
-        displayName="@string/speed_field"
-        graphical="true"
-        icon="@drawable/ic_field"
-        typeId="speed-one" />
-    <DataType
-        description="@string/speeddistance_field_description"
-        displayName="@string/speeddistance_field"
-        graphical="true"
-        icon="@drawable/ic_field"
-        typeId="speeddistance-one" />
-    <DataType
-        description="@string/gears_field_description"
-        displayName="@string/gears_field"
-        graphical="true"
-        icon="@drawable/ic_field"
-        typeId="gears-one" />
 </ExtensionInfo>

@@ -6,6 +6,8 @@ KDouble is a **Karoo cycling computer extension** (`com.enderthor.kCustomField`)
 - **Extension service** (`KarooCustomFieldExtension`): runs on the Karoo, renders fields as `RemoteViews` via Glance.
 - **Config activity** (`MainActivity` → `TabLayout`): Compose UI for the user to configure each field slot.
 
+**Release 5.0 publishes only the climb profile and the Power, Heart rate and Power + HR graphic fields.** Carousel, Speed, Speed + distance and Gears are switched off (not in `extension_info.xml`, `types`, the Special tab or, for `CarouselTapReceiver`, the manifest); their code stays and `release/5.1.0` turns them back on.
+
 ## Architecture
 
 ```

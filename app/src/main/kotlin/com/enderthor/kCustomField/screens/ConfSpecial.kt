@@ -36,14 +36,13 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 private enum class SpecialPage(val label: Int) {
-    CAROUSEL(R.string.carousel_short), CLIMB(R.string.climb_profile_one), POWER(R.string.power_field), HR(R.string.hr_field),
-    POWER_HR(R.string.powerhr_field), SPEED(R.string.speed_field), SPEED_DISTANCE(R.string.speeddistance_field), GEARS(R.string.gears_field)
+    CLIMB(R.string.climb_profile_one), POWER(R.string.power_field), HR(R.string.hr_field),
+    POWER_HR(R.string.powerhr_field)
 }
 
 @Composable
 fun ConfSpecial(ctx: Context) {
-    var page by rememberSaveable { mutableStateOf(SpecialPage.CAROUSEL) }
-    var carousel by rememberSaveable { mutableIntStateOf(0) }
+    var page by rememberSaveable { mutableStateOf(SpecialPage.CLIMB) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -64,23 +63,12 @@ fun ConfSpecial(ctx: Context) {
         ElevatedCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 key(page) { when (page) {
-                    SpecialPage.CAROUSEL -> {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(R.string.carousel_one, R.string.carousel_two).forEachIndexed { i, label ->
-                                PickButton(stringResource(label), carousel == i, Modifier.weight(1f)) { carousel = i }
-                            }
-                        }
-                        key(carousel) { CarouselCard(ctx, carousel) }
-                    }
                     SpecialPage.CLIMB -> ClimbProfileCard(ctx, 0)
                     SpecialPage.POWER -> PowerCard(ctx)
                     SpecialPage.HR -> CellsCard(ctx, HR_SECONDARY_OPTIONS, { it.hr.secondaries }) { s, c -> s.copy(hr = s.hr.copy(secondaries = c)) }
                     SpecialPage.POWER_HR -> CellsCard(ctx, COMBO_SECONDARY_OPTIONS, { it.combo.secondaries }, note = R.string.special_order_pair,
                         powerMain = { it.combo.main }, setMain = { s, m -> s.copy(combo = s.combo.copy(main = m)) },
                     ) { s, c -> s.copy(combo = s.combo.copy(secondaries = c)) }
-                    SpecialPage.SPEED -> CellsCard(ctx, SPEED_SECONDARY_OPTIONS, { it.speed }) { s, c -> s.copy(speed = c) }
-                    SpecialPage.SPEED_DISTANCE -> CellsCard(ctx, SPEED_SECONDARY_OPTIONS, { it.speedDistance }, note = R.string.special_order_pair) { s, c -> s.copy(speedDistance = c) }
-                    SpecialPage.GEARS -> CellsCard(ctx, GEARS_SECONDARY_OPTIONS, { it.gears }) { s, c -> s.copy(gears = c) }
                 } }
             }
         }
