@@ -118,7 +118,7 @@ abstract class CustomDoubleTypeBase(
         Timber.d("VIEWCONFIG [DOUBLE/$dataTypeId]: viewSize=${config.viewSize} gridSize=${config.gridSize} textSize=${config.textSize} effectiveFieldSize=${getEffectiveFieldSize(config.gridSize.second, config.textSize)}")
 
         val scopeJob = Job()
-        val scope = CoroutineScope(Dispatchers.IO + scopeJob)
+        val scope = CoroutineScope(fieldDispatcher + scopeJob)
         // setCancellable ignora deliberadamente el cancel cuando config.preview=true (cancelarlo
         // ahí dejaba el editor de perfiles en blanco), así que el scope de un preview no lo
         // cancela NADIE en el acto: el apagado va con margen, en el propio setCancellable
@@ -165,7 +165,7 @@ abstract class CustomDoubleTypeBase(
 
 
 
-        val configjob = scope.launch {
+        val configjob = scope.launch(Dispatchers.IO) {
             sink.onNext(UpdateGraphicConfig(showHeader = false))
             sink.onNext(ShowCustomStreamState(message = "", color = null))
             awaitCancellation()

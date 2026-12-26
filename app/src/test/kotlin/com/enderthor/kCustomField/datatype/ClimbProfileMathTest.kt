@@ -52,6 +52,25 @@ class ClimbProfileMathTest {
         assertEquals(-5.0, b[1].grade, 1e-9)
     }
 
+    /** Dense, sparse and repeated points: every block edge must match a plain search of the whole profile. */
+    @Test fun blocksMatchPlainInterpolation() {
+        val r = java.util.Random(7)
+        var d = 0.0
+        val pts = List(3_000) { i -> ProfilePoint(d, r.nextInt(900).toDouble()).also { d += if (i % 5 == 0) 0.0 else r.nextInt(300) / 2.0 } }
+        fun elev(x: Double): Double {
+            if (x <= pts.first().distM) return pts.first().elevM
+            val k = (1 until pts.size).firstOrNull { x <= pts[it].distM } ?: return pts.last().elevM
+            val (q, p) = pts[k - 1] to pts[k]
+            return if (p.distM <= q.distM) p.elevM else q.elevM + (p.elevM - q.elevM) * (x - q.distM) / (p.distM - q.distM)
+        }
+        val b = toBlocks(pts, 100)
+        assertEquals(pts.last().distM, b.last().startM + b.last().lengthM, 1e-6)
+        b.forEach {
+            assertEquals(elev(it.startM), it.elevStartM, 1e-9)
+            assertEquals((elev(it.startM + it.lengthM) - elev(it.startM)) / it.lengthM * 100, it.grade, 1e-6)
+        }
+    }
+
     @Test fun reverse() {
         val r = reverseProfile(line, 400.0)
         assertEquals(listOf(0.0, 150.0, 400.0), r.map { it.distM })

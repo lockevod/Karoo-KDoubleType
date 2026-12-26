@@ -167,7 +167,7 @@ class CustomCarouselType(
         val pacer = ViewPacer()
         val frames = MutableStateFlow<Any?>(null)
         val slot = ChildSlot(frames, diagKey, sink.shown)
-        val scope = CoroutineScope(Dispatchers.IO + Job())
+        val scope = CoroutineScope(fieldDispatcher + Job())
         // Whatever ends the scope (cancel, preview grace) also stops the child.
         scope.coroutineContext[Job]?.invokeOnCompletion { slot.close() }
 
@@ -264,7 +264,7 @@ class CustomCarouselType(
                     Diag.renderStart(diagKey)
                     val view = compose(context, frame, config.preview, nextLabel)
                     if (isCancelled.get()) return@collect
-                    sink.updateView(view)
+                    sink.send(view)
                     pacer.mark()
                     lastRendered = frame
                     Diag.rendered(diagKey)

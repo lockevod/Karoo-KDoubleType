@@ -52,17 +52,20 @@ fun decodeElevationPolyline(encoded: String): List<ProfilePoint> {
 fun reverseProfile(points: List<ProfilePoint>, routeDistance: Double): List<ProfilePoint> =
     points.map { ProfilePoint(routeDistance - it.distM, it.elevM) }.sortedBy { it.distM }
 
-private fun elevAt(points: List<ProfilePoint>, d: Double): Double {
+/** Index of the point that ends the segment holding [d], looking from [from]; points.size past the end. */
+private fun segmentEnd(points: List<ProfilePoint>, d: Double, from: Int = 1): Int {
+    var k = from
+    while (k < points.size && d > points[k].distM) k++
+    return k
+}
+
+private fun elevAt(points: List<ProfilePoint>, d: Double, k: Int = segmentEnd(points, d)): Double {
     if (d <= points.first().distM) return points.first().elevM
-    for (k in 1 until points.size) {
-        val p = points[k]
-        if (d <= p.distM) {
-            val q = points[k - 1]
-            val run = p.distM - q.distM
-            return if (run <= 0) p.elevM else q.elevM + (p.elevM - q.elevM) * (d - q.distM) / run
-        }
-    }
-    return points.last().elevM
+    if (k >= points.size) return points.last().elevM
+    val p = points[k]
+    val q = points[k - 1]
+    val run = p.distM - q.distM
+    return if (run <= 0) p.elevM else q.elevM + (p.elevM - q.elevM) * (d - q.distM) / run
 }
 
 fun toBlocks(points: List<ProfilePoint>, blockM: Int): List<ProfileBlock> {
@@ -70,11 +73,15 @@ fun toBlocks(points: List<ProfilePoint>, blockM: Int): List<ProfileBlock> {
     val total = points.last().distM
     val out = ArrayList<ProfileBlock>()
     var s = points.first().distM
+    var es = points.first().elevM
+    var k = 1 // only moves forward: a long route has thousands of points and this runs on the fields' shared lane
     while (s < total - 1e-9) {
         val e = minOf(s + blockM, total)
-        val es = elevAt(points, s)
-        out.add(ProfileBlock(s, e - s, (elevAt(points, e) - es) / (e - s) * 100.0, es))
+        k = segmentEnd(points, e, k)
+        val ee = elevAt(points, e, k)
+        out.add(ProfileBlock(s, e - s, (ee - es) / (e - s) * 100.0, es))
         s = e
+        es = ee
     }
     return out
 }

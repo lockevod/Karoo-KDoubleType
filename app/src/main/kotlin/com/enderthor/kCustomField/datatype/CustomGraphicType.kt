@@ -71,7 +71,7 @@ class CustomGraphicType(
         // Per invocation: the SDK may cancel the previous view after this one started.
         val isCancelled = AtomicBoolean(false)
         val diagKey = Diag.viewKey("GRAPHIC", kind.ordinal, config.preview)
-        val scope = CoroutineScope(Dispatchers.IO + Job())
+        val scope = CoroutineScope(fieldDispatcher + Job())
 
         sink.setCancellable {
             try {
@@ -110,7 +110,7 @@ class CustomGraphicType(
             scope.launch {
                 try {
                     val view = compose(context, renderer, previewFrame(context, nCells), w, h)
-                    if (!isCancelled.get()) sink.updateView(view)
+                    if (!isCancelled.get()) sink.send(view)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -179,7 +179,7 @@ class CustomGraphicType(
                         Diag.renderStart(diagKey)
                         val view = compose(context, renderer, frame, w, h)
                         if (isCancelled.get()) return@collect
-                        sink.updateView(view)
+                        sink.send(view)
                         pacer.mark()
                         lastSent = frame
                         Diag.rendered(diagKey)

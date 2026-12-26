@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.conflate
@@ -112,7 +111,7 @@ abstract class CustomRollingTypeBase(
 
 
         val scopeJob = Job()
-        val scope = CoroutineScope(Dispatchers.IO + scopeJob)
+        val scope = CoroutineScope(fieldDispatcher + scopeJob)
         // setCancellable ignora deliberadamente el cancel cuando config.preview=true (cancelarlo
         // ahí dejaba el editor de perfiles en blanco), así que el scope de un preview no lo
         // cancela NADIE en el acto: el apagado va con margen, en el propio setCancellable
@@ -140,7 +139,7 @@ abstract class CustomRollingTypeBase(
 
         val globalIndex = index
 
-        val configjob = scope.launch {
+        val configjob = scope.launch(Dispatchers.IO) {
             sink.onNext(UpdateGraphicConfig(showHeader = false))
             sink.onNext(ShowCustomStreamState(message = "", color = null))
             awaitCancellation()
@@ -222,7 +221,6 @@ abstract class CustomRollingTypeBase(
                                 delay(delayFactor * rollingtime(currentSetting).time)
                             }
                         }
-                        .flowOn(Dispatchers.IO)
                         .distinctUntilChanged()
                         .catch { e ->
                             Timber.e(e, "Error in cyclicIndexFlow")

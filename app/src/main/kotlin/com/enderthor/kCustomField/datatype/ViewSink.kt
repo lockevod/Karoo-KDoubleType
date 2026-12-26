@@ -5,8 +5,11 @@ import android.widget.RemoteViews
 import io.hammerhead.karooext.internal.ViewEmitter
 import io.hammerhead.karooext.models.ViewConfig
 import io.hammerhead.karooext.models.ViewEvent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.withContext
 
 /** karoo-ext's ViewEmitter is final; this seam lets a field's view be started into something else. */
 interface ViewSink {
@@ -28,6 +31,18 @@ class EmitterSink(private val emitter: ViewEmitter, config: ViewConfig, typeId: 
     override fun updateView(view: RemoteViews) = emitter.updateView(view)
     override fun setCancellable(cancellable: () -> Unit) = emitter.setCancellable(cancellable)
 }
+
+/**
+ * Where every field runs its streams, all on one lane at a time (composition is on Main and cancels come from binder
+ * threads: locks are still needed). A sensor value crosses about ten operators; on plain
+ * Dispatchers.IO each step could wake another thread (~19 wake-ups per value measured on a Karoo 3; one lane halves the CPU).
+ * Never block in it: all fields would wait. ViewSink.onNext and updateView are synchronous calls to the Karoo: see [send].
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal val fieldDispatcher = Dispatchers.IO.limitedParallelism(1)
+
+/** updateView without holding [fieldDispatcher] while the Karoo answers. */
+internal suspend fun ViewSink.send(view: RemoteViews) = withContext(Dispatchers.IO) { updateView(view) }
 
 interface SinkView {
     fun startInto(context: Context, config: ViewConfig, sink: ViewSink)

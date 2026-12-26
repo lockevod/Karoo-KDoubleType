@@ -167,7 +167,7 @@ class CustomClimbProfileType(
         // Per invocation: the SDK may cancel the previous view after this one started.
         val isCancelled = AtomicBoolean(false)
         val diagKey = Diag.viewKey("CLIMBPROFILE", index, config.preview)
-        val scope = CoroutineScope(Dispatchers.IO + Job())
+        val scope = CoroutineScope(fieldDispatcher + Job())
 
         sink.setCancellable {
             try {
@@ -208,7 +208,7 @@ class CustomClimbProfileType(
                 try {
                     val settings = context.streamClimbProfileSettings().first().getOrNull(index) ?: ClimbProfileSettings(index)
                     val view = previewView(context, settings, layout, renderer)
-                    if (!isCancelled.get()) sink.updateView(view)
+                    if (!isCancelled.get()) sink.send(view)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -390,7 +390,7 @@ class CustomClimbProfileType(
                         Diag.renderStart(diagKey)
                         val view = composeFrame(context, drawing, layout, renderer)
                         if (isCancelled.get()) return@collect
-                        sink.updateView(view)
+                        sink.send(view)
                         pacer.mark()
                         lastSent = drawing
                         Diag.rendered(diagKey)

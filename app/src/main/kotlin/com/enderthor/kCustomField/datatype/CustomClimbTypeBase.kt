@@ -129,7 +129,6 @@ abstract class CustomClimbTypeBase(
                 isOnClimbFlow.value = newIsOnClimb
                 Timber.d("CLIMB isOnClimb changed to: $newIsOnClimb")
             }
-            .flowOn(Dispatchers.IO)
             .launchIn(scope)  // usa el scope padre — se cancela automáticamente con él
     }
 
@@ -144,7 +143,7 @@ abstract class CustomClimbTypeBase(
         Timber.d("VIEWCONFIG [CLIMB/$dataTypeId]: viewSize=${config.viewSize} gridSize=${config.gridSize} textSize=${config.textSize} effectiveFieldSize=$effectiveFieldSize")
 
         val scopeJob = Job()
-        val scope = CoroutineScope(Dispatchers.IO + scopeJob)
+        val scope = CoroutineScope(fieldDispatcher + scopeJob)
         // setCancellable ignora deliberadamente el cancel cuando config.preview=true (cancelarlo
         // ahí dejaba el editor de perfiles en blanco), así que el scope de un preview no lo
         // cancela NADIE en el acto: el apagado va con margen, en el propio setCancellable
@@ -203,7 +202,7 @@ abstract class CustomClimbTypeBase(
 
 
 
-        val configjob = scope.launch {
+        val configjob = scope.launch(Dispatchers.IO) {
             sink.onNext(UpdateGraphicConfig(showHeader = false))
             sink.onNext(ShowCustomStreamState(message = "", color = null))
             awaitCancellation()
