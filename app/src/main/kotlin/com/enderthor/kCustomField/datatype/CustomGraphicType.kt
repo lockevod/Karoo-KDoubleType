@@ -279,9 +279,10 @@ class CustomGraphicType(
             kind == Kind.GEARS && rear != null && ratio == null -> secondaries.filter { it != KarooAction.GEAR_RATIO }
             else -> secondaries
         }
+        val zoned = kind.name !in cfg.settings.plainCells
         return GraphicFrame(mains, shownCells.map { a ->
             when (a) {
-                KarooAction.COUPLING -> GraphicCell(secondaryLabel(a), couplingText(snap), couplingColor(snap))
+                KarooAction.COUPLING -> GraphicCell(secondaryLabel(a), couplingText(snap), couplingColor(snap).takeIf { zoned })
                 KarooAction.GEAR_RATIO -> GraphicCell(secondaryLabel(a), secondaryText(a, ratio), null)
                 KarooAction.GEAR_BATTERY -> shiftingBattery(states[a]).let { b ->
                     GraphicCell(secondaryLabel(a), batteryText(b), when (b) {
@@ -292,7 +293,15 @@ class CustomGraphicType(
                 }
                 KarooAction.DISTANCE_REMAIN, KarooAction.TIMETODEST ->
                     GraphicCell(secondaryLabel(a), secondaryText(a, shown(a)?.takeIf { it > 0.0 }), null)
-                else -> GraphicCell(secondaryLabel(a), secondaryText(a, shown(a)), null)
+                // On its zone colour, as in the climb profile's strip (power, heart rate, grade, W′).
+                else -> {
+                    val v = cellValue(a, raw(a))
+                    GraphicCell(secondaryLabel(a), secondaryText(a, shown(a)), when (if (zoned) cellTint(a, v) else CellTint.NONE) {
+                        CellTint.ZONE -> metricZoneColor(context, a, v ?: 0.0, 0.0, cfg.profile, cfg.general.ispalettezwift)
+                        CellTint.DESCENT -> descentBlue(v ?: 0.0)
+                        CellTint.NONE -> null
+                    }, tagRoom = zoned && a.zone in listOf("powerZones", "heartRateZones", "slopeZones", "wprimeZones"))
+                }
             }
         })
     }

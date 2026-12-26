@@ -24,8 +24,8 @@ class PowerHrSettingsTest {
 
     @Test fun `non power metric replaced and list padded`() {
         val s = PowerHrSettings(
-            power = PowerFieldSettings(main = "SPEED", secondaries = listOf("CADENCE")),
-            hr = HrFieldSettings(listOf("POWER", "HR_ZONE"))
+            power = PowerFieldSettings(main = "SPEED", secondaries = listOf("SLOPE")),
+            hr = HrFieldSettings(listOf("SLOPE", "HR_ZONE"))
         ).sanitized()
         assertEquals("POWER3s", s.power.main)
         assertEquals(listOf("POWER30s", "POWER_NORMALIZED", "COUPLING"), s.power.secondaries)
@@ -39,7 +39,7 @@ class PowerHrSettingsTest {
     }
 
     @Test fun `new fields are sanitized`() {
-        val s = PowerHrSettings(combo = ComboFieldSettings("HR", listOf("TSS", "CADENCE")), speed = listOf("GEAR_RATIO", "SLOPE"), gears = emptyList()).sanitized()
+        val s = PowerHrSettings(combo = ComboFieldSettings("HR", listOf("TSS", "SLOPE")), speed = listOf("GEAR_RATIO", "SLOPE"), gears = emptyList()).sanitized()
         assertEquals(ComboFieldSettings("POWER3s", listOf("TSS", "HRPERCENT", "COUPLING")), s.combo)
         assertEquals(listOf("AVERAGE_SPEED", "SLOPE", "SPEED_LAP"), s.speed)
         assertEquals(DEFAULT_GEARS_SECONDARIES, s.gears)
@@ -68,6 +68,55 @@ class PowerHrSettingsTest {
             val hp = mergePowerHr(mergePowerHr(stored) { it.copy(hr = h) }) { it.copy(power = p) }
             assertEquals(expected, jsonWithUnknownKeys.decodeFromString<PowerHrSettings>(ph))
             assertEquals(expected, jsonWithUnknownKeys.decodeFromString<PowerHrSettings>(hp))
+        }
+    }
+
+    @Test fun `power and heart rate metrics are allowed in the three fields`() {
+        val mixed = listOf("AVERAGE_HR", "POWER_NORMALIZED", "CADENCE")
+        val s = PowerHrSettings(PowerFieldSettings(secondaries = mixed), HrFieldSettings(mixed), ComboFieldSettings("POWER3s", mixed)).sanitized()
+        assertEquals(listOf(mixed, mixed, mixed), listOf(s.power.secondaries, s.hr.secondaries, s.combo.secondaries))
+    }
+
+    @Test fun `cell colours are on by default and switched per field`() {
+        val off = PowerHrSettings().withCellZones("HR", false)
+        assertEquals(emptySet<String>(), jsonWithUnknownKeys.decodeFromString<PowerHrSettings>("{}").plainCells)
+        assertEquals(setOf("HR"), off.sanitized().plainCells)
+        assertEquals(PowerHrSettings(), off.withCellZones("HR", true))
+    }
+
+    @Test fun `zero power or pulse has no colour and descents have their own`() {
+        fun tint(a: KarooAction, raw: Double?) = cellTint(a, cellValue(a, raw))
+        assertEquals(CellTint.NONE, tint(KarooAction.POWER3s, 0.0))
+        assertEquals(CellTint.NONE, tint(KarooAction.AVERAGE_POWER, 0.4)) // shown as 0
+        assertEquals(CellTint.NONE, tint(KarooAction.HR, null))
+        assertEquals(CellTint.NONE, tint(KarooAction.SLOPE, Double.NaN))
+        assertEquals(CellTint.ZONE, tint(KarooAction.AVERAGE_POWER, 0.6))
+        assertEquals(CellTint.ZONE, tint(KarooAction.WPRIME_BALANCE, 0.0))
+        assertEquals(CellTint.ZONE, tint(KarooAction.SLOPE, 9.0))
+        assertEquals(137.0, cellValue(KarooAction.AVERAGE_POWER, 137.4)!!, 0.0)
+    }
+
+    // The colour changes exactly where the number shown does, ties included.
+    @Test fun `grade colour agrees with the grade shown`() {
+        for (raw in listOf(-1.94, -1.95, -1.96, -2.0, -7.94, -7.95, -8.0, -15.0, 0.05, 2.0)) {
+            val shown = secondaryText(KarooAction.SLOPE, raw).toDouble()
+            val v = cellValue(KarooAction.SLOPE, raw)!!
+            assertEquals("tint at $raw", if (shown <= -2.0) CellTint.DESCENT else CellTint.ZONE, cellTint(KarooAction.SLOPE, v))
+            if (shown <= -2.0) assertEquals("blue at $raw", if (shown <= -8.0) 1 else 0, DESCENT_BLUES.indexOf(descentBlue(v)))
+        }
+    }
+
+    // A tag must be seen on the day (white) and night (black) backgrounds, and its text on it (FieldPainter.onColor's rule).
+    @Test fun `descent blues contrast with both backgrounds and their text`() {
+        fun lum(c: Int) = listOf(16 to 0.2126, 8 to 0.7152, 0 to 0.0722).sumOf { (shift, k) ->
+            val v = ((c shr shift) and 0xFF) / 255.0
+            k * if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4)
+        }
+        fun contrast(a: Double, b: Double) = (maxOf(a, b) + 0.05) / (minOf(a, b) + 0.05)
+        for (blue in DESCENT_BLUES) {
+            val l = lum(blue)
+            assert(contrast(l, 1.0) >= 3.0 && contrast(l, 0.0) >= 3.0) { "background: %x".format(blue) }
+            assert(contrast(l, if (l < 0.179) 1.0 else 0.0) >= 4.5) { "text: %x".format(blue) }
         }
     }
 

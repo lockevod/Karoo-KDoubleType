@@ -512,17 +512,21 @@ data class PowerHrSettings(
     val speed: List<String> = DEFAULT_SPEED_SECONDARIES,
     val speedDistance: List<String> = DEFAULT_SPEED_DISTANCE_SECONDARIES,
     val gears: List<String> = DEFAULT_GEARS_SECONDARIES,
+    /** Graphic fields (CustomGraphicType.Kind names) whose secondary cells are NOT coloured by zone. Empty = all coloured. */
+    val plainCells: Set<String> = emptySet(),
 )
+
+fun PowerHrSettings.withCellZones(kind: String, on: Boolean) = copy(plainCells = if (on) plainCells - kind else plainCells + kind)
 
 val POWER_MAIN_OPTIONS = listOf(KarooAction.POWER, KarooAction.POWER3s, KarooAction.POWER5s)
-val POWER_SECONDARY_OPTIONS = listOf(
+/** Secondaries of the Power, Heart rate and Power + HR fields: every power and every heart rate metric in all three, plus speed and cadence. */
+val POWER_HR_SECONDARY_OPTIONS = listOf(
     KarooAction.POWER, KarooAction.POWER3s, KarooAction.POWER5s, KarooAction.POWER30s, KarooAction.POWER20m,
     KarooAction.AVERAGE_POWER, KarooAction.POWER_LAP, KarooAction.POWER_NORMALIZED, KarooAction.IF,
-    KarooAction.TSS, KarooAction.WPRIME_BALANCE, KarooAction.COUPLING, KarooAction.SPEED
+    KarooAction.TSS, KarooAction.WPRIME_BALANCE,
+    KarooAction.HR, KarooAction.AVERAGE_HR, KarooAction.HRPERCENT, KarooAction.HR_ZONE,
+    KarooAction.COUPLING, KarooAction.SPEED, KarooAction.CADENCE
 )
-val HR_SECONDARY_OPTIONS = listOf(KarooAction.AVERAGE_HR, KarooAction.HRPERCENT, KarooAction.HR_ZONE, KarooAction.COUPLING, KarooAction.SPEED)
-
-val COMBO_SECONDARY_OPTIONS = (POWER_SECONDARY_OPTIONS + HR_SECONDARY_OPTIONS).distinct()
 val SPEED_SECONDARY_OPTIONS = listOf(
     KarooAction.AVERAGE_SPEED, KarooAction.MAX_SPEED, KarooAction.SPEED_LAP, KarooAction.DISTANCE, KarooAction.DISTANCE_LAP,
     KarooAction.DISTANCE_REMAIN, KarooAction.TIMETODEST, KarooAction.SLOPE, KarooAction.CADENCE,
@@ -543,11 +547,12 @@ private fun sanitizeMain(name: String) = if (POWER_MAIN_OPTIONS.any { it.name ==
 fun PowerHrSettings.sanitized() = PowerHrSettings(
     power = power.copy(
         main = sanitizeMain(power.main),
-        secondaries = sanitizeSecondaries(power.secondaries, POWER_SECONDARY_OPTIONS, DEFAULT_POWER_SECONDARIES)
+        secondaries = sanitizeSecondaries(power.secondaries, POWER_HR_SECONDARY_OPTIONS, DEFAULT_POWER_SECONDARIES)
     ),
-    hr = hr.copy(secondaries = sanitizeSecondaries(hr.secondaries, HR_SECONDARY_OPTIONS, DEFAULT_HR_SECONDARIES)),
-    combo = ComboFieldSettings(sanitizeMain(combo.main), sanitizeSecondaries(combo.secondaries, COMBO_SECONDARY_OPTIONS, DEFAULT_COMBO_SECONDARIES)),
+    hr = hr.copy(secondaries = sanitizeSecondaries(hr.secondaries, POWER_HR_SECONDARY_OPTIONS, DEFAULT_HR_SECONDARIES)),
+    combo = ComboFieldSettings(sanitizeMain(combo.main), sanitizeSecondaries(combo.secondaries, POWER_HR_SECONDARY_OPTIONS, DEFAULT_COMBO_SECONDARIES)),
     speed = sanitizeSecondaries(speed, SPEED_SECONDARY_OPTIONS, DEFAULT_SPEED_SECONDARIES),
     speedDistance = sanitizeSecondaries(speedDistance, SPEED_SECONDARY_OPTIONS, DEFAULT_SPEED_DISTANCE_SECONDARIES),
     gears = sanitizeSecondaries(gears, GEARS_SECONDARY_OPTIONS, DEFAULT_GEARS_SECONDARIES),
+    plainCells = plainCells,
 )

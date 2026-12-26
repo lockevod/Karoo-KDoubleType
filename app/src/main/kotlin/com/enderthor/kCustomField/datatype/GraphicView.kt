@@ -68,12 +68,14 @@ fun secondaryLabel(a: KarooAction): String = when (a) {
     KarooAction.POWER5s -> "5s"
     KarooAction.POWER30s -> "30s"
     KarooAction.POWER20m -> "20m"
-    KarooAction.AVERAGE_POWER, KarooAction.AVERAGE_HR -> "Avg"
+    KarooAction.AVERAGE_POWER -> "Avg W"
+    KarooAction.AVERAGE_HR -> "Avg HR"
+    KarooAction.HR -> "HR"
     KarooAction.POWER_LAP -> "Lap"
     KarooAction.POWER_NORMALIZED -> "NP"
     KarooAction.WPRIME_BALANCE -> "W′"
     KarooAction.HRPERCENT -> "%max"
-    KarooAction.HR_ZONE -> "Zone"
+    KarooAction.HR_ZONE -> "HR zone"
     KarooAction.AVERAGE_SPEED -> "Avg"
     KarooAction.MAX_SPEED -> "Max"
     KarooAction.SPEED_LAP -> "Lap spd"
@@ -97,7 +99,8 @@ fun secondaryText(a: KarooAction, value: Double?): String = when {
 
 // ---- Rendered state (equal frames are not sent) ----
 
-data class GraphicCell(val label: String, val text: String, val color: Int?)
+/** [tagRoom]: keep the room of the colour tag even without colour, so that the text does not change size when it comes and goes (coasting). */
+data class GraphicCell(val label: String, val text: String, val color: Int?, val tagRoom: Boolean = color != null)
 
 /** What goes beside or under a main value. */
 sealed interface Gauge
@@ -265,7 +268,7 @@ internal class GraphicRenderer : FieldPainter() {
         val room = cellW * 0.93f
         val beside = cells.size < 3 && h < 50f
         val labelScale = 0.5f
-        val valueEm = maxOf(cells.maxOf { em(it.text) + if (it.color != null) 0.24f else 0f }, em("000"))
+        val valueEm = maxOf(cells.maxOf { em(it.text) + if (it.tagRoom) 0.24f else 0f }, em("000"))
         val size = if (beside) minOf(h, room / (valueEm + 0.2f + cells.maxOf { em(it.label.uppercase()) } * labelScale))
             else minOf(h * 0.74f, room / valueEm)
         cells.forEachIndexed { i, cell ->
