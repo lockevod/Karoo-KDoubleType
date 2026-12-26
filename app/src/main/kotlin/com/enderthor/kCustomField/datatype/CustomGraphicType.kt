@@ -245,8 +245,10 @@ class CustomGraphicType(
         fun hr() = zoneMain(raw(KarooAction.HR), "bpm", hrSegments, cfg.profile.heartRateZones)
         fun speed(): GraphicMain {
             val v = shown(KarooAction.SPEED)
-            val (text, up) = speedDelta(v, shown(KarooAction.AVERAGE_SPEED))
-            return GraphicMain(oneDecimal(KarooAction.SPEED, v), if (imperial) "mph" else "km/h", listOf(DeltaGauge(text, up)))
+            val average = shown(KarooAction.AVERAGE_SPEED)
+            val marker = speedBandMarker(v, average)
+            return GraphicMain(oneDecimal(KarooAction.SPEED, v), if (imperial) "mph" else "km/h",
+                listOf(ZoneGauge(SPEED_BANDS, marker, marker?.let { speedDelta(v, average) })))
         }
         // Without a route the Karoo streams 0 remaining, not a missing value.
         val hasRoute = (raw(KarooAction.DISTANCE_REMAIN) ?: 0.0) > 0.0
@@ -301,7 +303,7 @@ class CustomGraphicType(
         fun cells(vararg c: Pair<KarooAction, String>) = c.take(nCells).map { (a, t) -> GraphicCell(secondaryLabel(a), t, null) }
         val power = zone("245", "W", 7, 3)
         val hr = zone("152", "bpm", 5, 2)
-        val speed = GraphicMain("32.4", "km/h", listOf(DeltaGauge("+2.1", true)))
+        val speed = GraphicMain("32.4", "km/h", listOf(ZoneGauge(SPEED_BANDS, speedBandMarker(32.4, 30.3), "+2.1")))
         return when (kind) {
             Kind.POWER -> GraphicFrame(listOf(power.copy(gauges = power.gauges + wPrime(context, 62.0))),
                 cells(KarooAction.POWER30s to "238", KarooAction.POWER_NORMALIZED to "231", KarooAction.COUPLING to "+3%"))

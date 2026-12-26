@@ -518,9 +518,9 @@ val POWER_MAIN_OPTIONS = listOf(KarooAction.POWER, KarooAction.POWER3s, KarooAct
 val POWER_SECONDARY_OPTIONS = listOf(
     KarooAction.POWER, KarooAction.POWER3s, KarooAction.POWER5s, KarooAction.POWER30s, KarooAction.POWER20m,
     KarooAction.AVERAGE_POWER, KarooAction.POWER_LAP, KarooAction.POWER_NORMALIZED, KarooAction.IF,
-    KarooAction.TSS, KarooAction.WPRIME_BALANCE, KarooAction.COUPLING
+    KarooAction.TSS, KarooAction.WPRIME_BALANCE, KarooAction.COUPLING, KarooAction.SPEED
 )
-val HR_SECONDARY_OPTIONS = listOf(KarooAction.AVERAGE_HR, KarooAction.HRPERCENT, KarooAction.HR_ZONE, KarooAction.COUPLING)
+val HR_SECONDARY_OPTIONS = listOf(KarooAction.AVERAGE_HR, KarooAction.HRPERCENT, KarooAction.HR_ZONE, KarooAction.COUPLING, KarooAction.SPEED)
 
 val COMBO_SECONDARY_OPTIONS = (POWER_SECONDARY_OPTIONS + HR_SECONDARY_OPTIONS).distinct()
 val SPEED_SECONDARY_OPTIONS = listOf(

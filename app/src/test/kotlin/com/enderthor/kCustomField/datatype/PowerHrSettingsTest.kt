@@ -24,7 +24,7 @@ class PowerHrSettingsTest {
 
     @Test fun `non power metric replaced and list padded`() {
         val s = PowerHrSettings(
-            power = PowerFieldSettings(main = "SPEED", secondaries = listOf("SPEED")),
+            power = PowerFieldSettings(main = "SPEED", secondaries = listOf("CADENCE")),
             hr = HrFieldSettings(listOf("POWER", "HR_ZONE"))
         ).sanitized()
         assertEquals("POWER3s", s.power.main)
@@ -39,7 +39,7 @@ class PowerHrSettingsTest {
     }
 
     @Test fun `new fields are sanitized`() {
-        val s = PowerHrSettings(combo = ComboFieldSettings("HR", listOf("TSS", "SPEED")), speed = listOf("GEAR_RATIO", "SLOPE"), gears = emptyList()).sanitized()
+        val s = PowerHrSettings(combo = ComboFieldSettings("HR", listOf("TSS", "CADENCE")), speed = listOf("GEAR_RATIO", "SLOPE"), gears = emptyList()).sanitized()
         assertEquals(ComboFieldSettings("POWER3s", listOf("TSS", "HRPERCENT", "COUPLING")), s.combo)
         assertEquals(listOf("AVERAGE_SPEED", "SLOPE", "SPEED_LAP"), s.speed)
         assertEquals(DEFAULT_GEARS_SECONDARIES, s.gears)
@@ -69,5 +69,17 @@ class PowerHrSettingsTest {
             assertEquals(expected, jsonWithUnknownKeys.decodeFromString<PowerHrSettings>(ph))
             assertEquals(expected, jsonWithUnknownKeys.decodeFromString<PowerHrSettings>(hp))
         }
+    }
+
+    @Test
+    fun `speed is allowed in the power and heart rate fields`() {
+        val s = PowerHrSettings(
+            power = PowerFieldSettings(secondaries = listOf("SPEED", "TSS", "IF")),
+            hr = HrFieldSettings(listOf("SPEED", "HR_ZONE", "COUPLING")),
+            combo = ComboFieldSettings("POWER3s", listOf("TSS", "SPEED", "COUPLING")),
+        ).sanitized()
+        assertEquals("SPEED", s.power.secondaries[0])
+        assertEquals("SPEED", s.hr.secondaries[0])
+        assertEquals("SPEED", s.combo.secondaries[1])
     }
 }

@@ -102,11 +102,26 @@ class GraphicDataTest {
     }
 
     @Test fun `delta against the average`() {
-        assertEquals("+2.1" to true, speedDelta(32.4, 30.3))
-        assertEquals("-11.7" to false, speedDelta(18.6, 30.3))
-        assertEquals("+0.0" to true, speedDelta(30.26, 30.3))
-        assertEquals("--" to null, speedDelta(null, 30.3))
-        assertEquals("--" to null, speedDelta(28.8, 0.0))
+        assertEquals("+2.1", speedDelta(32.4, 30.3))
+        assertEquals("-12", speedDelta(18.6, 30.3))
+        assertEquals("+0.0", speedDelta(30.26, 30.3))
+        assertEquals(null, speedDelta(null, 30.3))
+        assertEquals(null, speedDelta(28.8, 0.0))
+        // same tenths on screen = same marker, so the frame is not sent again
+        assertEquals(speedBandMarker(30.0, 30.31), speedBandMarker(30.04, 30.34))
+        // a tenth more of average does not move the marker (Codex: 30.0 against 42.0 and 42.1, bar without notch)
+        assertEquals(speedBandMarker(30.0, 42.0), speedBandMarker(30.0, 42.1))
+        assertEquals(speedBandMarker(30.0, 30.3), speedBandMarker(30.0, 30.4))
+        // the text and the bar never disagree at the start of a ride
+        assertEquals(null, speedDelta(0.02, 0.01))
+        assertEquals("-0.1", speedDelta(0.14, 0.16))
+        // band bar: the average is the middle of the middle band, 10 % of it per band, clamped at the ends
+        assertEquals(0.5f, speedBandMarker(30.0, 30.0)!!, 0.001f)
+        assertEquals(3, currentSegment(speedBandMarker(31.4, 30.0), SPEED_BANDS.size))
+        assertEquals(4, currentSegment(speedBandMarker(32.4, 30.3), SPEED_BANDS.size))
+        assertEquals(0, currentSegment(speedBandMarker(5.0, 30.0), SPEED_BANDS.size))
+        assertEquals(6, currentSegment(speedBandMarker(70.0, 30.0), SPEED_BANDS.size))
+        assertEquals(null, speedBandMarker(28.8, 0.0))
     }
 
     @Test fun `missing distance to destination is not read from the fields next to it`() {

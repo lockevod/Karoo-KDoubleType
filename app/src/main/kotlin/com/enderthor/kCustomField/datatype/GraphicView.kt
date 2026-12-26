@@ -103,8 +103,6 @@ data class GraphicCell(val label: String, val text: String, val color: Int?)
 sealed interface Gauge
 data class ZoneGauge(val segments: List<Int>, val marker: Float?, val label: String?) : Gauge
 data class WPrimeGauge(val percent: Int?, val color: Int) : Gauge
-/** Difference with the average: green above, orange below, grey unknown. */
-data class DeltaGauge(val text: String, val up: Boolean?) : Gauge
 data class ProgressGauge(val fraction: Float, val text: String) : Gauge
 data class GearsGauge(val front: Gear?, val rear: Gear?) : Gauge
 
@@ -154,7 +152,7 @@ internal class GraphicRenderer : FieldPainter() {
     private fun drawBeside(c: Canvas, ink: Canvas, m: GraphicMain, w: Float, top: Float) {
         val pad = w * 0.015f
         val em = mainEm(m)
-        val share = when (m.gauges.firstOrNull()) { null -> 0.97f; is DeltaGauge -> 0.62f; else -> 0.54f }
+        val share = if (m.gauges.isEmpty()) 0.97f else 0.54f
         val size = minOf(top * 1.22f, w * share / em)
         value(ink, "${m.text} ${m.unit}".trim(), pad, top / 2f, size, unitScale = UNIT)
         val x = pad + em * size + w * 0.025f
@@ -165,14 +163,6 @@ internal class GraphicRenderer : FieldPainter() {
         } else when (val g = m.gauges.firstOrNull()) {
             null -> {}
             is ZoneGauge -> gauge(c, ink, g, x, top * 0.18f, colW, top * 0.58f)
-            is DeltaGauge -> {
-                val label = "VS AVG"
-                // In a low slot the label would be 1 mm tall: all for the number.
-                if (top < 80f) return delta(c, ink, g, x, top * 0.1f, colW, top * 0.8f)
-                val labelSize = minOf(top * 0.26f, colW * 0.9f / em(label))
-                write(ink, label, x + (colW - em(label) * labelSize) / 2f, top * 0.16f, labelSize)
-                delta(c, ink, g, x, top * 0.33f, colW, top * 0.55f)
-            }
             is GearsGauge -> gauge(c, ink, g, x, top * 0.06f, colW, top * 0.88f)
             else -> gauge(c, ink, g, x, top * 0.27f, colW, top * 0.46f)
         }
@@ -222,7 +212,6 @@ internal class GraphicRenderer : FieldPainter() {
                     c.restore()
                 }
             }
-            is DeltaGauge -> delta(c, ink, g, x, top, w, h)
             is ProgressGauge -> {
                 bar(c, ink, g.fraction, PROGRESS, x, top, w, h)
                 val size = minOf(h * 1.05f, w * 0.9f / em(g.text))
@@ -244,25 +233,6 @@ internal class GraphicRenderer : FieldPainter() {
         c.drawRect(x, top, x + w * fraction.coerceIn(0f, 1f), top + h, fill)
         c.restore()
         outline(ink, x, top, x + w, top + h, r)
-    }
-
-    /** Tag with an arrow: the direction reads without relying on the colour. */
-    private fun delta(c: Canvas, ink: Canvas, g: DeltaGauge, x: Float, top: Float, w: Float, h: Float) {
-        val s = g.text
-        bar(c, ink, 1f, when (g.up) { null -> TRACK; true -> UP; false -> DOWN }, x, top, w, h)
-        val arrow = if (g.up == null) 0f else 0.75f
-        val size = minOf(h * 1.05f, w * 0.88f / (em(s) + arrow))
-        val left = x + (w - (em(s) + arrow) * size) / 2f
-        val mid = top + h / 2f
-        if (g.up != null) {
-            val a = size * 0.27f
-            val tip = if (g.up) -a else a
-            path.rewind()
-            path.moveTo(left, mid - tip); path.lineTo(left + 2 * a, mid - tip); path.lineTo(left + a, mid + tip); path.close()
-            fill.color = Color.BLACK
-            c.drawPath(path, fill)
-        }
-        write(c, s, left + arrow * size, mid, size)
     }
 
     /**
@@ -331,8 +301,6 @@ internal class GraphicRenderer : FieldPainter() {
         const val UNIT = 0.2f
         const val TRACK = 0xFFCFCFCF.toInt()
         const val IDLE_PLATE = 0xFF8A8A8A.toInt()
-        const val UP = 0xFF1FD98A.toInt()
-        const val DOWN = 0xFFF9743F.toInt()
         const val PROGRESS = 0xFF3DB8D6.toInt()
     }
 }
