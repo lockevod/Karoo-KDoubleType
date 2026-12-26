@@ -356,14 +356,14 @@ abstract class CustomDoubleTypeBase(
                                             firstvalueRight,
                                             secondvalueRight,
                                             false,
-                                            false,
                                             if (firstFieldState is StreamState) firstFieldState else null,
                                             if (secondFieldState is StreamState) secondFieldState else null,
-                                            generalSettings.distanceWithDecimals
+                                            generalSettings.distanceWithDecimals,
+                                            config.viewSize.first
                                         )
                                     }.remoteViews
                                     pacer.awaitSlot()
-                                    if (!isCancelled.get()) { sink.updateView(newView); pacer.mark(); Diag.rendered(diagKey); pacer.awaitSlot() }
+                                    if (!isCancelled.get()) { sink.updateChanged(newView); pacer.mark(); Diag.rendered(diagKey); pacer.awaitSlot() }
                                 }
                             } catch (e: Exception) {
                                 if (e is CancellationException) {

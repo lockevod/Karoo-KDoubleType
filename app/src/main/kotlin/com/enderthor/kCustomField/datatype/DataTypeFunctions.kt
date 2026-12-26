@@ -130,7 +130,7 @@ internal class StickyEmitter(
 }
 
 
-// Espaciado de emitter.updateView por vista. karoo-ext 1.1.9 (ViewEmitter.updateView) descarta en
+// Espaciado de emitter.updateView por vista. karoo-ext 1.1.10 (ViewEmitter.updateView) descarta en
 // NUESTRO proceso cualquier update a < 900 ms del último aceptado ("ViewEmitter: ignoring
 // updateView, too soon", límite intencionado de 1 Hz) y no lo reenvía: si el descartado era el
 // último cambio, el campo se quedaba con el valor anterior (o en "Searching...") hasta el siguiente.

@@ -1,8 +1,13 @@
 package com.enderthor.kCustomField.datatype
 
 import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.util.TypedValue
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.*
@@ -256,98 +261,42 @@ fun trimNumberTo3Chars(x: String, maxChars: Int = 3): String {
 }
 
 
-@Composable
-private fun VerticalDivider(isTopField: Boolean, fieldSize: FieldSize, isdivider: Boolean,isClimbField: Boolean = false) {
-    val height = when {
-        isClimbField -> 1.dp
-        isTopField -> 10.dp
-        fieldSize == FieldSize.LARGE -> 28.dp
-        else -> 14.dp
-    }
-    Box(modifier = GlanceModifier.fillMaxWidth().height(height)) {
-        Row(modifier = GlanceModifier.fillMaxSize()) {
-            Column(modifier = GlanceModifier.defaultWeight()) {}
-            if (isdivider) Spacer(modifier = GlanceModifier.fillMaxHeight().width(1.dp).background(TextDayNight))
-            Column(modifier = GlanceModifier.defaultWeight()) {}
-        }
-    }
+private fun FieldPosition.toHorizontal(): Alignment.Horizontal = when (this) {
+    FieldPosition.CENTER -> Alignment.CenterHorizontally
+    FieldPosition.RIGHT -> Alignment.End
+    FieldPosition.LEFT -> Alignment.Start
 }
 
+/**
+ * Every Glance node is a view that the Karoo builds again on each update of the field: about 2 ms each on a
+ * Karoo 3 (the double field had 27 and took 65 ms). So a gap is a padding and not a Spacer, and a container is
+ * added only where an alignment needs it.
+ *
+ * Glance truncates paddings, but sizes are rounded from Android 12 on (the system converts them; before, Glance
+ * does and truncates): this is the padding that takes the pixels that a Spacer of [spacer] dp plus a padding of
+ * [padding] dp took.
+ */
 @Composable
-private fun IconRow(
-    icon: Int,
-    colorFilter: ColorFilter,
-    layout: FieldPosition,
-    modifier: GlanceModifier = GlanceModifier.fillMaxWidth()
-) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalAlignment = when (layout) {
-            FieldPosition.CENTER -> Alignment.CenterHorizontally
-            FieldPosition.RIGHT -> Alignment.End
-            FieldPosition.LEFT -> Alignment.Start
-        }
-    ) {
-        Image(
-            provider = ImageProvider(icon),
-            contentDescription = null,
-            modifier = GlanceModifier.size(20.dp),
-            colorFilter = colorFilter
-        )
-    }
+private fun gap(spacer: Int, padding: Int = 0): Dp {
+    val density = LocalContext.current.resources.displayMetrics.density
+    val size = spacer * density
+    val spacerPx = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) size.roundToInt() else size.toInt()
+    return ((spacerPx + (padding * density).toInt() + 0.01f) / density).dp
 }
 
-
+/**
+ * Font size in sp, [usual] at most, at which [text] fits in one line of [cellPx] pixels less [reservedDp]
+ * (icon, gaps, divider): a number wider than its cell was split in two lines. [cellPx] 0 = width unknown,
+ * [usual]. Never below 18 sp: a text that long wraps, which still shows every digit.
+ */
 @Composable
-private fun NumberRow(
-    number: String,
-    zoneColor: ColorProvider,
-    layout: FieldPosition,
-    fieldSize: FieldSize,
-    onlyOne: Boolean,
-    isheadwind: Boolean = false,
-    iszone: Boolean = false,
-    textColor: ColorProvider
-) {
-    val padding = if (fieldSize == FieldSize.LARGE) 8.dp else 2.dp
-    val fontSize = when {
-        onlyOne -> 42.sp
-        number.length > 3 -> 32.sp
-        else -> 38.sp
-    }
-
-    Row(
-        modifier = GlanceModifier
-            .fillMaxHeight()
-            .fillMaxWidth()
-            .padding(bottom = padding),
-        verticalAlignment = if (isheadwind) Alignment.CenterVertically else Alignment.Bottom,
-        horizontalAlignment = when (layout) {
-            FieldPosition.CENTER -> Alignment.CenterHorizontally
-            FieldPosition.RIGHT -> Alignment.End
-            FieldPosition.LEFT -> Alignment.Start
-        }
-    ) {
-        Text(
-            text = number,
-            style = TextStyle(
-                fontWeight = FontWeight.Bold,
-                fontSize = fontSize,
-                fontFamily = FontFamily.Monospace,
-                color = if (iszone) textColor else TextDayNight
-            )
-        )
-        Spacer(
-            modifier = GlanceModifier
-                .fillMaxHeight()
-                .width(2.dp)
-                .background(zoneColor)
-        )
-    }
+private fun fittingSp(text: String, usual: Int, cellPx: Int, reservedDp: Int): Int {
+    if (cellPx <= 0 || text.isEmpty()) return usual
+    val metrics = LocalContext.current.resources.displayMetrics
+    val paint = Paint().apply { typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); textSize = 100f }
+    val pxPerSp = paint.measureText(text) / 100f * TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1f, metrics)
+    return ((cellPx - reservedDp * metrics.density) / pxPerSp).toInt().coerceIn(minOf(18, usual), usual)
 }
-
-
 
 @Composable
 private fun OneIconRow(
@@ -495,27 +444,53 @@ private fun OneNumberRow(
 }
 
 
+/**
+ * A cell with the number and its icon on one line. [modifier] is the cell's. With [leftAtTop] a left-aligned
+ * cell keeps its line at the top, as these fields always drew it.
+ */
 @Composable
-private fun HorizontalScreenContent(number: String, icon: Int, colorFilter: ColorProvider, layout: FieldPosition, iszone: Boolean, fontSize: Int = 38, iconSize: Int = 20, maxLines: Int = Int.MAX_VALUE, iconGap: Int = 5) {
-   val colorIcon= ColorFilter.tint(colorFilter)
-    Row(
-        modifier = GlanceModifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalAlignment = when (layout.name) {
-            "CENTER" -> Alignment.CenterHorizontally
-            "RIGHT" -> Alignment.End
-            else -> Alignment.Start
-        }
-    ) {
-        if (layout.name == "LEFT") {
-            Image(
-                provider = ImageProvider(icon),
-                contentDescription = "Icon",
-                modifier = GlanceModifier.size(iconSize.dp),
-                colorFilter = colorIcon
+private fun NumberBesideIcon(modifier: GlanceModifier, number: String, icon: Int, colorFilter: ColorProvider, layout: FieldPosition, iszone: Boolean, fontSize: Int = 38, iconSize: Int = 20, maxLines: Int = Int.MAX_VALUE, iconGap: Int = 5, leftAtTop: Boolean, cellPx: Int = 0) {
+    val left = layout == FieldPosition.LEFT
+    val line: @Composable (GlanceModifier) -> Unit = { m ->
+        Row(modifier = m, verticalAlignment = Alignment.CenterVertically, horizontalAlignment = layout.toHorizontal()) {
+            val image: @Composable () -> Unit = {
+                Image(
+                    provider = ImageProvider(icon),
+                    contentDescription = "Icon",
+                    modifier = GlanceModifier.size(iconSize.dp),
+                    colorFilter = ColorFilter.tint(colorFilter)
+                )
+            }
+            if (left) image()
+            Text(
+                text = number,
+                style = TextStyle(
+                    fontWeight = FontWeight.Bold,
+                    // reserved: the icon, its gap and the field's side paddings
+                    fontSize = fittingSp(number, fontSize, cellPx, iconSize + 8).sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = if (iszone) colorFilter else TextDayNight,
+                    textAlign = when (layout) {
+                        FieldPosition.CENTER -> TextAlign.Center
+                        FieldPosition.RIGHT -> TextAlign.End
+                        FieldPosition.LEFT -> TextAlign.Start
+                    }
+                ),
+                maxLines = maxLines,
+                modifier = GlanceModifier.defaultWeight().let { if (left) it.padding(start = gap(6)) else it.padding(end = gap(iconGap)) }
             )
-            Spacer(modifier = GlanceModifier.width(6.dp))
+            if (!left) image()
         }
+    }
+    if (left && leftAtTop) Column(modifier = modifier) { line(GlanceModifier.fillMaxWidth()) } else line(modifier)
+}
+
+// Celda del sextuple en slots grandes: el icono va en la esquina superior derecha (no en
+// línea con el número), así el dígito dispone de TODO el ancho de la columna y cabe mucho
+// más grande. El número se centra; maxLines=1 evita el salto.
+@Composable
+private fun SextupleBigCell(modifier: GlanceModifier, topGap: Int, number: String, icon: Int, colorFilter: ColorProvider, iszone: Boolean, fontSize: Int, iconSize: Int) {
+    Box(modifier = modifier.padding(top = gap(topGap)), contentAlignment = Alignment.Center) {
         Text(
             text = number,
             style = TextStyle(
@@ -523,47 +498,10 @@ private fun HorizontalScreenContent(number: String, icon: Int, colorFilter: Colo
                 fontSize = fontSize.sp,
                 fontFamily = FontFamily.Monospace,
                 color = if (iszone) colorFilter else TextDayNight,
-                textAlign = when (layout.name) {
-                    "CENTER" -> TextAlign.Center
-                    "RIGHT" -> TextAlign.End
-                    else -> TextAlign.Start
-                }
+                textAlign = TextAlign.Center
             ),
-            maxLines = maxLines,
-            modifier = GlanceModifier.defaultWeight()
+            maxLines = 1
         )
-        if (layout.name != "LEFT") {
-            Spacer(modifier = GlanceModifier.width(iconGap.dp).fillMaxHeight())
-            Image(
-                provider = ImageProvider(icon),
-                contentDescription = "Icon",
-                modifier = GlanceModifier.size(iconSize.dp),
-                colorFilter = colorIcon
-            )
-        }
-        Spacer(modifier = GlanceModifier.height(1.dp).background(TextDayNight))
-    }
-}
-
-// Variante para el sextuple en slots grandes: el icono va en la esquina superior
-// derecha (no en línea con el número), así el dígito dispone de TODO el ancho de la
-// columna y cabe mucho más grande. El número se centra; maxLines=1 evita el salto.
-@Composable
-private fun SextupleBigCellContent(number: String, icon: Int, colorFilter: ColorProvider, iszone: Boolean, fontSize: Int, iconSize: Int) {
-    Box(modifier = GlanceModifier.fillMaxSize()) {
-        Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                text = number,
-                style = TextStyle(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = fontSize.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = if (iszone) colorFilter else TextDayNight,
-                    textAlign = TextAlign.Center
-                ),
-                maxLines = 1
-            )
-        }
         Box(modifier = GlanceModifier.fillMaxSize().padding(end = 2.dp, top = 1.dp), contentAlignment = Alignment.TopEnd) {
             Image(
                 provider = ImageProvider(icon),
@@ -576,19 +514,15 @@ private fun SextupleBigCellContent(number: String, icon: Int, colorFilter: Color
 }
 
 
+/** A cell with the icon above its number; [modifier] is the cell's. */
 @Composable
-private fun SingleHorizontalField(icon: Int, iconColor: ColorProvider, layout: FieldPosition, fieldSize: FieldSize, zoneColor: ColorProvider, number: String, isheadwind: Boolean, iszone: Boolean, thousandsSuffix: Char = 'k', fit: Boolean = true) {
-    val height = when (fieldSize) {
-        FieldSize.LARGE -> 12.dp
-        FieldSize.SMALL -> 6.dp
-        FieldSize.MEDIUM -> 9.dp
-        FieldSize.EXTRA_LARGE ->15.dp
+private fun IconOverNumber(modifier: GlanceModifier, icon: Int, iconColor: ColorProvider, layout: FieldPosition, fieldSize: FieldSize, number: String, isheadwind: Boolean, iszone: Boolean, thousandsSuffix: Char = 'k', fit: Boolean = true, cellPx: Int = 0) {
+    val top = when (fieldSize) {
+        FieldSize.LARGE -> 12
+        FieldSize.SMALL -> 6
+        FieldSize.MEDIUM -> 9
+        FieldSize.EXTRA_LARGE -> 15
     }
-
-
-    Spacer(modifier = GlanceModifier.height(height))
-    IconRow(icon, ColorFilter.tint(iconColor), layout)
-    Spacer(modifier = GlanceModifier.height(5.dp))
     // Presupuesto con signo ("-1500" necesita 5) y compactación honesta: un valor que
     // no cabe pasa a "12k"/"12L" en vez de perder dígitos por la derecha (error 10x).
     // El presupuesto se mide sobre el núcleo sin el marcador "~" de estimación (KGhost),
@@ -597,9 +531,52 @@ private fun SingleHorizontalField(icon: Int, iconColor: ColorProvider, layout: F
     val maxChars = (if (core.startsWith('-')) 5 else 4) + (number.length - core.length)
     // fit=false para pares L/R ("47/53"): el recorte genérico los dejaría en "47/5".
     val fitted = if (fit) fitNumberToChars(number, maxChars, thousandsSuffix) else number
-    if (isheadwind && fieldSize == FieldSize.MEDIUM) NumberRow(fitted, zoneColor, layout, fieldSize, false,true,iszone,iconColor)
-    else NumberRow(fitted, zoneColor, layout, fieldSize, false,false,iszone,iconColor)
+    val align = layout.toHorizontal()
+    Column(modifier = modifier.padding(top = gap(top)), horizontalAlignment = align) {
+        Image(
+            provider = ImageProvider(icon),
+            contentDescription = null,
+            modifier = GlanceModifier.size(20.dp),
+            colorFilter = ColorFilter.tint(iconColor)
+        )
+        Box(
+            modifier = GlanceModifier.fillMaxSize().padding(top = gap(5), bottom = if (fieldSize == FieldSize.LARGE) 8.dp else 2.dp),
+            contentAlignment = Alignment(align, if (isheadwind && fieldSize == FieldSize.MEDIUM) Alignment.CenterVertically else Alignment.Bottom)
+        ) {
+            Text(
+                text = fitted,
+                style = TextStyle(
+                    fontWeight = FontWeight.Bold,
+                    // reserved: the gap at the end, the divider and the field's side paddings
+                    fontSize = fittingSp(fitted, if (fitted.length > 3) 32 else 38, cellPx, 4).sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = if (iszone) iconColor else TextDayNight
+                ),
+                modifier = GlanceModifier.padding(end = gap(2))
+            )
+        }
+    }
+}
 
+/** A cell with the wind arrow and the wind speed over it; [modifier] is the cell's. */
+@Composable
+private fun WindCell(modifier: GlanceModifier, baseBitmap: Bitmap, bearing: Int, fontSize: Int, overlayText: String) {
+    Box(modifier = modifier.padding(start = 2.dp, top = gap(10, 2), end = 2.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
+        Image(
+            modifier = GlanceModifier.fillMaxSize(),
+            provider = ImageProvider(getArrowBitmapByBearing(baseBitmap, bearing)),
+            contentDescription = "Relative wind direction indicator",
+            contentScale = ContentScale.Fit,
+            colorFilter = ColorFilter.tint(TextDayNight)
+        )
+        if (overlayText.isNotEmpty()) {
+            Text(
+                overlayText,
+                style = TextStyle(TextDayNight, fontSize = (0.6 * fontSize).sp, fontFamily = FontFamily.Monospace),
+                modifier = GlanceModifier.background(OverlayBgDay, OverlayBgNight).padding(1.dp)
+            )
+        }
+    }
 }
 
 
@@ -679,46 +656,36 @@ fun RollingFieldScreen(
         val numberSecond = if (noPowerData) "--" else formatNumber(secondValue, isInt, isTime, isCivil, isClimb)
 
 
-        Box(modifier = GlanceModifier.fillMaxSize()) {
-            Row(
-                modifier = if (iskaroo3) GlanceModifier.fillMaxSize()
-                    .cornerRadius(6.dp) else GlanceModifier.fillMaxSize()
+        val top = when (fieldsize) {
+            FieldSize.SMALL -> 2
+            FieldSize.MEDIUM -> 4
+            else -> 1
+        }
+        Column(modifier = GlanceModifier.fillMaxSize().background(zonecolor).padding(top = gap(top)).let { if (iskaroo3) it.cornerRadius(6.dp) else it }) {
+            if (fieldsize == FieldSize.LARGE || fieldsize == FieldSize.EXTRA_LARGE) NotSupported(
+                "Size Not Supported",
+                24
             )
-            {
-                Column(modifier = GlanceModifier.defaultWeight().background(zonecolor)) {
-                    when (fieldsize) {
-
-                        FieldSize.SMALL -> Spacer(modifier = GlanceModifier.height(2.dp))
-                        FieldSize.MEDIUM -> Spacer(modifier = GlanceModifier.height(4.dp))
-                        else -> Spacer(modifier = GlanceModifier.height(1.dp))
-
-                    }
-                    if (fieldsize == FieldSize.LARGE || fieldsize == FieldSize.EXTRA_LARGE) NotSupported(
-                        "Size Not Supported",
-                        24
-                    )
-                    else {
-                        OneIconRow(icon, iconColor, label.uppercase(), isRealZone, fieldsize, isClimb)
-                        // El presupuesto se mide sobre el núcleo SIN el marcador "~" (que
-                        // fitNumberToChars conserva aparte): si no, "~-125" se tomaría como
-                        // positivo y se recortaría el último dígito.
-                        val core = number.removePrefix("~")
-                        val markerBudget = number.length - core.length
-                        OneNumberRow(
-                            // Presupuesto con signo y compactación honesta (ver fitNumberToChars)
-                            if (isClimb && !isFA) fitNumberToChars(number, (if (core.startsWith('-')) 5 else 4) + markerBudget, thousandsSuffixFor(action))
-                            else fitNumberToChars(number, 6 + markerBudget, thousandsSuffixFor(action)),
-                            clayout,
-                            fieldsize,
-                            (textSize * (if (ispreview) 0.8 else if (isClimb) 1.1 else 1.0)).roundToInt(),
-                            isRealZone,
-                            iconColor,
-                            ispower,
-                            numberSecond.take(3),
-                            isClimb
-                        )
-                    }
-                }
+            else {
+                OneIconRow(icon, iconColor, label.uppercase(), isRealZone, fieldsize, isClimb)
+                // El presupuesto se mide sobre el núcleo SIN el marcador "~" (que
+                // fitNumberToChars conserva aparte): si no, "~-125" se tomaría como
+                // positivo y se recortaría el último dígito.
+                val core = number.removePrefix("~")
+                val markerBudget = number.length - core.length
+                OneNumberRow(
+                    // Presupuesto con signo y compactación honesta (ver fitNumberToChars)
+                    if (isClimb && !isFA) fitNumberToChars(number, (if (core.startsWith('-')) 5 else 4) + markerBudget, thousandsSuffixFor(action))
+                    else fitNumberToChars(number, 6 + markerBudget, thousandsSuffixFor(action)),
+                    clayout,
+                    fieldsize,
+                    (textSize * (if (ispreview) 0.8 else if (isClimb) 1.1 else 1.0)).roundToInt(),
+                    isRealZone,
+                    iconColor,
+                    ispower,
+                    numberSecond.take(3),
+                    isClimb
+                )
             }
         }
     } else HeadwindDirection(baseBitmap, winddiff, textSize, windtext)
@@ -744,8 +711,10 @@ fun DoubleScreenSelector(
     selector: Int, showH: Boolean, leftNumber: Double, rightNumber: Double, leftField: DoubleFieldType, rightField: DoubleFieldType,
     iconColorLeft: ColorProvider, iconColorRight: ColorProvider,
     zoneColorLeft: ColorProvider, zoneColorRight: ColorProvider, fieldSize: FieldSize,
-    isKaroo3: Boolean, layout: FieldPosition, text: String, windDirection: Int, baseBitmap: Bitmap, isdivider:Boolean, leftNumberSecond:Double = 0.0, rightNumberSecond:Double = 0.0, isClimb: Boolean = false, isClimbField: Boolean = false,
-    leftFieldState: StreamState? = null, rightFieldState: StreamState? = null, distanceWithDecimals: Boolean = false){
+    isKaroo3: Boolean, layout: FieldPosition, text: String, windDirection: Int, baseBitmap: Bitmap, isdivider:Boolean, leftNumberSecond:Double = 0.0, rightNumberSecond:Double = 0.0, isClimb: Boolean = false,
+    leftFieldState: StreamState? = null, rightFieldState: StreamState? = null, distanceWithDecimals: Boolean = false,
+    /** Width of the field in pixels (0 = unknown): numbers are sized to fit in their cell. */
+    widthPx: Int = 0){
 
 
     val leftIcon= leftField.kaction.icon
@@ -799,63 +768,15 @@ fun DoubleScreenSelector(
 
   // Timber.w("newLeft: $newLeft  iconColorLeft: $iconColorLeft  zoneColorLeft: $zoneColorLeft  iszoneLeft: $iszoneLeft")
     if (!showH || ispowerLeft || ispowerRight) {
-        when (fieldSize) {
-            FieldSize.SMALL -> DoubleTypesVerticalScreenSmall(
-                newLeft,
-                newRight,
-                leftIcon,
-                rightIcon,
-                iconColorLeft,
-                iconColorRight,
-                zoneColorLeft,
-                zoneColorRight,
-                isKaroo3,
-                layout,
-                iszoneLeft,
-                iszoneRight,
-                isdivider
-            )
-
-            FieldSize.MEDIUM, FieldSize.LARGE, FieldSize.EXTRA_LARGE -> DoubleTypesVerticalScreenBig(
-                newLeft,
-                newRight,
-                leftIcon,
-                rightIcon,
-                iconColorLeft,
-                iconColorRight,
-                zoneColorLeft,
-                zoneColorRight,
-                isKaroo3,
-                layout,
-                iszoneLeft,
-                iszoneRight,
-                isdivider
-            )
-
-        }
+        DoubleTypesVerticalScreen(
+            newLeft, newRight, leftIcon, rightIcon, iconColorLeft, iconColorRight, zoneColorLeft, zoneColorRight,
+            isKaroo3, layout, iszoneLeft, iszoneRight, isdivider, small = fieldSize == FieldSize.SMALL, widthPx = widthPx
+        )
     } else {
         DoubleTypesScreenHorizontal(
-            newLeft,
-            newRight,
-            icon1,
-            icon2,
-            iconColor1,
-            iconColor2,
-            zoneColor1,
-            zoneColor2,
-            fieldSize,
-            isKaroo3,
-            layout,
-            selector,
-            text,
-            windDirection,
-            baseBitmap,
-            iszoneLeft,
-            iszoneRight,
-            isdivider,
-            isClimbField,
-            thousandsSuffixFor(leftField.kaction),
-            thousandsSuffixFor(rightField.kaction)
+            newLeft, newRight, icon1, icon2, iconColor1, iconColor2, zoneColor1, zoneColor2,
+            fieldSize, isKaroo3, layout, selector, text, windDirection, baseBitmap, iszoneLeft, iszoneRight, isdivider,
+            thousandsSuffixFor(leftField.kaction), thousandsSuffixFor(rightField.kaction), widthPx
         )
     }
 }
@@ -976,80 +897,16 @@ fun SextupleScreenSelector(
     val cellFourth = trimCell(newFourth, fourthField.kaction, isFourthInt)
     val cellFifth = trimCell(newFifth, fifthField.kaction, isFifthInt)
     val cellSixth = trimCell(newSixth, sixthField.kaction, isSixthInt)
-    when (fieldSize) {
-        FieldSize.SMALL -> SextupleTypesVerticalScreenSmall(
-            cellFirst,
-            cellSecond,
-            cellThird,
-            cellFourth,
-            cellFifth,
-            cellSixth,
-            firstIcon,
-            secondIcon,
-            thirdIcon,
-            fourthIcon,
-            fifthIcon,
-            sixthIcon,
-            iconColorFirst,
-            iconColorSecond,
-            iconColorThird,
-            iconColorFourth,
-            iconColorFifth,
-            iconColorSixth,
-            zoneColorFirst,
-            zoneColorSecond,
-            zoneColorThird,
-            zoneColorFourth,
-            zoneColorFifth,
-            zoneColorSixth,
-            isKaroo3,
-            layout,
-            iszoneFirst,
-            iszoneSecond,
-            iszoneThird,
-            iszoneFourth,
-            iszoneFifth,
-            iszoneSixth,
-            isdivider
-        )
-
-        FieldSize.MEDIUM, FieldSize.LARGE, FieldSize.EXTRA_LARGE -> SextupleTypesVerticalScreenBig(
-            cellFirst,
-            cellSecond,
-            cellThird,
-            cellFourth,
-            cellFifth,
-            cellSixth,
-            firstIcon,
-            secondIcon,
-            thirdIcon,
-            fourthIcon,
-            fifthIcon,
-            sixthIcon,
-            iconColorFirst,
-            iconColorSecond,
-            iconColorThird,
-            iconColorFourth,
-            iconColorFifth,
-            iconColorSixth,
-            zoneColorFirst,
-            zoneColorSecond,
-            zoneColorThird,
-            zoneColorFourth,
-            zoneColorFifth,
-            zoneColorSixth,
-            isKaroo3,
-            layout,
-            iszoneFirst,
-            iszoneSecond,
-            iszoneThird,
-            iszoneFourth,
-            iszoneFifth,
-            iszoneSixth,
-            isdivider,
-            fieldSize
-        )
-    }
+    val cells = listOf(
+        SextupleCell(cellFirst, firstIcon, iconColorFirst, zoneColorFirst, iszoneFirst),
+        SextupleCell(cellSecond, secondIcon, iconColorSecond, zoneColorSecond, iszoneSecond),
+        SextupleCell(cellThird, thirdIcon, iconColorThird, zoneColorThird, iszoneThird),
+        SextupleCell(cellFourth, fourthIcon, iconColorFourth, zoneColorFourth, iszoneFourth),
+        SextupleCell(cellFifth, fifthIcon, iconColorFifth, zoneColorFifth, iszoneFifth),
+        SextupleCell(cellSixth, sixthIcon, iconColorSixth, zoneColorSixth, iszoneSixth),
+    )
+    if (fieldSize == FieldSize.SMALL) SextupleTypesVerticalScreenSmall(cells, isKaroo3, layout, isdivider)
+    else SextupleTypesVerticalScreenBig(cells, isKaroo3, isdivider, fieldSize)
 }
 
 
@@ -1075,7 +932,7 @@ private const val TRIPLE_ICON_GAP = 12
 @Composable
 fun TripleScreenSelector(
     cells: List<TripleCell>, ishorizontal: Boolean, fieldSize: FieldSize, isKaroo3: Boolean, layout: FieldPosition,
-    isdivider: Boolean, distanceWithDecimals: Boolean, windtext: String, windDirection: Int, baseBitmap: Bitmap
+    isdivider: Boolean, distanceWithDecimals: Boolean, windtext: String, windDirection: Int, baseBitmap: Bitmap, widthPx: Int = 0
 ) {
     // Sin tope de tamaño: las capas reparten por pesos. Un hueco de ancho completo y 1/3 de alto
     // llega como grid=(60, 20) → EXTRA_LARGE, y rechazarlo dejaba el campo en "Size Not Supported".
@@ -1095,7 +952,7 @@ fun TripleScreenSelector(
         maxLen == 4 -> 30 to 18
         else -> 24 to 16
     }
-    if (ishorizontal) TripleTypesScreenRow(views, fieldSize, isKaroo3, layout, isdivider, windtext, windDirection, baseBitmap)
+    if (ishorizontal) TripleTypesScreenRow(views, fieldSize, isKaroo3, layout, isdivider, windtext, windDirection, baseBitmap, widthPx)
     else TripleTypesScreenColumn(views, fontSize, iconSize, isKaroo3, layout, isdivider, windtext, windDirection, baseBitmap)
 }
 
@@ -1166,6 +1023,7 @@ fun ClimbScreenSelector(
     // (los paneles laterales de 90dp no soportan LARGE/EXTRA_LARGE)
     val innerFieldSize = if (effectiveFieldSize.ordinal > FieldSize.MEDIUM.ordinal) FieldSize.MEDIUM else effectiveFieldSize
     val centerTextSize = if (innerFieldSize == FieldSize.SMALL) 30 else 40
+    val sidePx = (90 * LocalContext.current.resources.displayMetrics.density).toInt()
 
     if (!isClimbEnabled)
     {
@@ -1194,10 +1052,10 @@ fun ClimbScreenSelector(
                     leftNumberSecond = firstValueRight,
                     rightNumberSecond = secondValueRight,
                     isClimb = false,
-                    isClimbField = true,
                     leftFieldState = firstFieldState,
                     rightFieldState = secondFieldState,
-                    distanceWithDecimals = distanceWithDecimals
+                    distanceWithDecimals = distanceWithDecimals,
+                    widthPx = fieldSize / 2
                 )
             }
 
@@ -1233,10 +1091,10 @@ fun ClimbScreenSelector(
                     leftNumberSecond = thirdValueRight,
                     rightNumberSecond = fourthValueRight,
                     isClimb = false,
-                    isClimbField = true,
                     leftFieldState = thirdFieldState,
                     rightFieldState = fourthFieldState,
-                    distanceWithDecimals = distanceWithDecimals
+                    distanceWithDecimals = distanceWithDecimals,
+                    widthPx = fieldSize / 2
                 )
             }
         }
@@ -1266,9 +1124,9 @@ fun ClimbScreenSelector(
                     leftNumberSecond = firstValueRight,
                     rightNumberSecond = secondValueRight,
                     isClimb = true,
-                    isClimbField = true,
                     leftFieldState = firstFieldState,
-                    rightFieldState = secondFieldState
+                    rightFieldState = secondFieldState,
+                    widthPx = sidePx
                 )
             }
 
@@ -1337,9 +1195,9 @@ fun ClimbScreenSelector(
                     leftNumberSecond = thirdValueRight,
                     rightNumberSecond = fourthValueRight,
                     isClimb = true,
-                    isClimbField = true,
                     leftFieldState = thirdFieldState,
-                    rightFieldState = fourthFieldState
+                    rightFieldState = fourthFieldState,
+                    widthPx = sidePx
                 )
             }
         }
@@ -1353,101 +1211,59 @@ private fun DoubleTypesScreenHorizontal(
     leftNumber: String, rightNumber: String, leftIcon: Int, rightIcon: Int,
     iconColorLeft: ColorProvider, iconColorRight: ColorProvider,
     zoneColor1: ColorProvider, zoneColor2: ColorProvider, fieldSize: FieldSize,
-    isKaroo3: Boolean, layout: FieldPosition, selector: Int, text: String, windDirection: Int, baseBitmap: Bitmap,iszoneLeft: Boolean,iszoneRight: Boolean,isdivider:Boolean,isClimbField: Boolean = false,
-    leftThousandsSuffix: Char = 'k', rightThousandsSuffix: Char = 'k'
+    isKaroo3: Boolean, layout: FieldPosition, selector: Int, text: String, windDirection: Int, baseBitmap: Bitmap,iszoneLeft: Boolean,iszoneRight: Boolean,isdivider:Boolean,
+    leftThousandsSuffix: Char = 'k', rightThousandsSuffix: Char = 'k', widthPx: Int = 0
 ) {
-
-
-    if (!isClimbField) VerticalDivider(true, fieldSize,isdivider)
+    // selector: 3 = two numbers, 0 = wind on the right, 1 = wind on the left, 2 = wind on both
     Box(modifier = GlanceModifier.fillMaxSize().padding(start = 1.dp, end = 1.dp)) {
-
         Row(modifier = GlanceModifier.fillMaxSize().let { if (isKaroo3) it.cornerRadius(8.dp) else it }) {
-            Column(modifier = GlanceModifier.defaultWeight().background(if (selector in 1..2) TextNightDay else zoneColor1)) {
-                when (selector) {
-                    1, 2 -> HeadwindDirectionDoubleType(baseBitmap, windDirection, 38, text)
-                    0 -> SingleHorizontalField(leftIcon, iconColorLeft, layout, fieldSize, zoneColor1, leftNumber, true,iszoneLeft, leftThousandsSuffix)
-                    else -> SingleHorizontalField(leftIcon, iconColorLeft, layout, fieldSize, zoneColor1, leftNumber, false,iszoneLeft, leftThousandsSuffix)
-                }
-            }
+            if (selector in 1..2) WindCell(GlanceModifier.defaultWeight().background(TextNightDay), baseBitmap, windDirection, 38, text)
+            else IconOverNumber(GlanceModifier.defaultWeight().background(zoneColor1), leftIcon, iconColorLeft, layout, fieldSize, leftNumber, selector == 0, iszoneLeft, leftThousandsSuffix, cellPx = widthPx / 2)
             if (isdivider) Spacer(modifier = GlanceModifier.fillMaxHeight().width(1.dp).background(TextDayNight))
-            Column(modifier = GlanceModifier.defaultWeight().background(if (selector in listOf(0, 2)) TextNightDay else zoneColor2)) {
-                when (selector) {
-                    0, 2 -> HeadwindDirectionDoubleType(baseBitmap, windDirection, 38, text)
-                    1 -> SingleHorizontalField(rightIcon, iconColorRight, layout, fieldSize, zoneColor2, rightNumber, true,iszoneRight, rightThousandsSuffix)
-                    else -> SingleHorizontalField(rightIcon, iconColorRight, layout, fieldSize, zoneColor2, rightNumber, false,iszoneRight, rightThousandsSuffix)
-                }
-            }
+            if (selector == 0 || selector == 2) WindCell(GlanceModifier.defaultWeight().background(TextNightDay), baseBitmap, windDirection, 38, text)
+            else IconOverNumber(GlanceModifier.defaultWeight().background(zoneColor2), rightIcon, iconColorRight, layout, fieldSize, rightNumber, selector == 1, iszoneRight, rightThousandsSuffix, cellPx = widthPx / 2)
         }
     }
-    VerticalDivider(false, fieldSize,isdivider)
 }
 
 
 @OptIn(ExperimentalGlancePreviewApi::class)
 @Preview(widthDp = 200, heightDp = 150)
 @Composable
-private fun DoubleTypesVerticalScreenSmall(
+private fun DoubleTypesVerticalScreen(
     leftNumber: String, rightNumber: String, leftIcon: Int, rightIcon: Int,
     iconColorLeft: ColorProvider, iconColorRight: ColorProvider,
-    zoneColor1: ColorProvider, zoneColor2: ColorProvider, isKaroo3: Boolean, layout: FieldPosition, iszoneLeft: Boolean, iszoneRight: Boolean, isdivider: Boolean
+    zoneColor1: ColorProvider, zoneColor2: ColorProvider, isKaroo3: Boolean, layout: FieldPosition, iszoneLeft: Boolean, iszoneRight: Boolean, isdivider: Boolean, small: Boolean, widthPx: Int = 0
 ) {
     Box(modifier = GlanceModifier.fillMaxSize().padding(start = 1.dp, end = 1.dp)) {
         Column(modifier = if (isKaroo3) GlanceModifier.fillMaxSize().background(zoneColor1).cornerRadius(8.dp) else GlanceModifier.fillMaxSize().background(zoneColor1)) {
-            Column(modifier = GlanceModifier.defaultWeight().background(zoneColor1)) {
-                Spacer(modifier = GlanceModifier.fillMaxWidth().height(1.dp).background(zoneColor1))
-                HorizontalScreenContent(leftNumber, leftIcon, iconColorLeft, layout,iszoneLeft)
-            }
+            NumberBesideIcon(
+                GlanceModifier.defaultWeight().fillMaxWidth().background(zoneColor1).padding(top = gap(if (small) 1 else 2)),
+                leftNumber, leftIcon, iconColorLeft, layout, iszoneLeft, leftAtTop = true, cellPx = widthPx
+            )
             if (isdivider) Spacer(modifier = GlanceModifier.fillMaxWidth().height(1.dp).background(TextDayNight))
-            Spacer(modifier = GlanceModifier.fillMaxWidth().height(3.dp).background(zoneColor2))
-            Column(modifier = GlanceModifier.defaultWeight().background(zoneColor2)) {
-                HorizontalScreenContent(rightNumber, rightIcon, iconColorRight, layout,iszoneRight)
-            }
+            Spacer(modifier = GlanceModifier.fillMaxWidth().height(if (small) 3.dp else 7.dp).background(zoneColor2))
+            NumberBesideIcon(
+                GlanceModifier.defaultWeight().fillMaxWidth().background(zoneColor2),
+                rightNumber, rightIcon, iconColorRight, layout, iszoneRight, leftAtTop = true, cellPx = widthPx
+            )
         }
     }
 }
 
-@OptIn(ExperimentalGlancePreviewApi::class)
-@Preview(widthDp = 200, heightDp = 150)
-@Composable
-private fun DoubleTypesVerticalScreenBig(
-    leftNumber: String, rightNumber: String, leftIcon: Int, rightIcon: Int,
-    iconColorLeft: ColorProvider, iconColorRight: ColorProvider,
-    zoneColor1: ColorProvider, zoneColor2: ColorProvider, isKaroo3: Boolean, layout: FieldPosition,iszoneLeft: Boolean,iszoneRight: Boolean,isdivider: Boolean
-) {
-    Box(modifier = GlanceModifier.fillMaxSize().padding(start = 1.dp, end = 1.dp)) {
-        Column(modifier = if (isKaroo3) GlanceModifier.fillMaxSize().background(zoneColor1).cornerRadius(8.dp) else GlanceModifier.fillMaxSize().background(zoneColor1)) {
-            Column(modifier = GlanceModifier.defaultWeight().background(zoneColor1)) {
-                Spacer(modifier = GlanceModifier.fillMaxWidth().height(2.dp).background(zoneColor1))
-                HorizontalScreenContent(leftNumber, leftIcon, iconColorLeft, layout,iszoneLeft)
-            }
-            if (isdivider) Spacer(modifier = GlanceModifier.fillMaxWidth().height(1.dp).background(TextDayNight))
-            Spacer(modifier = GlanceModifier.fillMaxWidth().height(7.dp).background(zoneColor2))
-            Column(modifier = GlanceModifier.defaultWeight().background(zoneColor2)) {
-                HorizontalScreenContent(rightNumber, rightIcon, iconColorRight, layout,iszoneRight)
-            }
-        }
-    }
-}
+// Celda ya formateada del sextuple.
+private class SextupleCell(val number: String, val icon: Int, val iconColor: ColorProvider, val zoneColor: ColorProvider, val iszone: Boolean)
 
 @OptIn(ExperimentalGlancePreviewApi::class)
 @Preview(widthDp = 200, heightDp = 150)
 @Composable
-private fun SextupleTypesVerticalScreenSmall(
-    firstNumber: String, secondNumber: String, thirdNumber: String, fourthNumber: String, fifthNumber: String, sixthNumber: String,
-    firstIcon: Int, secondIcon: Int, thirdIcon: Int, fourthIcon: Int, fifthIcon: Int, sixthIcon: Int,
-    iconColorFirst: ColorProvider, iconColorSecond: ColorProvider, iconColorThird: ColorProvider, iconColorFourth: ColorProvider, iconColorFifth: ColorProvider, iconColorSixth: ColorProvider,
-    zoneColor1: ColorProvider, zoneColor2: ColorProvider, zoneColor3: ColorProvider, zoneColor4: ColorProvider, zoneColor5: ColorProvider, zoneColor6: ColorProvider,
-    isKaroo3: Boolean, layout: FieldPosition,
-    iszoneFirst: Boolean, iszoneSecond: Boolean, iszoneThird: Boolean, iszoneFourth: Boolean, iszoneFifth: Boolean, iszoneSixth: Boolean,
-    isdivider: Boolean
-) {
+private fun SextupleTypesVerticalScreenSmall(cells: List<SextupleCell>, isKaroo3: Boolean, layout: FieldPosition, isdivider: Boolean) {
     // Escalado de fuente por longitud del valor más largo (ya recortado a 3-4 chars),
     // igual que SextupleTypesVerticalScreenBig: aquí el icono va EN LÍNEA con el número
-    // (HorizontalScreenContent), así que un valor de 4+ chars no cabe a 38sp. maxLines=1
+    // (NumberBesideIcon), así que un valor de 4+ chars no cabe a 38sp. maxLines=1
     // evita el salto de línea. trimNumberTo3Chars solo recorta decimales, por eso un
     // entero de 4 dígitos (o un power "123-456") llega entero y necesita la fuente menor.
-    val maxLen = listOf(firstNumber, secondNumber, thirdNumber, fourthNumber, fifthNumber, sixthNumber)
-        .maxOf { it.length }
+    val maxLen = cells.maxOf { it.number.length }
     val (cellFontSize, cellIconSize) = when {
         maxLen <= 3 -> 38 to 20
         maxLen == 4 -> 30 to 18
@@ -1457,72 +1273,30 @@ private fun SextupleTypesVerticalScreenSmall(
     // Súbelo/bájalo aquí en un único sitio para afinar la separación.
     val cellIconGap = 12
     Box(modifier = GlanceModifier.fillMaxSize().padding(start = 1.dp, end = 1.dp)) {
-        //cornerRadius(8.dp)
         Column(modifier = if (isKaroo3) GlanceModifier.fillMaxSize().background(TextNightDay).cornerRadius(0.dp) else GlanceModifier.fillMaxSize().background(TextNightDay)) {
-            // row added
-            Row(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) {
-                Column(modifier = GlanceModifier.defaultWeight().background(zoneColor1)) {
-                    //Spacer(
-                    //    modifier = GlanceModifier.fillMaxWidth().height(3.dp).background(zoneColor1)
-                    //)
-                    HorizontalScreenContent(firstNumber, firstIcon, iconColorFirst, layout,iszoneFirst, cellFontSize, cellIconSize, 1, cellIconGap)
-                }
-                Column(modifier = GlanceModifier.defaultWeight().background(zoneColor2)) {
-                    //Spacer(
-                    //    modifier = GlanceModifier.fillMaxWidth().height(3.dp).background(zoneColor2)
-                    //)
-                    HorizontalScreenContent(secondNumber, secondIcon, iconColorSecond, layout,iszoneSecond, cellFontSize, cellIconSize, 1, cellIconGap)
-                }
-                Column(modifier = GlanceModifier.defaultWeight().background(zoneColor3)) {
-                    //Spacer(
-                    //    modifier = GlanceModifier.fillMaxWidth().height(3.dp).background(zoneColor3)
-                    //)
-                    HorizontalScreenContent(thirdNumber, thirdIcon, iconColorThird, layout,iszoneThird, cellFontSize, cellIconSize, 1, cellIconGap)
-                }
-            }
-            if (isdivider) Spacer(
-                modifier = GlanceModifier.fillMaxWidth().height(1.dp)
-                    .background(TextDayNight)
-            ) else Spacer(
-                modifier = GlanceModifier.fillMaxWidth().height(1.dp)
-                    .background(TextNightDay)
-            )
-
-            Row(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) {
-                Column(modifier = GlanceModifier.defaultWeight().background(zoneColor4)) {
-                    //Spacer(modifier = GlanceModifier.fillMaxWidth().height(3.dp).background(zoneColor4))
-                    HorizontalScreenContent(fourthNumber, fourthIcon, iconColorFourth, layout,iszoneFourth, cellFontSize, cellIconSize, 1, cellIconGap)
-                }
-                Column(modifier = GlanceModifier.defaultWeight().background(zoneColor5)) {
-                    //Spacer(modifier = GlanceModifier.fillMaxWidth().height(3.dp).background(zoneColor5))
-                    HorizontalScreenContent(fifthNumber, fifthIcon, iconColorFifth, layout,iszoneFifth, cellFontSize, cellIconSize, 1, cellIconGap)
-                }
-                Column(modifier = GlanceModifier.defaultWeight().background(zoneColor6)) {
-                    //Spacer(modifier = GlanceModifier.fillMaxWidth().height(3.dp).background(zoneColor6))
-                    HorizontalScreenContent(sixthNumber, sixthIcon, iconColorSixth, layout,iszoneSixth, cellFontSize, cellIconSize, 1, cellIconGap)
+            for (row in 0..1) {
+                if (row == 1) Spacer(modifier = GlanceModifier.fillMaxWidth().height(1.dp).background(if (isdivider) TextDayNight else TextNightDay))
+                Row(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) {
+                    for (cell in cells.subList(row * 3, row * 3 + 3)) NumberBesideIcon(
+                        // a left-aligned cell is only as tall as its line, as it always was
+                        GlanceModifier.defaultWeight().background(cell.zoneColor).let { if (layout == FieldPosition.LEFT) it else it.fillMaxHeight() },
+                        cell.number, cell.icon, cell.iconColor, layout, cell.iszone, cellFontSize, cellIconSize, 1, cellIconGap, leftAtTop = true
+                    )
                 }
             }
         }
     }
 }
-// Celda de la columna del triple (3x1): icono en línea con el número (HorizontalScreenContent, maxLines=1),
-// o la flecha de viento si la métrica es HEADWIND (fondo neutro, como en el doble).
-@Composable
-private fun TripleCellContent(cell: TripleCellView, layout: FieldPosition, fontSize: Int, iconSize: Int, windtext: String, windDirection: Int, baseBitmap: Bitmap) {
-    if (cell.isHeadwind) HeadwindDirectionDoubleType(baseBitmap, windDirection, fontSize, windtext)
-    else HorizontalScreenContent(cell.number, cell.icon, cell.iconColor, layout, cell.iszone, fontSize, iconSize, 1, TRIPLE_ICON_GAP)
-}
-
 private fun tripleCellBackground(cell: TripleCellView): ColorProvider = if (cell.isHeadwind) TextNightDay else cell.zoneColor
 
 // 1x3: una fila de N celdas de igual peso (N = 2 o 3 según los slots ocultos).
 @Composable
 private fun TripleTypesScreenRow(
     cells: List<TripleCellView>, fieldSize: FieldSize, isKaroo3: Boolean, layout: FieldPosition, isdivider: Boolean,
-    windtext: String, windDirection: Int, baseBitmap: Bitmap
+    windtext: String, windDirection: Int, baseBitmap: Bitmap, widthPx: Int = 0
 ) {
     // Cada celda como la mitad de un doble horizontal: icono arriba y número debajo, ambos
-    // con el alineado elegido (SingleHorizontalField). El número es el mismo que en la columna
+    // con el alineado elegido (IconOverNumber). El número es el mismo que en la columna
     // (trimNumberTo3Chars); los pares L/R no pasan por el recorte de 4 caracteres. La columna
     // (3x1) sigue como el doble vertical, con el icono en línea.
     Box(modifier = GlanceModifier.fillMaxSize().padding(start = 1.dp, end = 1.dp)) {
@@ -1530,10 +1304,9 @@ private fun TripleTypesScreenRow(
             cells.forEachIndexed { index, cell ->
                 // Separador de 1 dp siempre presente (como el sextuple); isdivider solo cambia su color.
                 if (index > 0) Spacer(modifier = GlanceModifier.fillMaxHeight().width(1.dp).background(if (isdivider) TextDayNight else TextNightDay))
-                Column(modifier = GlanceModifier.defaultWeight().fillMaxHeight().background(tripleCellBackground(cell))) {
-                    if (cell.isHeadwind) HeadwindDirectionDoubleType(baseBitmap, windDirection, 38, windtext)
-                    else SingleHorizontalField(cell.icon, cell.iconColor, layout, fieldSize, cell.zoneColor, cell.number, false, cell.iszone, cell.thousandsSuffix, fit = !cell.isPair)
-                }
+                val cellModifier = GlanceModifier.defaultWeight().fillMaxHeight().background(tripleCellBackground(cell))
+                if (cell.isHeadwind) WindCell(cellModifier, baseBitmap, windDirection, 38, windtext)
+                else IconOverNumber(cellModifier, cell.icon, cell.iconColor, layout, fieldSize, cell.number, false, cell.iszone, cell.thousandsSuffix, fit = !cell.isPair, cellPx = widthPx / cells.size)
             }
         }
     }
@@ -1545,17 +1318,15 @@ private fun TripleTypesScreenColumn(
     cells: List<TripleCellView>, fontSize: Int, iconSize: Int, isKaroo3: Boolean, layout: FieldPosition, isdivider: Boolean,
     windtext: String, windDirection: Int, baseBitmap: Bitmap
 ) {
+    // Icono en línea con el número (maxLines=1), o la flecha de viento si la métrica es HEADWIND.
     Box(modifier = GlanceModifier.fillMaxSize().padding(start = 1.dp, end = 1.dp)) {
         Column(modifier = GlanceModifier.fillMaxSize().background(TextNightDay).let { if (isKaroo3) it.cornerRadius(8.dp) else it }) {
             cells.forEachIndexed { index, cell ->
                 // Separador de 1 dp siempre presente (como el sextuple); isdivider solo cambia su color.
                 if (index > 0) Spacer(modifier = GlanceModifier.fillMaxWidth().height(1.dp).background(if (isdivider) TextDayNight else TextNightDay))
-                Column(
-                    modifier = GlanceModifier.defaultWeight().fillMaxWidth().background(tripleCellBackground(cell)),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TripleCellContent(cell, layout, fontSize, iconSize, windtext, windDirection, baseBitmap)
-                }
+                val cellModifier = GlanceModifier.defaultWeight().fillMaxWidth().background(tripleCellBackground(cell))
+                if (cell.isHeadwind) WindCell(cellModifier, baseBitmap, windDirection, fontSize, windtext)
+                else NumberBesideIcon(cellModifier, cell.number, cell.icon, cell.iconColor, layout, cell.iszone, fontSize, iconSize, 1, TRIPLE_ICON_GAP, leftAtTop = false)
             }
         }
     }
@@ -1585,24 +1356,15 @@ private fun TripleColumnPreview() {
 @OptIn(ExperimentalGlancePreviewApi::class)
 @Preview(widthDp = 200, heightDp = 150)
 @Composable
-private fun SextupleTypesVerticalScreenBig(
-    firstNumber: String, secondNumber: String, thirdNumber: String, fourthNumber: String, fifthNumber: String, sixthNumber: String,
-    firstIcon: Int, secondIcon: Int, thirdIcon: Int, fourthIcon: Int, fifthIcon: Int, sixthIcon: Int,
-    iconColorFirst: ColorProvider, iconColorSecond: ColorProvider, iconColorThird: ColorProvider, iconColorFourth: ColorProvider, iconColorFifth: ColorProvider, iconColorSixth: ColorProvider,
-    zoneColor1: ColorProvider, zoneColor2: ColorProvider, zoneColor3: ColorProvider, zoneColor4: ColorProvider, zoneColor5: ColorProvider, zoneColor6: ColorProvider,
-    isKaroo3: Boolean, layout: FieldPosition,
-    iszoneFirst: Boolean, iszoneSecond: Boolean, iszoneThird: Boolean, iszoneFourth: Boolean, iszoneFifth: Boolean, iszoneSixth: Boolean,
-    isdivider: Boolean, fieldSize: FieldSize = FieldSize.MEDIUM
-) {
+private fun SextupleTypesVerticalScreenBig(cells: List<SextupleCell>, isKaroo3: Boolean, isdivider: Boolean, fieldSize: FieldSize = FieldSize.MEDIUM) {
     // EXTRA_LARGE reutiliza este layout (es 100% weight-based), pero con fuente e
     // icono mayores para aprovechar el slot full-width; MEDIUM/LARGE mantienen 38sp/20dp.
     val isExtraLarge = fieldSize == FieldSize.EXTRA_LARGE
-    // El icono va en la esquina superior derecha (SextupleBigCellContent), así que el
+    // El icono va en la esquina superior derecha (SextupleBigCell), así que el
     // número dispone de TODO el ancho de la columna (1/3 del slot). Aun así escalamos la
     // fuente al nº de caracteres del valor más largo (ya recortado a 3-4) para que un
     // número de 3-4 dígitos no se recorte; maxLines=1 evita el salto de línea.
-    val maxLen = listOf(firstNumber, secondNumber, thirdNumber, fourthNumber, fifthNumber, sixthNumber)
-        .maxOf { it.length }
+    val maxLen = cells.maxOf { it.number.length }
     val (contentFontSize, contentIconSize) = if (isExtraLarge) {
         when {
             maxLen <= 2 -> 58 to 22
@@ -1619,67 +1381,16 @@ private fun SextupleTypesVerticalScreenBig(
         }
     }
     Box(modifier = GlanceModifier.fillMaxSize().padding(start = 1.dp, end = 1.dp)) {
-        //cornerRadius(8.dp)
         Column(modifier = if (isKaroo3) GlanceModifier.fillMaxSize().background(TextNightDay).cornerRadius(0.dp) else GlanceModifier.fillMaxSize().background(TextNightDay)) {
-            // row added
-            //Spacer(modifier = GlanceModifier.fillMaxWidth().height(7.dp).background(zoneColor1))
-            Row(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) {
-                Column(modifier = GlanceModifier.defaultWeight().background(zoneColor1)) {
-                    Spacer(modifier = GlanceModifier.fillMaxWidth().height(8.dp).background(zoneColor1))
-                    SextupleBigCellContent(firstNumber, firstIcon, iconColorFirst, iszoneFirst, contentFontSize, contentIconSize)
-                }
-                Column(modifier = GlanceModifier.defaultWeight().background(zoneColor2)) {
-                    Spacer(modifier = GlanceModifier.fillMaxWidth().height(8.dp).background(zoneColor2))
-                    SextupleBigCellContent(secondNumber, secondIcon, iconColorSecond, iszoneSecond, contentFontSize, contentIconSize)
-                }
-                Column(modifier = GlanceModifier.defaultWeight().background(zoneColor3)) {
-                    Spacer(modifier = GlanceModifier.fillMaxWidth().height(8.dp).background(zoneColor3))
-                    SextupleBigCellContent(thirdNumber, thirdIcon, iconColorThird, iszoneThird, contentFontSize, contentIconSize)
+            for (row in 0..1) {
+                if (row == 1) Spacer(modifier = GlanceModifier.fillMaxWidth().height(1.dp).background(if (isdivider) TextDayNight else TextNightDay))
+                Row(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) {
+                    for (cell in cells.subList(row * 3, row * 3 + 3)) SextupleBigCell(
+                        GlanceModifier.defaultWeight().background(cell.zoneColor), if (row == 0) 8 else 7,
+                        cell.number, cell.icon, cell.iconColor, cell.iszone, contentFontSize, contentIconSize
+                    )
                 }
             }
-            if (isdivider) Spacer(modifier = GlanceModifier.fillMaxWidth().height(1.dp).background(TextDayNight))
-            else Spacer(modifier = GlanceModifier.fillMaxWidth().height(1.dp).background(TextNightDay))
-            // row added
-            Row(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) {
-                Column(modifier = GlanceModifier.defaultWeight().background(zoneColor4)) {
-                    Spacer(modifier = GlanceModifier.fillMaxWidth().height(7.dp).background(zoneColor4))
-                    SextupleBigCellContent(fourthNumber, fourthIcon, iconColorFourth, iszoneFourth, contentFontSize, contentIconSize)
-                }
-                Column(modifier = GlanceModifier.defaultWeight().background(zoneColor5)) {
-                    Spacer(modifier = GlanceModifier.fillMaxWidth().height(7.dp).background(zoneColor5))
-                    SextupleBigCellContent(fifthNumber, fifthIcon, iconColorFifth, iszoneFifth, contentFontSize, contentIconSize)
-                }
-                Column(modifier = GlanceModifier.defaultWeight().background(zoneColor6)) {
-                    Spacer(modifier = GlanceModifier.fillMaxWidth().height(7.dp).background(zoneColor6))
-                    SextupleBigCellContent(sixthNumber, sixthIcon, iconColorSixth, iszoneSixth, contentFontSize, contentIconSize)
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalGlancePreviewApi::class)
-@Preview(widthDp = 200, heightDp = 150)
-@Composable
-private fun HeadwindDirectionDoubleType(baseBitmap: Bitmap, bearing: Int, fontSize: Int, overlayText: String) {
-    Spacer(modifier = GlanceModifier.fillMaxWidth().height(10.dp))
-    Box(
-        modifier = GlanceModifier.fillMaxSize().padding(2.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Image(
-            modifier = GlanceModifier.fillMaxSize(),
-            provider = ImageProvider(getArrowBitmapByBearing(baseBitmap, bearing)),
-            contentDescription = "Relative wind direction indicator",
-            contentScale = ContentScale.Fit,
-            colorFilter = ColorFilter.tint(TextDayNight)
-        )
-        if (overlayText.isNotEmpty()) {
-            Text(
-                overlayText,
-                style = TextStyle(TextDayNight, fontSize = (0.6 * fontSize).sp, fontFamily = FontFamily.Monospace),
-                modifier = GlanceModifier.background(OverlayBgDay, OverlayBgNight).padding(1.dp)
-            )
         }
     }
 }
