@@ -17,6 +17,8 @@ internal data class StripCell(val icon: Int, val text: String, val color: Int?)
 /** What a frame shows around the graph. Stats and grade as "number unit". */
 internal data class ProfileTexts(
     val grade: String, val gradeColor: Int?, val stats: List<String>, val strip: List<StripCell>, val message: String?,
+    /** The stats are the Karoo's, with the rider off the route: drawn fainter. */
+    val statsDim: Boolean = false,
 )
 
 /** Draws the whole climb profile field: header, graph and metric strip. */
@@ -70,7 +72,7 @@ internal class ClimbProfileRenderer : FieldPainter() {
         val gap = (w - pillEnd - ems.drop(1).sum() * size) / t.stats.size
         var x = pillEnd + gap / 2f
         for ((i, s) in t.stats.withIndex()) {
-            value(ink, s, x, mid, size)
+            value(ink, s, x, mid, size, if (t.statsDim) DIM_INK else Color.BLACK)
             x += ems[i + 1] * size + gap
         }
     }
@@ -230,6 +232,7 @@ internal class ClimbProfileRenderer : FieldPainter() {
 
     private companion object {
         const val PILL_PAD = 0.12f  // ems
+        const val DIM_INK = 0x8C000000.toInt() // 55 % of the text colour, day or night
         const val STAT_GAP = 0.3f
         const val ICON = 0.72f
         const val ICON_GAP = 0.14f

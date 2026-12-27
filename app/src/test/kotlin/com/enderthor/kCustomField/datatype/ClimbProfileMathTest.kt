@@ -302,4 +302,12 @@ class ProfileFrameKeyTest {
         val tall = climbLayout(474, 700)
         assertEquals(36f / 474, tall.radarW.toFloat() / tall.width, 0.003f) // scaled with the bitmap
     }
+
+    @Test fun offRouteTimeIsKeptWhileItLastsOnTheSameRoute() {
+        val since = offRouteSince(null, "a", true, 1000L)
+        assertEquals("a" to 1000L, since)
+        assertEquals("a" to 1000L, offRouteSince(since, "a", true, 40_000L)) // a new view of a carousel goes on counting
+        assertNull(offRouteSince(since, "a", false, 41_000L)) // back on the route
+        assertEquals("b" to 50_000L, offRouteSince(since, "b", true, 50_000L)) // another route starts again
+    }
 }

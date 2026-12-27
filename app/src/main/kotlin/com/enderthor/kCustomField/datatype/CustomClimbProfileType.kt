@@ -88,6 +88,8 @@ private data class ProfileFrame(
     val inClimb: Boolean,
     val strip: List<Any>,
     val cfg: ProfileCfg?,
+    /** The header shows the Karoo's distance and climbing left: the rider is off the route and the Karoo has a way back. */
+    val offRoute: Boolean = false,
 ) {
     // Not part of equality: the key already captures what the bitmap shows.
     var window: ProfileWindow? = null
@@ -106,7 +108,7 @@ private data class ProfileDrawing(
 
 private val NUMBER_FIELDS = listOf(
     KarooAction.SLOPE, KarooAction.DISTANCE_TO_TOP,
-    KarooAction.ELEVATION_TO_TOP, KarooAction.DISTANCE_REMAIN,
+    KarooAction.ELEVATION_TO_TOP, KarooAction.DISTANCE_REMAIN, KarooAction.ELEV_REMAIN,
 ).map { DoubleFieldType(it, false) }
 
 /** Raw metric value in SI units (m, %, m/h); null when not streaming or the payload is empty, never 0 for missing. */
@@ -114,7 +116,11 @@ internal fun climbRawValue(state: Any?, action: KarooAction): Double? =
     (state as? StreamState.Streaming)?.takeIf { s ->
         val values = s.dataPoint.values
         // Optional in the SDK, next to other fields (navigation state, on route): convertValue would show one of those.
-        if (action == KarooAction.DISTANCE_REMAIN) DataType.Field.DISTANCE_TO_DESTINATION in values else values.isNotEmpty()
+        when (action) {
+            KarooAction.DISTANCE_REMAIN -> DataType.Field.DISTANCE_TO_DESTINATION in values
+            KarooAction.ELEV_REMAIN -> DataType.Field.ASCENT_REMAINING in values
+            else -> values.isNotEmpty()
+        }
     }?.let {
         convertValue(it, "none", UserProfile.PreferredUnit.UnitType.METRIC, action.action)
     }?.takeIf { it.isFinite() }
@@ -135,6 +141,8 @@ internal fun metricZoneColor(context: Context, action: KarooAction, value: Doubl
 }
 
 private const val NAV_FALLBACK_MS = 5000L
+/** About 200 m at 25 km/h, the distance RouteProgress also asks for before it believes a new place on the route. */
+private const val OFF_ROUTE_MS = 30_000L
 
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 class CustomClimbProfileType(
@@ -160,6 +168,8 @@ class CustomClimbProfileType(
     @Volatile private var knownClimbs: Pair<RouteId, List<NavigationState.Climb>>? = null
     /** The way back's, which the Karoo still lists for some seconds after it ends; also for views opened then. */
     @Volatile private var wayBack: List<NavigationState.Climb>? = null
+    /** Route and instant ([offRouteSince]) since the rider is off it; outlives the views. */
+    @Volatile private var offSince: Pair<RouteId, Long>? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun startInto(context: Context, config: ViewConfig, sink: ViewSink) {
@@ -298,11 +308,13 @@ class CustomClimbProfileType(
             val dtt = climbRawValue(states[1], KarooAction.DISTANCE_TO_TOP)
             val ett = climbRawValue(states[2], KarooAction.ELEVATION_TO_TOP)
             val dtd = climbRawValue(states[3], KarooAction.DISTANCE_REMAIN)
+            val gainLeft = climbRawValue(states[4], KarooAction.ELEV_REMAIN)
             val imperial = cfg.profile.preferredUnit.distance == UserProfile.PreferredUnit.UnitType.IMPERIAL
             val strip = if (layout.stripH == 0) emptyList() else states.subList(NUMBER_FIELDS.size, states.size).toList()
             // What KClimb goes by (it reads the climbing left): a climb even if its stretch cannot be drawn.
             val karooClimb = (dtt != null && dtt > 0) || (ett != null && ett > 0)
             if (route !is ReadyRoute) {
+                offSince = null
                 if (karooClimb) return ProfileFrame(ProfileMode.TEXT, null, null,
                     climbOverlay(grade, null, null, true, dtt, ett, null, null, imperial), grade, true, strip, cfg)
                 val overlay = climbOverlay(grade, null, null, false, null, null, null, null, imperial)
@@ -330,7 +342,13 @@ class CustomClimbProfileType(
             // Led back to the route by another way: the climb ahead is known, not where on it the rider is.
             val placed = !route.rejoining || climb == null || (trusted && pos >= climb.startM && pos <= climb.startM + climb.lengthM)
             val climbData = inClimb || karooClimb
-            Diag.climbProfile { "pos=${lastGoodPos?.roundToInt()} gps=${gps?.onLine} rejoin=${route.rejoining} join=${ofRoute?.joinM?.roundToInt()} dtd=${dtd?.roundToInt()} dtt=${dtt?.roundToInt()} climbs=${route.climbs.size} -> ${climb?.let { "${it.startM.roundToInt()}+${it.lengthM.roundToInt()}" } ?: if (climbData) "unplaced" else "none"}" }
+            // Off the route for the Karoo too: it has worked out a way back (rejoin), and from then on its distance
+            // and climbing left are measured along that way; before that they are still the route's, as ours.
+            // Only once that has lasted OFF_ROUTE_MS: a short detour (a missed turn, a roundabout) is over before.
+            val nowMs = SystemClock.elapsedRealtime()
+            val since = offRouteSince(offSince, route.id, route.rejoining && gps?.onLine != true, nowMs).also { offSince = it }
+            val offRoute = since != null && nowMs - since.second >= OFF_ROUTE_MS
+            Diag.climbProfile { "pos=${lastGoodPos?.roundToInt()} gps=${gps?.onLine} rejoin=${route.rejoining} join=${ofRoute?.joinM?.roundToInt()} dtd=${dtd?.roundToInt()} dtt=${dtt?.roundToInt()} climbs=${route.climbs.size} -> ${if (offRoute) "off-route " else ""}${climb?.let { "${it.startM.roundToInt()}+${it.lengthM.roundToInt()}" } ?: if (climbData) "unplaced" else "none"}" }
             val bm = cfg.settings.blockMeters
             val window = when {
                 !placed -> wholeClimbWindow(route.blocks, climb!!)
@@ -348,11 +366,15 @@ class CustomClimbProfileType(
             // On a climb, the route's grade where the rider is when the live grade is missing or exactly 0
             // (no barometer, replays): the Karoo's climb panel also shows the section grade.
             val shownGrade = (if (inClimb && placed && trusted && (grade == null || kotlin.math.abs(grade) < 0.05)) gradeAt(route.blocks, pos)?.let { (it * 10).roundToInt() / 10.0 } ?: grade else grade)
-            val overlay = climbOverlay(shownGrade, null, null, climbData, dttOrProfile, ettOrProfile, if (gps != null) route.routeDistance - pos else dtd.takeIf { trusted }, remainingGainM(route.blocks, pos), imperial)
-            if (window == null) return ProfileFrame(ProfileMode.TEXT, null, null, overlay, shownGrade, climbData, strip, cfg)
+            // Both numbers from the same source: the Karoo's only when it has a distance (0 = not computed).
+            val karooStats = offRoute && dtd != null && dtd > 0
+            val overlay = climbOverlay(shownGrade, null, null, climbData, dttOrProfile, ettOrProfile, // Off the route the position stays where it was left: the Karoo's distance and climbing go on.
+                if (karooStats) dtd else if (gps != null) route.routeDistance - pos else dtd.takeIf { trusted },
+                if (karooStats) gainLeft else remainingGainM(route.blocks, pos), imperial)
+            if (window == null) return ProfileFrame(ProfileMode.TEXT, null, null, overlay, shownGrade, climbData, strip, cfg, karooStats)
             val key = ProfileFrameKey(window.fromM, window.toM, markerPx(window, layout.width), layout.width, layout.height, bm, route.gen, !trusted,
                 window.inClimb, window.marker, riddenPx(window, layout.width))
-            return ProfileFrame(ProfileMode.PROFILE, key, next?.let { (pos + it.metresUntil).roundToInt().toDouble() }, overlay, shownGrade, climbData, strip, cfg)
+            return ProfileFrame(ProfileMode.PROFILE, key, next?.let { (pos + it.metresUntil).roundToInt().toDouble() }, overlay, shownGrade, climbData, strip, cfg, karooStats)
                 .also { it.window = window }
         }
 
@@ -465,7 +487,7 @@ class CustomClimbProfileType(
                 val color = if (zoned && text != "--")
                     metricZoneColor(context, it.field.kaction, it.value, it.valueRight, cfg?.profile ?: PREVIEW_PROFILE, general.ispalettezwift) else null
                 StripCell(it.field.kaction.icon, text, color)
-            }, message,
+            }, message, frame.offRoute,
         )
         return ProfileDrawing(frame.key, frame.nextStartM, texts, general.ispalettezwift).also { it.window = frame.window }
     }

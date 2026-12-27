@@ -184,6 +184,13 @@ data class ClimbOverlay(
 
 private const val M_TO_FT = 3.2808399
 
+/**
+ * Since when the rider has been off the route with a way back from the Karoo ([off]): kept while that lasts on the
+ * same [route], null once back. Held by the field, not by a view: a carousel starts its views again on every switch.
+ */
+fun <R> offRouteSince(prev: Pair<R, Long>?, route: R, off: Boolean, nowMs: Long): Pair<R, Long>? =
+    if (!off) null else prev?.takeIf { it.first == route } ?: (route to nowMs)
+
 fun climbOverlay(
     gradePct: Double?,
     vamMh: Double?,
