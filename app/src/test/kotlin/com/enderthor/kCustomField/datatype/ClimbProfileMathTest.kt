@@ -52,6 +52,25 @@ class ClimbProfileMathTest {
         assertEquals(-5.0, b[1].grade, 1e-9)
     }
 
+    /** Dense, sparse and repeated points: every block edge must match a plain search of the whole profile. */
+    @Test fun blocksMatchPlainInterpolation() {
+        val r = java.util.Random(7)
+        var d = 0.0
+        val pts = List(3_000) { i -> ProfilePoint(d, r.nextInt(900).toDouble()).also { d += if (i % 5 == 0) 0.0 else r.nextInt(300) / 2.0 } }
+        fun elev(x: Double): Double {
+            if (x <= pts.first().distM) return pts.first().elevM
+            val k = (1 until pts.size).firstOrNull { x <= pts[it].distM } ?: return pts.last().elevM
+            val (q, p) = pts[k - 1] to pts[k]
+            return if (p.distM <= q.distM) p.elevM else q.elevM + (p.elevM - q.elevM) * (x - q.distM) / (p.distM - q.distM)
+        }
+        val b = toBlocks(pts, 100)
+        assertEquals(pts.last().distM, b.last().startM + b.last().lengthM, 1e-6)
+        b.forEach {
+            assertEquals(elev(it.startM), it.elevStartM, 1e-9)
+            assertEquals((elev(it.startM + it.lengthM) - elev(it.startM)) / it.lengthM * 100, it.grade, 1e-6)
+        }
+    }
+
     @Test fun reverse() {
         val r = reverseProfile(line, 400.0)
         assertEquals(listOf(0.0, 150.0, 400.0), r.map { it.distM })
@@ -117,6 +136,8 @@ class ProfileFrameKeyTest {
         assertNotEquals(key(win(2000.0)), key(win(2000.0), wpx = 480))
         assertNotEquals(key(win(2000.0)), key(win(2000.0), hpx = 170))
     }
+    @Test fun nothingRiddenIsNotRiddenUnknown() =
+        assertNotEquals(riddenPx(win(2000.0).copy(ridden = null), 400), riddenPx(win(2000.0).copy(ridden = emptyList()), 400))
     @Test fun degenerateWindowIsZero() =
         assertEquals(0, markerPx(ProfileWindow(emptyList(), 5.0, 5.0, 5.0, true), 400))
 
@@ -280,5 +301,13 @@ class ProfileFrameKeyTest {
         assertEquals(0, climbLayout(236, 191).radarW)
         val tall = climbLayout(474, 700)
         assertEquals(36f / 474, tall.radarW.toFloat() / tall.width, 0.003f) // scaled with the bitmap
+    }
+
+    @Test fun offRouteTimeIsKeptWhileItLastsOnTheSameRoute() {
+        val since = offRouteSince(null, "a", true, 1000L)
+        assertEquals("a" to 1000L, since)
+        assertEquals("a" to 1000L, offRouteSince(since, "a", true, 40_000L)) // a new view of a carousel goes on counting
+        assertNull(offRouteSince(since, "a", false, 41_000L)) // back on the route
+        assertEquals("b" to 50_000L, offRouteSince(since, "b", true, 50_000L)) // another route starts again
     }
 }

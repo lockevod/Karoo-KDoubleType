@@ -171,6 +171,7 @@
     <string name="special_power_main">Valor principal</string>
     <string name="special_secondary">Secundario %1$d</string>
     <string name="special_wprime">Mostrar barra de W′</string>
+    <string name="special_cell_zones">Colorear por zona las métricas secundarias (potencia, pulso, pendiente, W′, Coupling)</string>
     <string name="special_order">Por orden de importancia: en huecos pequeños solo se ven los dos primeros.</string>
     <string name="special_order_pair">Por orden de importancia: en media pantalla solo se ven los dos primeros y en huecos bajos, ninguno.</string>
     <string name="coupling_card">Coupling (aprendizaje)</string>

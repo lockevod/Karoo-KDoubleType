@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.conflate
@@ -104,7 +103,7 @@ abstract class CustomRollingTypeBase(
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) =
-        startInto(context, config, EmitterSink(emitter))
+        startInto(context, config, EmitterSink(emitter, config, typeId))
 
     override fun startInto(context: Context, config: ViewConfig, sink: ViewSink) {
         Timber.d("ROLLING StartView: field $extension index $index field $dataTypeId config: $config")
@@ -112,7 +111,7 @@ abstract class CustomRollingTypeBase(
 
 
         val scopeJob = Job()
-        val scope = CoroutineScope(Dispatchers.IO + scopeJob)
+        val scope = CoroutineScope(fieldDispatcher + scopeJob)
         // setCancellable ignora deliberadamente el cancel cuando config.preview=true (cancelarlo
         // ahí dejaba el editor de perfiles en blanco), así que el scope de un preview no lo
         // cancela NADIE en el acto: el apagado va con margen, en el propio setCancellable
@@ -140,7 +139,7 @@ abstract class CustomRollingTypeBase(
 
         val globalIndex = index
 
-        val configjob = scope.launch {
+        val configjob = scope.launch(Dispatchers.IO) {
             sink.onNext(UpdateGraphicConfig(showHeader = false))
             sink.onNext(ShowCustomStreamState(message = "", color = null))
             awaitCancellation()
@@ -222,7 +221,6 @@ abstract class CustomRollingTypeBase(
                                 delay(delayFactor * rollingtime(currentSetting).time)
                             }
                         }
-                        .flowOn(Dispatchers.IO)
                         .distinctUntilChanged()
                         .catch { e ->
                             Timber.e(e, "Error in cyclicIndexFlow")
@@ -330,6 +328,7 @@ abstract class CustomRollingTypeBase(
                     .distinctUntilChanged()
                     // conflate() descarta emisiones intermedias mientras el render está ocupado
                     // (composición o espera de ViewPacer): el siguiente pinta el estado más reciente.
+                    .whileShown(sink.shown)
                     .onEach { Diag.input(diagKey) }
                     .conflate()
                     .onEach { Diag.renderStart(diagKey) }
@@ -410,7 +409,7 @@ abstract class CustomRollingTypeBase(
                                 }.remoteViews
                                 //Timber.d("ROLLING Updating view: $extension $index cyclic: $cyclicIndex value: $value ")
                                 pacer.awaitSlot()
-                                if (!isCancelled.get()) { sink.updateView(newView); pacer.mark(); Diag.rendered(diagKey); pacer.awaitSlot() }
+                                if (!isCancelled.get()) { sink.updateChanged(newView); pacer.mark(); Diag.rendered(diagKey); pacer.awaitSlot() }
                             }
                         } catch (e: CancellationException) {
                             throw e   // cancelación de la vista (p.ej. durante pacer.awaitSlot): no es un error

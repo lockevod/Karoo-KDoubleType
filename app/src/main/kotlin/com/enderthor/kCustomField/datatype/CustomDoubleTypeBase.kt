@@ -111,14 +111,14 @@ abstract class CustomDoubleTypeBase(
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) =
-        startInto(context, config, EmitterSink(emitter))
+        startInto(context, config, EmitterSink(emitter, config, typeId))
 
     override fun startInto(context: Context, config: ViewConfig, sink: ViewSink) {
         Timber.d("DOUBLE StartView: field $extension index $globalIndex field $dataTypeId config: $config emitter: $sink")
         Timber.d("VIEWCONFIG [DOUBLE/$dataTypeId]: viewSize=${config.viewSize} gridSize=${config.gridSize} textSize=${config.textSize} effectiveFieldSize=${getEffectiveFieldSize(config.gridSize.second, config.textSize)}")
 
         val scopeJob = Job()
-        val scope = CoroutineScope(Dispatchers.IO + scopeJob)
+        val scope = CoroutineScope(fieldDispatcher + scopeJob)
         // setCancellable ignora deliberadamente el cancel cuando config.preview=true (cancelarlo
         // ahí dejaba el editor de perfiles en blanco), así que el scope de un preview no lo
         // cancela NADIE en el acto: el apagado va con margen, en el propio setCancellable
@@ -165,7 +165,7 @@ abstract class CustomDoubleTypeBase(
 
 
 
-        val configjob = scope.launch {
+        val configjob = scope.launch(Dispatchers.IO) {
             sink.onNext(UpdateGraphicConfig(showHeader = false))
             sink.onNext(ShowCustomStreamState(message = "", color = null))
             awaitCancellation()
@@ -236,6 +236,7 @@ abstract class CustomDoubleTypeBase(
                     // la igualdad es estructural: si la terna repite, la composición Glance y el
                     // updateView por Binder que vendrían detrás son trabajo tirado.
                     .distinctUntilChanged()
+                    .whileShown(sink.shown)
                     .onEach { Diag.input(diagKey) }
                     .conflate()
                     .onEach { Diag.renderStart(diagKey) }.onEach { (firstFieldState, secondFieldState, globalConfig) ->
@@ -355,14 +356,14 @@ abstract class CustomDoubleTypeBase(
                                             firstvalueRight,
                                             secondvalueRight,
                                             false,
-                                            false,
                                             if (firstFieldState is StreamState) firstFieldState else null,
                                             if (secondFieldState is StreamState) secondFieldState else null,
-                                            generalSettings.distanceWithDecimals
+                                            generalSettings.distanceWithDecimals,
+                                            config.viewSize.first
                                         )
                                     }.remoteViews
                                     pacer.awaitSlot()
-                                    if (!isCancelled.get()) { sink.updateView(newView); pacer.mark(); Diag.rendered(diagKey); pacer.awaitSlot() }
+                                    if (!isCancelled.get()) { sink.updateChanged(newView); pacer.mark(); Diag.rendered(diagKey); pacer.awaitSlot() }
                                 }
                             } catch (e: Exception) {
                                 if (e is CancellationException) {

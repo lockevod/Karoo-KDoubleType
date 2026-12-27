@@ -112,7 +112,7 @@ abstract class CustomSextupleTypeBase(
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) =
-        startInto(context, config, EmitterSink(emitter))
+        startInto(context, config, EmitterSink(emitter, config, typeId))
 
     override fun startInto(context: Context, config: ViewConfig, sink: ViewSink) {
         Timber.d("SEXTUPLE StartView: field $extension index $globalIndex field $dataTypeId config: $config emitter: $sink")
@@ -120,7 +120,7 @@ abstract class CustomSextupleTypeBase(
         Timber.d("VIEWCONFIG [SEXTUPLE/$dataTypeId]: viewSize=${config.viewSize} gridSize=${config.gridSize} textSize=${config.textSize} effectiveFieldSize=$effectiveFieldSize")
 
         val scopeJob = Job()
-        val scope = CoroutineScope(Dispatchers.IO + scopeJob)
+        val scope = CoroutineScope(fieldDispatcher + scopeJob)
         // setCancellable ignora deliberadamente el cancel cuando config.preview=true (cancelarlo
         // ahí dejaba el editor de perfiles en blanco), así que el scope de un preview no lo
         // cancela NADIE en el acto: el apagado va con margen, en el propio setCancellable
@@ -166,7 +166,7 @@ abstract class CustomSextupleTypeBase(
 
 
 
-        val configjob = scope.launch {
+        val configjob = scope.launch(Dispatchers.IO) {
             sink.onNext(UpdateGraphicConfig(showHeader = false))
             sink.onNext(ShowCustomStreamState(message = "", color = null))
             awaitCancellation()
@@ -315,6 +315,7 @@ abstract class CustomSextupleTypeBase(
                         // repite, la composición Glance y el updateView por Binder que vendrían
                         // detrás son trabajo tirado. StreamState/DataPoint son data class.
                         .distinctUntilChanged()
+                        .whileShown(sink.shown)
                         .onEach { Diag.input(diagKey) }
                         .conflate()
                         .onEach { Diag.renderStart(diagKey) }
@@ -462,7 +463,7 @@ abstract class CustomSextupleTypeBase(
                                         )
                                     }.remoteViews
                                     pacer.awaitSlot()
-                                    if (!isCancelled.get()) { sink.updateView(newView); pacer.mark(); Diag.rendered(diagKey); pacer.awaitSlot() }
+                                    if (!isCancelled.get()) { sink.updateChanged(newView); pacer.mark(); Diag.rendered(diagKey); pacer.awaitSlot() }
                                 }
                             } catch (e: Exception) {
                                 if (e is CancellationException) {

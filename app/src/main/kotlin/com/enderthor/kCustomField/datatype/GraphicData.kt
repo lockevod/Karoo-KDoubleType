@@ -99,9 +99,36 @@ fun oneDecimal(a: KarooAction, value: Double?): String =
 fun shownValue(state: Any?, a: KarooAction, unit: UserProfile.PreferredUnit.UnitType): Double? =
     if (climbRawValue(state, a) == null) null else convertValue(state as StreamState, a.convert, unit, a.action)
 
-/** Speed against the average: signed text and whether it is above (null without both; the average is 0 until the ride moves). */
-fun speedDelta(speed: Double?, average: Double?): Pair<String, Boolean?> {
-    if (speed == null || average == null || average <= 0.0) return "--" to null
-    val d = ((speed - average) * 10).roundToInt() / 10.0
-    return String.format(Locale.US, "%+.1f", d) to (d >= 0)
+private fun tenths(v: Double) = (v * 10).roundToInt() / 10.0
+
+/** Speed against the average as shown (tenths), signed: "+2.1", whole from 10 up ("-12") to fit its band. Null without both (the average is 0 until the ride moves). */
+fun speedDelta(speed: Double?, average: Double?): String? {
+    if (speed == null || average == null || tenths(average) <= 0.0) return null
+    val d = tenths(tenths(speed) - tenths(average))
+    return if (kotlin.math.abs(d) >= 10) String.format(Locale.US, "%+d", d.roundToInt()) else String.format(Locale.US, "%+.1f", d)
 }
+
+/** Bands of the speed bar, slower to faster than the average: oranges, grey around it (within 5 %), greens. */
+val SPEED_BANDS = listOf(0xFFE8501C, 0xFFF9743F, 0xFFFBB38F, 0xFFCFCFCF, 0xFF9AEBC6, 0xFF1FD98A, 0xFF0FA968).map { it.toInt() }
+
+/**
+ * Place of the speed on [SPEED_BANDS] (0..1): each band is 10 % of the average, from 65 % to 135 % of it. Null without both.
+ * From the tenths that are shown and in steps of a quarter of a band: the exact place would give a new frame every second.
+ */
+fun speedBandMarker(speed: Double?, average: Double?): Float? {
+    if (speed == null || average == null || tenths(average) <= 0.0) return null
+    val steps = SPEED_BANDS.size * 4
+    return ((tenths(speed) / tenths(average) - 0.65) / 0.7 * steps).toInt().coerceIn(0, steps - 1) / steps.toFloat()
+}
+
+/** Value as its cell shows it, so that colour and number never disagree: whole W and bpm, grade in tenths (halves away from zero, as "%.1f"). */
+fun cellValue(a: KarooAction, raw: Double?): Double? = when {
+    raw == null || !raw.isFinite() -> null
+    a.zone == "powerZones" || a.zone == "heartRateZones" -> raw.roundToInt().toDouble()
+    a.zone == "slopeZones" -> if (raw < 0) -tenths(-raw) else tenths(raw)
+    else -> raw
+}
+
+/** Whether a cell takes its zone's colour. [value] comes from [cellValue]. Not without a value, nor for 0 W or 0 bpm (not pedalling / no reading is not zone 1). */
+fun cellTinted(a: KarooAction, value: Double?): Boolean =
+    value != null && (value > 0.0 || (a.zone != "powerZones" && a.zone != "heartRateZones"))

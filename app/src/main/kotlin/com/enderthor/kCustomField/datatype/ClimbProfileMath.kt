@@ -52,17 +52,20 @@ fun decodeElevationPolyline(encoded: String): List<ProfilePoint> {
 fun reverseProfile(points: List<ProfilePoint>, routeDistance: Double): List<ProfilePoint> =
     points.map { ProfilePoint(routeDistance - it.distM, it.elevM) }.sortedBy { it.distM }
 
-private fun elevAt(points: List<ProfilePoint>, d: Double): Double {
+/** Index of the point that ends the segment holding [d], looking from [from]; points.size past the end. */
+private fun segmentEnd(points: List<ProfilePoint>, d: Double, from: Int = 1): Int {
+    var k = from
+    while (k < points.size && d > points[k].distM) k++
+    return k
+}
+
+private fun elevAt(points: List<ProfilePoint>, d: Double, k: Int = segmentEnd(points, d)): Double {
     if (d <= points.first().distM) return points.first().elevM
-    for (k in 1 until points.size) {
-        val p = points[k]
-        if (d <= p.distM) {
-            val q = points[k - 1]
-            val run = p.distM - q.distM
-            return if (run <= 0) p.elevM else q.elevM + (p.elevM - q.elevM) * (d - q.distM) / run
-        }
-    }
-    return points.last().elevM
+    if (k >= points.size) return points.last().elevM
+    val p = points[k]
+    val q = points[k - 1]
+    val run = p.distM - q.distM
+    return if (run <= 0) p.elevM else q.elevM + (p.elevM - q.elevM) * (d - q.distM) / run
 }
 
 fun toBlocks(points: List<ProfilePoint>, blockM: Int): List<ProfileBlock> {
@@ -70,11 +73,15 @@ fun toBlocks(points: List<ProfilePoint>, blockM: Int): List<ProfileBlock> {
     val total = points.last().distM
     val out = ArrayList<ProfileBlock>()
     var s = points.first().distM
+    var es = points.first().elevM
+    var k = 1 // only moves forward: a long route has thousands of points and this runs on the fields' shared lane
     while (s < total - 1e-9) {
         val e = minOf(s + blockM, total)
-        val es = elevAt(points, s)
-        out.add(ProfileBlock(s, e - s, (elevAt(points, e) - es) / (e - s) * 100.0, es))
+        k = segmentEnd(points, e, k)
+        val ee = elevAt(points, e, k)
+        out.add(ProfileBlock(s, e - s, (ee - es) / (e - s) * 100.0, es))
         s = e
+        es = ee
     }
     return out
 }
@@ -126,13 +133,13 @@ data class ProfileFrameKey(
     val dimmed: Boolean,
     val inClimb: Boolean = false,
     val marker: Boolean = true,
-    /** Edges of the ridden stretches seen in the window, in pixels. */
-    val riddenPx: List<Int> = emptyList(),
+    /** Edges of the ridden stretches seen in the window, in pixels; null = not known, all behind is drawn as ridden. */
+    val riddenPx: List<Int>? = null,
 )
 
-fun riddenPx(window: ProfileWindow, widthPx: Int): List<Int> =
-    window.ridden.orEmpty().filter { it.second > window.fromM && it.first < window.toM }
-        .flatMap { listOf(it.first, it.second) }.map { markerPx(window.copy(posM = it), widthPx) }
+fun riddenPx(window: ProfileWindow, widthPx: Int): List<Int>? =
+    window.ridden?.filter { it.second > window.fromM && it.first < window.toM }
+        ?.flatMap { listOf(it.first, it.second) }?.map { markerPx(window.copy(posM = it), widthPx) }
 
 fun markerPx(window: ProfileWindow, widthPx: Int): Int {
     val span = window.toM - window.fromM
@@ -176,6 +183,13 @@ data class ClimbOverlay(
 )
 
 private const val M_TO_FT = 3.2808399
+
+/**
+ * Since when the rider has been off the route with a way back from the Karoo ([off]): kept while that lasts on the
+ * same [route], null once back. Held by the field, not by a view: a carousel starts its views again on every switch.
+ */
+fun <R> offRouteSince(prev: Pair<R, Long>?, route: R, off: Boolean, nowMs: Long): Pair<R, Long>? =
+    if (!off) null else prev?.takeIf { it.first == route } ?: (route to nowMs)
 
 fun climbOverlay(
     gradePct: Double?,

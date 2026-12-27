@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -55,6 +56,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
 
 const val COUPLING_DIR = "coupling"
+private const val NOT_NEEDED_MS = 10_000L
 const val RESET_INDOOR_MARKER = "reset-indoor"
 const val RESET_OUTDOOR_MARKER = "reset-outdoor"
 
@@ -88,6 +90,10 @@ internal class RetryBackoff {
         if (timedOut) (1000L shl (timeouts++ - 2).coerceIn(0, 6)).coerceAtMost(60_000L)
         else (1000L shl errors.coerceAtMost(5)).coerceAtMost(30_000L).also { errors++ }
 }
+
+/** Power meters go Idle while coasting: connected, so a long descent must not back off and miss the first watts after it. */
+internal fun sensorAlive(s: StreamState): Boolean =
+    s is StreamState.Idle || (s as? StreamState.Streaming)?.dataPoint?.singleValue != null
 
 /**
  * Retry with [RetryBackoff]; with [timeoutMs], a stream silent that long is resubscribed (and re-seeded).
@@ -130,7 +136,7 @@ internal object CouplingProcess {
 class CouplingRunner(private val karoo: KarooSystemService, private val context: Context) {
     private val dir = File(context.filesDir, COUPLING_DIR)
 
-    @OptIn(ExperimentalCoroutinesApi::class)
+    @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     fun start(scope: CoroutineScope): Unit = synchronized(CouplingProcess) {
         val previous = CouplingProcess.job
         CouplingProcess.job = scope.launch(CouplingProcess.loop) {
@@ -201,6 +207,10 @@ class CouplingRunner(private val karoo: KarooSystemService, private val context:
             launch {
                 combine(profileIds.filterNotNull(), fieldSettings().retrying("settings")) { ids, s -> couplingNeeded(ids, s) }
                     .distinctUntilChanged()
+                    // The ride app lists another profile for a few seconds when it rebuilds its fields (a stop of
+                    // a minute did it on a real ride): closing the session then costs a whole new warm-up.
+                    .debounce { if (it) 0L else NOT_NEEDED_MS }
+                    .distinctUntilChanged()
                     .collect { n ->
                         Diag.coupling("needed=$n")
                         call { engine.onNeeded(n, now()) }
@@ -231,7 +241,7 @@ class CouplingRunner(private val karoo: KarooSystemService, private val context:
                     .flatMapLatest { active ->
                         if (!active) emptyFlow()
                         else merge(
-                            raw(DataType.Type.POWER).map { w -> call { engine.onPower(w, now()) } },
+                            states(DataType.Type.POWER).map { s -> call { engine.onPower(s.single(), now(), s is StreamState.Idle) } },
                             raw(DataType.Type.HEART_RATE).map { bpm -> call { engine.onHr(bpm, now()) } },
                         )
                     }
@@ -273,9 +283,12 @@ class CouplingRunner(private val karoo: KarooSystemService, private val context:
         combine(context.streamClimbProfileSettings(), context.streamPowerHrSettings(), context.streamCarouselSettings(), ::Triple),
     ) { q, t -> CouplingFieldSettings(q.first, q.second, q.third, q.fourth, q.fifth, t.first, t.second, t.third) }
 
-    private fun raw(type: String): Flow<Double?> =
-        karoo.streamDataFlow(type).map { (it as? StreamState.Streaming)?.dataPoint?.singleValue }
-            .retrying(type, STREAM_TIMEOUT) { it != null }
+    private fun states(type: String): Flow<StreamState> =
+        karoo.streamDataFlow(type).retrying(type, STREAM_TIMEOUT, isData = ::sensorAlive)
+
+    private fun StreamState.single(): Double? = (this as? StreamState.Streaming)?.dataPoint?.singleValue
+
+    private fun raw(type: String): Flow<Double?> = states(type).map { it.single() }
 
     private fun now() = SystemClock.elapsedRealtime()
 }

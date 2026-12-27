@@ -185,6 +185,7 @@
     <string name="special_power_main">Main value</string>
     <string name="special_secondary">Secondary %1$d</string>
     <string name="special_wprime">Show W′ bar</string>
+    <string name="special_cell_zones">Colour the secondary metrics by zone (power, heart rate, grade, W′, Coupling)</string>
     <string name="special_order">In order of importance: small slots show only the first two.</string>
     <string name="special_order_pair">In order of importance: half-width slots show only the first two, low slots none.</string>
     <string name="coupling_card">Coupling (learning)</string>

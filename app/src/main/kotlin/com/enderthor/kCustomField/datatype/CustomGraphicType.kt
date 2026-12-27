@@ -64,14 +64,14 @@ class CustomGraphicType(
     private val glance = GlanceRemoteViews()
 
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) =
-        startInto(context, config, EmitterSink(emitter))
+        startInto(context, config, EmitterSink(emitter, config, typeId))
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun startInto(context: Context, config: ViewConfig, sink: ViewSink) {
         // Per invocation: the SDK may cancel the previous view after this one started.
         val isCancelled = AtomicBoolean(false)
         val diagKey = Diag.viewKey("GRAPHIC", kind.ordinal, config.preview)
-        val scope = CoroutineScope(Dispatchers.IO + Job())
+        val scope = CoroutineScope(fieldDispatcher + Job())
 
         sink.setCancellable {
             try {
@@ -110,7 +110,7 @@ class CustomGraphicType(
             scope.launch {
                 try {
                     val view = compose(context, renderer, previewFrame(context, nCells), w, h)
-                    if (!isCancelled.get()) sink.updateView(view)
+                    if (!isCancelled.get()) sink.send(view)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -168,17 +168,18 @@ class CustomGraphicType(
                     true
                 }
                 .distinctUntilChanged()
-                .onEach { Diag.input(diagKey) }
+                .whileShown(sink.shown)
                 .conflate()
                 .catch { e -> Timber.e(e, "GRAPHIC flow stopped $dataTypeId") }
                 .collect { frame ->
                     try {
                         pacer.awaitSlot()
                         if (isCancelled.get() || frame == lastSent) return@collect
+                        Diag.input(diagKey) // after the check: a skipped frame would look like a stalled render
                         Diag.renderStart(diagKey)
                         val view = compose(context, renderer, frame, w, h)
                         if (isCancelled.get()) return@collect
-                        sink.updateView(view)
+                        sink.send(view)
                         pacer.mark()
                         lastSent = frame
                         Diag.rendered(diagKey)
@@ -244,8 +245,10 @@ class CustomGraphicType(
         fun hr() = zoneMain(raw(KarooAction.HR), "bpm", hrSegments, cfg.profile.heartRateZones)
         fun speed(): GraphicMain {
             val v = shown(KarooAction.SPEED)
-            val (text, up) = speedDelta(v, shown(KarooAction.AVERAGE_SPEED))
-            return GraphicMain(oneDecimal(KarooAction.SPEED, v), if (imperial) "mph" else "km/h", listOf(DeltaGauge(text, up)))
+            val average = shown(KarooAction.AVERAGE_SPEED)
+            val marker = speedBandMarker(v, average)
+            return GraphicMain(oneDecimal(KarooAction.SPEED, v), if (imperial) "mph" else "km/h",
+                listOf(ZoneGauge(SPEED_BANDS, marker, marker?.let { speedDelta(v, average) })))
         }
         // Without a route the Karoo streams 0 remaining, not a missing value.
         val hasRoute = (raw(KarooAction.DISTANCE_REMAIN) ?: 0.0) > 0.0
@@ -276,9 +279,10 @@ class CustomGraphicType(
             kind == Kind.GEARS && rear != null && ratio == null -> secondaries.filter { it != KarooAction.GEAR_RATIO }
             else -> secondaries
         }
+        val zoned = kind.name !in cfg.settings.plainCells
         return GraphicFrame(mains, shownCells.map { a ->
             when (a) {
-                KarooAction.COUPLING -> GraphicCell(secondaryLabel(a), couplingText(snap), couplingColor(snap))
+                KarooAction.COUPLING -> GraphicCell(secondaryLabel(a), couplingText(snap), couplingColor(snap).takeIf { zoned })
                 KarooAction.GEAR_RATIO -> GraphicCell(secondaryLabel(a), secondaryText(a, ratio), null)
                 KarooAction.GEAR_BATTERY -> shiftingBattery(states[a]).let { b ->
                     GraphicCell(secondaryLabel(a), batteryText(b), when (b) {
@@ -289,7 +293,12 @@ class CustomGraphicType(
                 }
                 KarooAction.DISTANCE_REMAIN, KarooAction.TIMETODEST ->
                     GraphicCell(secondaryLabel(a), secondaryText(a, shown(a)?.takeIf { it > 0.0 }), null)
-                else -> GraphicCell(secondaryLabel(a), secondaryText(a, shown(a)), null)
+                // On its zone colour, as in the climb profile's strip (power, heart rate, grade, W′).
+                else -> {
+                    val v = cellValue(a, raw(a))
+                    GraphicCell(secondaryLabel(a), secondaryText(a, shown(a)), if (zoned && cellTinted(a, v))
+                        metricZoneColor(context, a, v ?: 0.0, 0.0, cfg.profile, cfg.general.ispalettezwift) else null, tagRoom = zoned && a.zone in listOf("powerZones", "heartRateZones", "slopeZones", "wprimeZones"))
+                }
             }
         })
     }
@@ -300,13 +309,13 @@ class CustomGraphicType(
         fun cells(vararg c: Pair<KarooAction, String>) = c.take(nCells).map { (a, t) -> GraphicCell(secondaryLabel(a), t, null) }
         val power = zone("245", "W", 7, 3)
         val hr = zone("152", "bpm", 5, 2)
-        val speed = GraphicMain("32.4", "km/h", listOf(DeltaGauge("+2.1", true)))
+        val speed = GraphicMain("32.4", "km/h", listOf(ZoneGauge(SPEED_BANDS, speedBandMarker(32.4, 30.3), "+2.1")))
         return when (kind) {
             Kind.POWER -> GraphicFrame(listOf(power.copy(gauges = power.gauges + wPrime(context, 62.0))),
-                cells(KarooAction.POWER30s to "238", KarooAction.POWER_NORMALIZED to "231", KarooAction.COUPLING to "+3%"))
-            Kind.HR -> GraphicFrame(listOf(hr), cells(KarooAction.AVERAGE_HR to "148", KarooAction.HRPERCENT to "82", KarooAction.COUPLING to "+3%"))
+                cells(KarooAction.POWER30s to "238", KarooAction.POWER_NORMALIZED to "231", KarooAction.COUPLING to "3%"))
+            Kind.HR -> GraphicFrame(listOf(hr), cells(KarooAction.AVERAGE_HR to "148", KarooAction.HRPERCENT to "82", KarooAction.COUPLING to "3%"))
             Kind.POWER_HR -> GraphicFrame(listOf(power, hr),
-                cells(KarooAction.POWER_NORMALIZED to "231", KarooAction.HRPERCENT to "82", KarooAction.COUPLING to "+3%"))
+                cells(KarooAction.POWER_NORMALIZED to "231", KarooAction.HRPERCENT to "82", KarooAction.COUPLING to "3%"))
             Kind.SPEED -> GraphicFrame(listOf(speed), cells(KarooAction.AVERAGE_SPEED to "30.3", KarooAction.MAX_SPEED to "58.7", KarooAction.SPEED_LAP to "31.2"))
             Kind.SPEED_DISTANCE -> GraphicFrame(listOf(speed, GraphicMain("48.6", "km", listOf(ProgressGauge(0.62f, "62%")))),
                 cells(KarooAction.AVERAGE_SPEED to "30.3", KarooAction.DISTANCE_REMAIN to "29.8", KarooAction.TIMETODEST to "1:36"))

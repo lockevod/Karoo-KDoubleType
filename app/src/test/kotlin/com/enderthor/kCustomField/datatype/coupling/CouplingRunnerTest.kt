@@ -1,6 +1,9 @@
 package com.enderthor.kCustomField.datatype.coupling
 
+import io.hammerhead.karooext.models.DataPoint
+import io.hammerhead.karooext.models.DataType
 import io.hammerhead.karooext.models.RideState
+import io.hammerhead.karooext.models.StreamState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -65,6 +68,13 @@ class CouplingRunnerTest {
         assertEquals(1000L, b.nextDelayMs(timedOut = true))
         assertEquals(1000L, b.nextDelayMs(timedOut = true))
         assertEquals(4000L, b.nextDelayMs(timedOut = false)) // timeouts neither add nor clear errors
+    }
+
+    @Test fun aCoastingPowerMeterIsAlive() {
+        assertTrue(sensorAlive(StreamState.Idle))
+        assertTrue(sensorAlive(StreamState.Streaming(DataPoint("p", mapOf(DataType.Field.SINGLE to 0.0)))))
+        assertFalse(sensorAlive(StreamState.Searching))
+        assertFalse(sensorAlive(StreamState.NotAvailable))
     }
 
     @Test fun emissionResetsTheErrorCount() {

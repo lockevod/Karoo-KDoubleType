@@ -90,6 +90,11 @@ object Diag {
 
     fun settings(s: GeneralSettings) = changed("SETTINGS", "SETTINGS $s")
 
+    /** Campos de KDouble de la página visible. */
+    fun page(fields: Set<String>) {
+        if (on) changed("PAGE", "PAGE $fields")
+    }
+
     /** Decisión de necesidad y apertura/cierre de sesión del Coupling; el llamante escribe solo en cambios. */
     fun coupling(line: String) {
         if (on) emit("COUPLING $line")

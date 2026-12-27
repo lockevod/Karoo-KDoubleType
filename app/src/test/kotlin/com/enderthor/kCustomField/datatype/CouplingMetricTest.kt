@@ -26,15 +26,17 @@ class CouplingMetricTest {
         assertEquals("--", generic(CouplingSnapshot.EMPTY))
     }
 
-    // Generic cells cannot grey their text: a retained value shows "--" there (graphical fields grey it).
-    @Test fun `retained shows dashes in generic fields`() {
+    // As in the graphic fields: the last value, without its band colour.
+    @Test fun `retained keeps the last value in generic fields`() {
         val s = snap(DisplayState.RETAINED, 4, Band.WARN)
-        assertEquals("--", generic(s))
+        assertEquals("4", generic(s))
         assertNull(couplingBandColor(s))
+        assertEquals("~", estimateMarker(KarooAction.COUPLING, StreamState.Streaming(couplingDataPoint(s)))) // not of now
+        assertEquals("", estimateMarker(KarooAction.COUPLING, StreamState.Streaming(couplingDataPoint(snap(DisplayState.CURRENT_CAL, 4, null)))))
     }
 
     @Test fun `current values print plain signed percent`() {
-        assertEquals("+5", generic(snap(DisplayState.CURRENT_CAL, 5, null)))
+        assertEquals("5", generic(snap(DisplayState.CURRENT_CAL, 5, null)))
         assertEquals("-3", generic(snap(DisplayState.CURRENT_PERSONAL, -3, Band.NORMAL)))
         assertEquals("0", generic(snap(DisplayState.CURRENT_PERSONAL, 0, Band.NORMAL)))
     }
@@ -64,7 +66,7 @@ class CouplingMetricTest {
     }
 
     @Test fun `signed format`() {
-        assertEquals("+4", formatCoupling(4.0))
+        assertEquals("4", formatCoupling(4.0))
         assertEquals("-3", formatCoupling(-3.0))
         assertEquals("0", formatCoupling(0.0))
         assertEquals("--", formatCoupling(Double.NaN))

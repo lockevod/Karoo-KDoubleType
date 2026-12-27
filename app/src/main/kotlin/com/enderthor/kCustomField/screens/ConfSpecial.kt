@@ -36,13 +36,14 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 private enum class SpecialPage(val label: Int) {
-    CLIMB(R.string.climb_profile_one), POWER(R.string.power_field), HR(R.string.hr_field),
-    POWER_HR(R.string.powerhr_field)
+    CAROUSEL(R.string.carousel_short), CLIMB(R.string.climb_profile_one), POWER(R.string.power_field), HR(R.string.hr_field),
+    POWER_HR(R.string.powerhr_field), SPEED(R.string.speed_field), SPEED_DISTANCE(R.string.speeddistance_field), GEARS(R.string.gears_field)
 }
 
 @Composable
 fun ConfSpecial(ctx: Context) {
-    var page by rememberSaveable { mutableStateOf(SpecialPage.CLIMB) }
+    var page by rememberSaveable { mutableStateOf(SpecialPage.CAROUSEL) }
+    var carousel by rememberSaveable { mutableIntStateOf(0) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -63,12 +64,23 @@ fun ConfSpecial(ctx: Context) {
         ElevatedCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 key(page) { when (page) {
+                    SpecialPage.CAROUSEL -> {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(R.string.carousel_one, R.string.carousel_two).forEachIndexed { i, label ->
+                                PickButton(stringResource(label), carousel == i, Modifier.weight(1f)) { carousel = i }
+                            }
+                        }
+                        key(carousel) { CarouselCard(ctx, carousel) }
+                    }
                     SpecialPage.CLIMB -> ClimbProfileCard(ctx, 0)
                     SpecialPage.POWER -> PowerCard(ctx)
-                    SpecialPage.HR -> CellsCard(ctx, HR_SECONDARY_OPTIONS, { it.hr.secondaries }) { s, c -> s.copy(hr = s.hr.copy(secondaries = c)) }
-                    SpecialPage.POWER_HR -> CellsCard(ctx, COMBO_SECONDARY_OPTIONS, { it.combo.secondaries }, note = R.string.special_order_pair,
+                    SpecialPage.HR -> CellsCard(ctx, "HR", POWER_HR_SECONDARY_OPTIONS, { it.hr.secondaries }) { s, c -> s.copy(hr = s.hr.copy(secondaries = c)) }
+                    SpecialPage.POWER_HR -> CellsCard(ctx, "POWER_HR", POWER_HR_SECONDARY_OPTIONS, { it.combo.secondaries }, note = R.string.special_order_pair,
                         powerMain = { it.combo.main }, setMain = { s, m -> s.copy(combo = s.combo.copy(main = m)) },
                     ) { s, c -> s.copy(combo = s.combo.copy(secondaries = c)) }
+                    SpecialPage.SPEED -> CellsCard(ctx, "SPEED", SPEED_SECONDARY_OPTIONS, { it.speed }) { s, c -> s.copy(speed = c) }
+                    SpecialPage.SPEED_DISTANCE -> CellsCard(ctx, "SPEED_DISTANCE", SPEED_SECONDARY_OPTIONS, { it.speedDistance }, note = R.string.special_order_pair) { s, c -> s.copy(speedDistance = c) }
+                    SpecialPage.GEARS -> CellsCard(ctx, "GEARS", GEARS_SECONDARY_OPTIONS, { it.gears }) { s, c -> s.copy(gears = c) }
                 } }
             }
         }
@@ -115,15 +127,16 @@ private fun PowerCard(ctx: Context) {
     val scope = rememberCoroutineScope()
     // Null until read: saving before that would store the defaults.
     var loaded by remember { mutableStateOf<PowerFieldSettings?>(null) }
+    var cellZones by remember { mutableStateOf(true) }
     var general by remember { mutableStateOf(GeneralSettings()) }
-    LaunchedEffect(Unit) { loaded = ctx.streamPowerHrSettings().first().power }
+    LaunchedEffect(Unit) { ctx.streamPowerHrSettings().first().let { cellZones = "POWER" !in it.plainCells; loaded = it.power } }
     LaunchedEffect(Unit) { ctx.streamGeneralSettings().collect { general = it } }
     val s = loaded ?: return
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ActionDropdown(stringResource(R.string.special_power_main), general, POWER_MAIN_OPTIONS, s.main) { loaded = s.copy(main = it) }
         s.secondaries.forEachIndexed { i, name ->
-            ActionDropdown(stringResource(R.string.special_secondary, i + 1), general, POWER_SECONDARY_OPTIONS, name) { pick ->
+            ActionDropdown(stringResource(R.string.special_secondary, i + 1), general, POWER_HR_SECONDARY_OPTIONS, name) { pick ->
                 loaded = s.copy(secondaries = s.secondaries.mapIndexed { j, n -> if (j == i) pick else n })
             }
         }
@@ -134,14 +147,22 @@ private fun PowerCard(ctx: Context) {
             Text(stringResource(R.string.special_wprime))
         }
         // Merged into the stored settings in one transaction: the other cards save independently.
-        SaveButton { val p = s; scope.launch { updatePowerHrSettings(ctx) { it.copy(power = p) } } }
+        CellZonesSwitch(cellZones) { cellZones = it }
+        SaveButton { val p = s; val z = cellZones; scope.launch { updatePowerHrSettings(ctx) { it.copy(power = p).withCellZones("POWER", z) } } }
     }
 }
 
-/** Settings of a graphic field with three secondary metrics and, optionally, a choice of power for the main value. */
+@Composable
+private fun CellZonesSwitch(checked: Boolean, onChange: (Boolean) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Switch(checked = checked, onCheckedChange = onChange)
+    Spacer(Modifier.width(10.dp))
+    Text(stringResource(R.string.special_cell_zones))
+}
+
+/** Settings of a graphic field ([kind] = its CustomGraphicType.Kind name) with three secondary metrics and, optionally, a choice of power for the main value. */
 @Composable
 private fun CellsCard(
-    ctx: Context, options: List<KarooAction>, cells: (PowerHrSettings) -> List<String>, note: Int = R.string.special_order,
+    ctx: Context, kind: String, options: List<KarooAction>, cells: (PowerHrSettings) -> List<String>, note: Int = R.string.special_order,
     powerMain: ((PowerHrSettings) -> String)? = null, setMain: (PowerHrSettings, String) -> PowerHrSettings = { s, _ -> s },
     setCells: (PowerHrSettings, List<String>) -> PowerHrSettings,
 ) {
@@ -162,9 +183,12 @@ private fun CellsCard(
             }
         }
         Text(stringResource(note), style = MaterialTheme.typography.bodySmall)
+        CellZonesSwitch(kind !in s.plainCells) { loaded = s.withCellZones(kind, it) }
         SaveButton {
             val edited = s
-            scope.launch { updatePowerHrSettings(ctx) { stored -> setCells(if (powerMain != null) setMain(stored, powerMain(edited)) else stored, cells(edited)) } }
+            scope.launch { updatePowerHrSettings(ctx) { stored ->
+                setCells(if (powerMain != null) setMain(stored, powerMain(edited)) else stored, cells(edited)).withCellZones(kind, kind !in edited.plainCells)
+            } }
         }
     }
 }

@@ -7,12 +7,12 @@ import io.hammerhead.karooext.models.DataPoint
 import io.hammerhead.karooext.models.DataType
 
 /**
- * Coupling % a generic field shows; NaN ("--") unless the value is current. Generic cells cannot grey
- * their text, so a RETAINED value shows "--" there (the graphical Power/HR fields show it in grey).
+ * Coupling % a field shows; NaN ("--") without one. The last value stays while there is no current one (RETAINED,
+ * up to 3 min, without band colour, marked "~" by estimateMarker), as in the graphic fields: after each surge or descent there is none for minutes.
  */
 fun couplingStreamValue(s: CouplingSnapshot): Double = when (s.state) {
-    DisplayState.CURRENT_CAL, DisplayState.CURRENT_PERSONAL -> s.percent?.toDouble() ?: Double.NaN
-    DisplayState.NO_VALUE, DisplayState.RETAINED -> Double.NaN
+    DisplayState.CURRENT_CAL, DisplayState.CURRENT_PERSONAL, DisplayState.RETAINED -> s.percent?.toDouble() ?: Double.NaN
+    DisplayState.NO_VALUE -> Double.NaN
 }
 
 /** ARGB band colour, only for a personal model; null = default field colour. */
@@ -60,9 +60,8 @@ fun couplingDataPoint(s: CouplingSnapshot): DataPoint = DataPoint(
     ),
 )
 
-/** Signed integer percent ("+4", "-3", "0"); no unit, like HRPERCENT. "--" when there is no value (NaN). */
+/** Integer percent, the sign only when negative ("4", "-3", "0": cells are narrow); no unit, like HRPERCENT. "--" when there is no value (NaN). */
 fun formatCoupling(value: Double): String {
     if (!value.isFinite()) return "--"
-    val v = value.toInt() // already an integer percent from the engine
-    return if (v > 0) "+$v" else v.toString()
+    return value.toInt().toString() // already an integer percent from the engine
 }

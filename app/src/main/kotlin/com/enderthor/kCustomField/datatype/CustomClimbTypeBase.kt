@@ -129,14 +129,13 @@ abstract class CustomClimbTypeBase(
                 isOnClimbFlow.value = newIsOnClimb
                 Timber.d("CLIMB isOnClimb changed to: $newIsOnClimb")
             }
-            .flowOn(Dispatchers.IO)
             .launchIn(scope)  // usa el scope padre — se cancela automáticamente con él
     }
 
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) =
-        startInto(context, config, EmitterSink(emitter))
+        startInto(context, config, EmitterSink(emitter, config, typeId))
 
     override fun startInto(context: Context, config: ViewConfig, sink: ViewSink) {
         Timber.d("CLIMB StartView: field $extension index $globalIndex field $dataTypeId config: $config emitter: $sink")
@@ -144,7 +143,7 @@ abstract class CustomClimbTypeBase(
         Timber.d("VIEWCONFIG [CLIMB/$dataTypeId]: viewSize=${config.viewSize} gridSize=${config.gridSize} textSize=${config.textSize} effectiveFieldSize=$effectiveFieldSize")
 
         val scopeJob = Job()
-        val scope = CoroutineScope(Dispatchers.IO + scopeJob)
+        val scope = CoroutineScope(fieldDispatcher + scopeJob)
         // setCancellable ignora deliberadamente el cancel cuando config.preview=true (cancelarlo
         // ahí dejaba el editor de perfiles en blanco), así que el scope de un preview no lo
         // cancela NADIE en el acto: el apagado va con margen, en el propio setCancellable
@@ -203,7 +202,7 @@ abstract class CustomClimbTypeBase(
 
 
 
-        val configjob = scope.launch {
+        val configjob = scope.launch(Dispatchers.IO) {
             sink.onNext(UpdateGraphicConfig(showHeader = false))
             sink.onNext(ShowCustomStreamState(message = "", color = null))
             awaitCancellation()
@@ -378,6 +377,7 @@ abstract class CustomClimbTypeBase(
                     // correcto: 6 streams a 1Hz recomponiendo sin que cambie nada era el mayor
                     // desperdicio de CPU de la vista.
                     .distinctUntilChanged()
+                    .whileShown(sink.shown)
                     .onEach { Diag.input(diagKey) }
                     .conflate()
                     .onEach { Diag.renderStart(diagKey) }.onEach { (result, isOnClimb) ->
@@ -538,7 +538,7 @@ abstract class CustomClimbTypeBase(
                                 }.remoteViews
                                 // Timber.d("CLIMB Updating view: $extension $globalIndex values: $firstvalue, $secondvalue layout: $clayout")
                                 pacer.awaitSlot()
-                                if (!isCancelled.get()) { sink.updateView(newView); pacer.mark(); Diag.rendered(diagKey); pacer.awaitSlot() }
+                                if (!isCancelled.get()) { sink.updateChanged(newView); pacer.mark(); Diag.rendered(diagKey); pacer.awaitSlot() }
                             }
                         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                             throw e   // cancelación de la vista (p.ej. durante pacer.awaitSlot): no es un error

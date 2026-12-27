@@ -5,6 +5,7 @@ import com.enderthor.kCustomField.R
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.absoluteValue
+import kotlin.math.roundToInt
 
 
 @Serializable
@@ -168,4 +169,33 @@ fun graphicZoneColor(context: android.content.Context, zone: Zone): Int = when (
     com.enderthor.kCustomField.R.color.zone4 -> 0xFFFDB515.toInt()
     com.enderthor.kCustomField.R.color.zone5 -> 0xFFF9743F.toInt()
     else -> androidx.core.content.ContextCompat.getColor(context, zone.colorResource)
+}
+
+/**
+ * Descent blues (ARGB): normal, and steep (from -8 %). Only two, because a tag must stand out from both the white
+ * day background and the black night one (>= 3:1 each), which leaves a narrow range of blues; the text on them
+ * (onColor) is black on the first and white on the second, which also tells them apart.
+ */
+val DESCENT_BLUES = intArrayOf(0xFF2386D9.toInt(), 0xFF0A5FB0.toInt())
+
+/** A grade without its sign in tenths, as shown (halves away from zero, as "%.1f"). */
+private fun shownSteepness(grade: Double) = if (grade.isNaN()) 0.0 else (grade.absoluteValue * 10).roundToInt() / 10.0
+
+/** Blue of a descent steeper than -3 %; null for the rest: down to -3 % it is as good as flat. */
+fun descentBlue(grade: Double): Int? {
+    val steepness = shownSteepness(grade)
+    return if (grade >= 0 || steepness <= 3.0) null else DESCENT_BLUES[if (steepness >= 8.0) 1 else 0]
+}
+
+/**
+ * Colour of a grade in every field: green on the flat (below 2 %) and down to -3 %, as the Karoo (the pale cyan of
+ * zone 1 read as a descent's blue), the zone colours for climbs, the descent blues below -3 %.
+ */
+fun slopeColor(context: android.content.Context, grade: Double, zwift: Boolean): Int = descentBlue(grade) ?: run {
+    val zone = getZone(slopeZones, if (grade < 0) 0.0 else shownSteepness(grade)) ?: Zone.Zone1
+    androidx.core.content.ContextCompat.getColor(context, when {
+        zwift -> zone.colorZwift
+        zone == Zone.Zone1 -> R.color.zone1
+        else -> zone.colorResource
+    })
 }

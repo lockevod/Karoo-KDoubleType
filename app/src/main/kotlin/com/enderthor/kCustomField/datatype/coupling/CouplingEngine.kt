@@ -1,6 +1,7 @@
 package com.enderthor.kCustomField.datatype.coupling
 
 import com.enderthor.kCustomField.datatype.coupling.CouplingConfig.CHECKPOINT_S
+import com.enderthor.kCustomField.datatype.coupling.CouplingConfig.COAST_BLOCK_S
 import com.enderthor.kCustomField.datatype.coupling.CouplingConfig.FLOOR_LEARN
 import com.enderthor.kCustomField.datatype.coupling.CouplingConfig.FLOOR_SHOW
 import com.enderthor.kCustomField.datatype.coupling.CouplingConfig.GAP_RESET_S
@@ -105,6 +106,8 @@ class CouplingEngine(
 
     private var lastPower = Double.NaN
     private var lastPowerAt = NONE
+    /** The last power event was Idle: the meter is there and the rider is not pedalling. A state, so it does not go stale. */
+    private var coasting = false
     private var lastHr = Double.NaN
     private var lastHrAt = NONE
     /** Real power / HR values seen in this ride: no session (ticker, checkpoints) until both are. */
@@ -170,14 +173,17 @@ class CouplingEngine(
                 inactive = false
                 powerSeen = false
                 hrSeen = false
+                coasting = false
                 session?.let { store.close(it.checkpoint()); session = null; refreshStatus() }
             }
         }
     }
 
-    fun onPower(watts: Double?, nowMono: Long) {
+    /** [idle]: the stream is Idle, which is how the Karoo reports a power meter while coasting (not a lost sensor). */
+    fun onPower(watts: Double?, nowMono: Long, idle: Boolean = false) {
         advanceTo(nowMono)
         if (kind == RideKind.IDLE) return // a sample queued past the ride's end must not count for the next ride
+        coasting = idle && watts == null
         lastPower = watts ?: Double.NaN
         lastPowerAt = nowMono
         if (watts != null && !powerSeen) { powerSeen = true; tryOpen(nowMono) }
@@ -245,6 +251,7 @@ class CouplingEngine(
             newSessionId(), indoor, rideProfileId ?: "", p.ftp, model.line, kindOf(model),
             bandWidth(store.bandMi(indoor)), civilNow(), fromIdle, nowMono,
         )
+        expire() // a value kept from the previous ride (or session) must not look like this one's
     }
 
     private fun refreshStatus() {
@@ -297,6 +304,8 @@ class CouplingEngine(
         val showFloor = FLOOR_SHOW * ftp
         val learnFloor = FLOOR_LEARN * ftp
         val hardLimit = HARD_PCT * ftp
+        /** Above the rider's maximum (+5, as the model check) it is the strap misreading, not a pulse: seen 186-213 bpm for 6 min on a real ride. */
+        val hrLimit get() = (profile?.maxHr ?: 230) + 5 // the profile of now: a maximum corrected mid-ride counts at once
 
         private val hard = DoubleArray(HARD_WINDOW)
         private var hardHead = 0
@@ -305,6 +314,8 @@ class CouplingEngine(
         var hardMark = NONE
         private var resetEnd = NONE
         private var absentRun = 0L
+        private var coastRun = 0L
+        private var coastEnd = NONE
         var rideTicks = 0L
         var nextTick = openMono + 1000
         /** Monotonic instant of the last valid sample: HOLD_S is wall time, so a pause counts (spec §3.0). */
@@ -324,23 +335,38 @@ class CouplingEngine(
             val w = lastPower
             val fresh = lastPowerAt != NONE && t - lastPowerAt <= STALE_S * 1000L
             // NaN (no Streaming value) or negative power is absence, never data
-            val data = classifier.classify(fresh && w >= 0, w) == PowerClass.DATA
+            val known = classifier.classify(fresh && w >= 0, w) == PowerClass.DATA
+            // Coasting, however it is reported (Idle on the road, 0 W in the simulator): the meter is there, so no
+            // reset; the filter waits as in a short absence (letting it fall with 0 W read +13..17 % for 2 min after
+            // each descent of a real ride) and samples come back COAST_BLOCK_S after a long one.
+            val coast = if (known) w < 1.0 else coasting
+            val data = known && !coast
             if (data) {
-                if (absentRun > GAP_RESET_S) beginReset()
+                // Not pedalling for over PAUSE_RESET_S (coasting and pauses add up): the pulse has recovered and the
+                // waiting filter means nothing, as after a long pause. A reset caught half-way starts its average again.
+                if (absentRun > GAP_RESET_S || coastRun > PAUSE_RESET_S || (coastRun > GAP_RESET_S && filter.isResetting)) beginReset()
+                else if (coastRun > GAP_RESET_S) coastEnd = rideTicks
                 absentRun = 0
+                coastRun = 0
                 if (filter.stepData(w)) resetEnd = rideTicks
                 pushHard(w)
                 ftpStats.onDataTick(w, filter.pEf < showFloor)
+            } else if (coast) {
+                coastRun++
+                if (absentRun <= GAP_RESET_S) absentRun = 0 // the meter is back: scattered gaps must not add up to a reset
+                pushHard(0.0)
+                ftpStats.onDataTick(0.0, false) // counts as 0 W in the best 20 min, not as pedalling
             } else {
                 absentRun++
                 ftpStats.onBreak()
             }
 
             val h = lastHr
-            val hrOk = lastHrAt != NONE && t - lastHrAt <= STALE_S * 1000L && h >= 40 // NaN fails
+            val hrOk = lastHrAt != NONE && t - lastHrAt <= STALE_S * 1000L && h >= 40 && h <= hrLimit // NaN fails
             val p = filter.pEf
             val base = data && hrOk && rideTicks >= WARMUP_S && !filter.isResetting &&
                 (resetEnd == NONE || rideTicks - resetEnd >= RESUME_BLOCK_S) &&
+                (coastEnd == NONE || rideTicks - coastEnd >= COAST_BLOCK_S) &&
                 (hardMark == NONE || rideTicks - hardMark >= HARD_BLOCK_S)
             if (base && p >= learnFloor) acc.add(p, h)
             if (base && p >= showFloor) {
@@ -378,8 +404,8 @@ class CouplingEngine(
             if (pauseStart == NONE) return
             val n = if (nextTick > nowMono) 0 else ((nowMono - nextTick) / 1000 + 1).toInt()
             nextTick += n * 1000L
-            if (nowMono - pauseStart > PAUSE_RESET_S * 1000L) beginReset()
-            else if (!filter.isResetting) filter.pauseSteps(n)
+            // A short pause is time without pedalling, as coasting: the filter waits and the seconds count.
+            if (nowMono - pauseStart > PAUSE_RESET_S * 1000L) beginReset() else coastRun += n
             pauseStart = NONE
         }
 

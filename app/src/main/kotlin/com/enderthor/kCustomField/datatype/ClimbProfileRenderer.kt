@@ -7,27 +7,24 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.drawable.Drawable
 import androidx.core.content.ContextCompat
-import com.enderthor.kCustomField.R
-import com.enderthor.kCustomField.extensions.Zone
-import com.enderthor.kCustomField.extensions.getZone
-import com.enderthor.kCustomField.extensions.graphicZoneColor
-import com.enderthor.kCustomField.extensions.slopeZones
+import com.enderthor.kCustomField.extensions.slopeColor
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** A metric under the graph; [color] = its zone, null when it has none. */
-internal class StripCell(val icon: Int, val text: String, val color: Int?)
+internal data class StripCell(val icon: Int, val text: String, val color: Int?)
 
 /** What a frame shows around the graph. Stats and grade as "number unit". */
-internal class ProfileTexts(
+internal data class ProfileTexts(
     val grade: String, val gradeColor: Int?, val stats: List<String>, val strip: List<StripCell>, val message: String?,
+    /** The stats are the Karoo's, with the rider off the route: drawn fainter. */
+    val statsDim: Boolean = false,
 )
 
 /** Draws the whole climb profile field: header, graph and metric strip. */
 internal class ClimbProfileRenderer : FieldPainter() {
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val icons = HashMap<Int, Drawable?>()
-    private val zoneColors = IntArray(Zone.entries.size)
 
     fun render(
         context: Context, layout: ClimbLayout, window: ProfileWindow?, nextStartM: Double?, texts: ProfileTexts,
@@ -35,8 +32,6 @@ internal class ClimbProfileRenderer : FieldPainter() {
     ): FieldBitmaps {
         val w = layout.width.toFloat()
         val h = layout.height.toFloat()
-        for (z in Zone.entries) zoneColors[z.ordinal] =
-            if (zwift) ContextCompat.getColor(context, z.colorZwift) else graphicZoneColor(context, z)
 
         val top = layout.headerH.toFloat()
         val graphH = h - top - layout.stripH
@@ -48,7 +43,7 @@ internal class ClimbProfileRenderer : FieldPainter() {
                 val size = minOf(graphH * 0.45f, w * 0.92f / em)
                 write(ink, texts.message, (w - em * size) / 2f, graphH / 2f, size)
             } else if (window != null && window.toM > window.fromM && window.blocks.isNotEmpty() && graphH > 0f) {
-                drawGraph(color, ink, window, nextStartM, markerDimmed, blockMeters, ContextCompat.getColor(context, R.color.zone7), w, graphH)
+                drawGraph(color, ink, window, nextStartM, markerDimmed, blockMeters, { slopeColor(context, it, zwift) }, w, graphH)
             }
             color.restore(); ink.restore()
             if (layout.stripH > 0) drawStrip(context, color, ink, texts.strip, w, h - layout.stripH, layout.stripH.toFloat())
@@ -77,7 +72,7 @@ internal class ClimbProfileRenderer : FieldPainter() {
         val gap = (w - pillEnd - ems.drop(1).sum() * size) / t.stats.size
         var x = pillEnd + gap / 2f
         for ((i, s) in t.stats.withIndex()) {
-            value(ink, s, x, mid, size)
+            value(ink, s, x, mid, size, if (t.statsDim) DIM_INK else Color.BLACK)
             x += ems[i + 1] * size + gap
         }
     }
@@ -115,7 +110,7 @@ internal class ClimbProfileRenderer : FieldPainter() {
 
     private fun drawGraph(
         c: Canvas, ink: Canvas, window: ProfileWindow, nextStartM: Double?, markerDimmed: Boolean, blockMeters: Int,
-        fallback: Int, w: Float, h: Float,
+        colorOf: (Double) -> Int, w: Float, h: Float,
     ) {
         val span = window.toM - window.fromM
         var minE = Double.MAX_VALUE
@@ -167,7 +162,7 @@ internal class ClimbProfileRenderer : FieldPainter() {
         val ridden = window.ridden ?: listOf(window.fromM to pos)
         for (s in sections) {
             val end = s.startM + s.lengthM
-            val color = getZone(slopeZones, s.grade)?.let { zoneColors[it.ordinal] } ?: fallback
+            val color = colorOf(s.grade)
             // Ridden part: on a climb its own colour faded, on the whole route grey.
             for ((a, b, done) in splitRidden(s.startM, end, ridden))
                 area(a, b, if (!done) color else if (window.inClimb) (color and 0x00FFFFFF) or 0x66000000 else DONE)
@@ -181,7 +176,7 @@ internal class ClimbProfileRenderer : FieldPainter() {
             // colour, or over the road where the profile is still too low for it.
             val label = s.grade.roundToInt().toString()
             val room = xOf(end) - xOf(from) - labelSize * (if (from == pos) 0.4f else 0.15f)
-            // A little smaller rather than missing ("-11"): a dip has the colour of a ramp, only its sign tells them apart.
+            // A little smaller rather than missing ("-11").
             val size = if (from == pos) labelSize else labelSize * (room / (em(label) * labelSize)).coerceIn(0.7f, 1f)
             val labelW = em(label) * size
             if (labelW <= room + 0.01f) {
@@ -237,6 +232,7 @@ internal class ClimbProfileRenderer : FieldPainter() {
 
     private companion object {
         const val PILL_PAD = 0.12f  // ems
+        const val DIM_INK = 0x8C000000.toInt() // 55 % of the text colour, day or night
         const val STAT_GAP = 0.3f
         const val ICON = 0.72f
         const val ICON_GAP = 0.14f

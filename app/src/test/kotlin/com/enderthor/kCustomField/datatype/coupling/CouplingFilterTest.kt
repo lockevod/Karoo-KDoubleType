@@ -30,18 +30,6 @@ class CouplingFilterTest {
         val f = filterAt(200.0); repeat(20) { f.stepData(0.0) }
         assertEquals(173.48, f.pEf, 0.005)
     }
-    @Test fun pauseVirtualSteps() {
-        for ((n, expected) in listOf(1 to 200.0, 2 to 200.0, 3 to 200.0, 20 to 173.48, 120 to 75.13)) {
-            val f = filterAt(200.0); f.pauseSteps(n)
-            assertEquals("n=$n", expected, f.pEf, 0.005)
-        }
-    }
-    @Test fun pauseOfOneKeepsPendingInputs() {
-        val f = filterAt(200.0); f.pauseSteps(1)
-        repeat(2) { f.stepData(200.0); assertEquals(200.0, f.pEf, 1e-9) }
-        f.stepData(200.0)
-        assertEquals(200.0 + (0.0 - 200.0) / 120.0, f.pEf, 1e-9)
-    }
     @Test fun resetUsesThirtySecondAverage() {
         val f = filterAt(50.0); f.beginReset()
         assertTrue(f.isResetting)

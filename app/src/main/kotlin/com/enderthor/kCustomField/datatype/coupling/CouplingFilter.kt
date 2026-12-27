@@ -44,10 +44,4 @@ class CouplingFilter {
         advance(x)
         return false
     }
-
-    /** n virtual steps of a pause: each pushes 0, pending inputs leave first (spec v11 §3.1). */
-    fun pauseSteps(n: Int) {
-        require(!isResetting)
-        repeat(n) { stepData(0.0) }
-    }
 }

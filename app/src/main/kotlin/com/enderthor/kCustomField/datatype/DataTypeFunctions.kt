@@ -26,6 +26,9 @@ import com.enderthor.kCustomField.BuildConfig
 import com.enderthor.kCustomField.Diag
 import com.enderthor.kCustomField.R
 import com.enderthor.kCustomField.extensions.getZone
+import com.enderthor.kCustomField.extensions.DESCENT_BLUES
+import com.enderthor.kCustomField.extensions.descentBlue
+import com.enderthor.kCustomField.extensions.slopeColor
 import com.enderthor.kCustomField.extensions.slopeZones
 import com.enderthor.kCustomField.extensions.wprimeZones
 import com.enderthor.kCustomField.extensions.streamDataFlow
@@ -130,7 +133,7 @@ internal class StickyEmitter(
 }
 
 
-// Espaciado de emitter.updateView por vista. karoo-ext 1.1.9 (ViewEmitter.updateView) descarta en
+// Espaciado de emitter.updateView por vista. karoo-ext 1.1.10 (ViewEmitter.updateView) descarta en
 // NUESTRO proceso cualquier update a < 900 ms del último aceptado ("ViewEmitter: ignoring
 // updateView, too soon", límite intencionado de 1 Hz) y no lo reenvía: si el descartado era el
 // último cambio, el campo se quedaba con el valor anterior (o en "Searching...") hasta el siguiente.
@@ -175,7 +178,7 @@ fun getColorZone(
     userProfile: UserProfile,
     isPaletteZwift: Boolean
 ): ColorProvider {
-
+    if (zone == "slopeZones") return Color(slopeColor(context, value, isPaletteZwift)).let { ColorProvider(day = it, night = it) }
 
     val zoneData = when (zone) {
         "heartRateZones" -> userProfile.heartRateZones
@@ -783,7 +786,9 @@ fun updateFieldState(
 
     val isRealZone = if(checkRealZone(kaction,iszone,value,valueRight)) iszone else false
 
-    val iconColor = getColorProvider(context, kaction, isRealZone)
+    // White on the dark blue of a steep descent: black on it is hard to read.
+    val iconColor = if (isRealZone && kaction.zone == "slopeZones" && descentBlue(value) == DESCENT_BLUES[1])
+        ColorProvider(Color.White, Color.White) else getColorProvider(context, kaction, isRealZone)
 
     // Verificar si es W' Balance y si las zonas visuales están habilitadas
     val shouldUseWPrimeZones = kaction.name == "WPRIME_BALANCE" &&
