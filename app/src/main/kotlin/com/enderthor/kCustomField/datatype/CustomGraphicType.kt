@@ -296,11 +296,8 @@ class CustomGraphicType(
                 // On its zone colour, as in the climb profile's strip (power, heart rate, grade, W′).
                 else -> {
                     val v = cellValue(a, raw(a))
-                    GraphicCell(secondaryLabel(a), secondaryText(a, shown(a)), when (if (zoned) cellTint(a, v) else CellTint.NONE) {
-                        CellTint.ZONE -> metricZoneColor(context, a, v ?: 0.0, 0.0, cfg.profile, cfg.general.ispalettezwift)
-                        CellTint.DESCENT -> descentBlue(v ?: 0.0)
-                        CellTint.NONE -> null
-                    }, tagRoom = zoned && a.zone in listOf("powerZones", "heartRateZones", "slopeZones", "wprimeZones"))
+                    GraphicCell(secondaryLabel(a), secondaryText(a, shown(a)), if (zoned && cellTinted(a, v))
+                        metricZoneColor(context, a, v ?: 0.0, 0.0, cfg.profile, cfg.general.ispalettezwift) else null, tagRoom = zoned && a.zone in listOf("powerZones", "heartRateZones", "slopeZones", "wprimeZones"))
                 }
             }
         })
@@ -315,10 +312,10 @@ class CustomGraphicType(
         val speed = GraphicMain("32.4", "km/h", listOf(ZoneGauge(SPEED_BANDS, speedBandMarker(32.4, 30.3), "+2.1")))
         return when (kind) {
             Kind.POWER -> GraphicFrame(listOf(power.copy(gauges = power.gauges + wPrime(context, 62.0))),
-                cells(KarooAction.POWER30s to "238", KarooAction.POWER_NORMALIZED to "231", KarooAction.COUPLING to "+3%"))
-            Kind.HR -> GraphicFrame(listOf(hr), cells(KarooAction.AVERAGE_HR to "148", KarooAction.HRPERCENT to "82", KarooAction.COUPLING to "+3%"))
+                cells(KarooAction.POWER30s to "238", KarooAction.POWER_NORMALIZED to "231", KarooAction.COUPLING to "3%"))
+            Kind.HR -> GraphicFrame(listOf(hr), cells(KarooAction.AVERAGE_HR to "148", KarooAction.HRPERCENT to "82", KarooAction.COUPLING to "3%"))
             Kind.POWER_HR -> GraphicFrame(listOf(power, hr),
-                cells(KarooAction.POWER_NORMALIZED to "231", KarooAction.HRPERCENT to "82", KarooAction.COUPLING to "+3%"))
+                cells(KarooAction.POWER_NORMALIZED to "231", KarooAction.HRPERCENT to "82", KarooAction.COUPLING to "3%"))
             Kind.SPEED -> GraphicFrame(listOf(speed), cells(KarooAction.AVERAGE_SPEED to "30.3", KarooAction.MAX_SPEED to "58.7", KarooAction.SPEED_LAP to "31.2"))
             Kind.SPEED_DISTANCE -> GraphicFrame(listOf(speed, GraphicMain("48.6", "km", listOf(ProgressGauge(0.62f, "62%")))),
                 cells(KarooAction.AVERAGE_SPEED to "30.3", KarooAction.DISTANCE_REMAIN to "29.8", KarooAction.TIMETODEST to "1:36"))

@@ -61,7 +61,7 @@ KDoubleType allows you to use custom fields with double types (HR, Power, etc.),
 - **Rolling fields**: show one metric at a time and cycle between up to three — configurable interval (5 / 10 / 20 / 30 s). If you pick only one metric it behaves as a static field.
 - **Sextuple fields**: show six metrics simultaneously in a compact 2×3 grid. Best used in a full-width or large slot. Up to 3 independent sextuple fields available. ⚠️ Avoid using more than one sextuple field simultaneously in the same profile on low-resource devices.
 - **Smart Climb field**: designed for the Karoo map page (1×2 large space). Displays 4 configurable metrics plus a smart center panel that shows a *start-of-climb* metric by default and automatically switches to an *on-climb* metric (e.g. distance-to-top) when a climb is detected. The field respects the reduced slot size inside the Karoo climber screen.
-- **Climb profile field**: a graphic of the elevation ahead, coloured by grade like the Grade field. On a climb it shows that climb (the Karoo's climbs, plus any stretch of at least 500 m averaging about 5 % or more that the Karoo does not flag); off a climb it shows the whole route with the part you have ridden in grey (optional). If you take a shortcut or join the route further on, the part you skipped keeps its colours until you are 1 km past it, and then turns grey too. On a climb the graph moves with you and is cut into sections of a fixed length, each with its average grade: 8 of them in a full-width slot, about 700 m ahead with 100 m sections or 1.4 km with 200 m. Only when you have left the route and a long climb ahead is drawn whole are they longer, and then their length is written in the corner. Below the graphic is a strip of 3 metrics you choose. It needs a route loaded on the Karoo (it shows "No route" otherwise), and the strip is hidden when the slot is too small. It also works inside a Carousel.
+- **Climb profile field**: a graphic of the elevation ahead, coloured by grade like the Grade field. Grades are green on the flat and on gentle descents, the zone colours on climbs, and blue on descents steeper than 3 % (darker from 8 %). On a climb it shows that climb (the Karoo's climbs, plus any stretch of at least 500 m averaging about 5 % or more that the Karoo does not flag); off a climb it shows the whole route with the part you have ridden in grey (optional). If you take a shortcut or join the route further on, the part you skipped keeps its colours until you are 1 km past it, and then turns grey too. On a climb the graph moves with you and is cut into sections of a fixed length, each with its average grade: 8 of them in a full-width slot, about 700 m ahead with 100 m sections or 1.4 km with 200 m. Only when you have left the route and a long climb ahead is drawn whole are they longer, and then their length is written in the corner. Below the graphic is a strip of 3 metrics you choose. It needs a route loaded on the Karoo (it shows "No route" otherwise), and the strip is hidden when the slot is too small. It also works inside a Carousel.
 
   <img src="docs/images/climb-profile-steep.png" width="240" alt="Climb profile on a 10 % ramp: the part already ridden is faded">
 
@@ -114,19 +114,20 @@ Configure your W′ Balance parameters in the **W′BAL** tab:
 
 Coupling tells you how your heart rate compares with what is normal for you at the power you are riding. It is a metric you can pick in any field (and as a secondary metric in the Power, HR and Power + HR graphic fields). It needs a power meter and a heart-rate strap: without either one it shows "--" and learns nothing. It only learns during rides whose ride profile has a field showing Coupling (directly, as a secondary in a graphic field, in the climb-profile strip or inside a Carousel).
 
-- **+6 %**: your heart rate is 6 % above what is normal for you at this power. It is costing you more than usual.
+- **6 %** (no plus sign, to save room): your heart rate is 6 % above what is normal for you at this power. It is costing you more than usual.
 - **−4 %**: 4 % below normal. You are going better than usual.
-- **--**: no value yet (warming up, no power or heart rate, or hard efforts that heart rate cannot follow yet).
+- **--**: no value yet (the first 3 minutes, no power or heart rate). After a hard effort (10 s above 120 % of FTP) it waits 20 s, and after coasting for more than 30 s it waits 1 minute of pedalling, because heart rate cannot follow that fast; meanwhile the last value stays.
+- Heart rate readings more than 5 bpm above the maximum heart rate of your Karoo profile are ignored (a strap misreading), so keep that maximum up to date.
 - It learns separately for indoor and outdoor ride profiles, so a trainer session does not distort your road numbers.
 
 In the Power and HR fields the cell shows the full state:
 
-- **+3%** on a band-coloured tag (yellow, orange or blue) once it is personalised to you; plain while it is normal.
-- **~+3%**: still calibrating (the **~** marks an estimate). Until it has learned enough from your rides, it compares you against a starting profile built from your FTP and heart-rate settings. No colour while calibrating.
-- The last value is kept for a while when there is no current one (for example during a pause).
+- **3%** on a band-coloured tag (yellow, orange or blue) once it is personalised to you; plain while it is normal.
+- **~3%**: still calibrating (the **~** marks an estimate). Until it has learned enough from your rides, it compares you against a starting profile built from your FTP and heart-rate settings. No colour while calibrating.
+- In every field, when there is no current value (a hard effort, a descent, a pause) the last one stays for up to 3 minutes with a **~** in front (**~3**): it is not of now.
 - If your FTP looks too high or too low compared with your rides, the Coupling section of the Conf tab says so.
 
-In other fields (Double, Triple, Rolling, Sextuple) it shows just the signed number (**+3**, **-4**): **--** when there is no current value (a value kept from before a pause also shows **--** there), no "~" and no "FTP?". The band colour appears only once it is personalised and zone colouring is on for that slot.
+In other fields (Double, Triple, Rolling, Sextuple) it shows just the signed number (**3**, **-4**), and **--** when there is no value. The band colour appears only once it is personalised and zone colouring is on for that slot.
 
 Limitations: heat and deep fatigue also raise heart rate, so a high value is not always a fitness problem. A ride split by an app restart counts as two rides for learning.
 

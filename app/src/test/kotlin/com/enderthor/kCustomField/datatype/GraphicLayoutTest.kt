@@ -36,9 +36,9 @@ class GraphicLayoutTest {
     }
 
     @Test fun `coupling text`() {
-        assertEquals("+3%", couplingText(snap(DisplayState.CURRENT_PERSONAL, 3, Band.NORMAL)))
-        assertEquals("~+3%", couplingText(snap(DisplayState.CURRENT_CAL, 3, null)))
-        assertEquals("-4%", couplingText(snap(DisplayState.RETAINED, -4, null)))
+        assertEquals("3%", couplingText(snap(DisplayState.CURRENT_PERSONAL, 3, Band.NORMAL)))
+        assertEquals("~3%", couplingText(snap(DisplayState.CURRENT_CAL, 3, null)))
+        assertEquals("~-4%", couplingText(snap(DisplayState.RETAINED, -4, null)))
         assertEquals("0%", couplingText(snap(DisplayState.CURRENT_PERSONAL, 0, Band.NORMAL)))
         assertEquals("--", couplingText(CouplingSnapshot.EMPTY))
     }

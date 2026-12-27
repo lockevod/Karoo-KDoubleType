@@ -13,14 +13,16 @@ object CouplingConfig {
     const val RESET_AVG_S = 30
     const val PAUSE_RESET_S = 120
     const val HARD_PCT = 1.20
-    const val HARD_BLOCK_S = 75
+    const val HARD_BLOCK_S = 20
     const val HARD_WINDOW = 10
     const val SMOOTH_S = 120
-    const val MIN_WINDOW_SAMPLES = 60
+    const val MIN_WINDOW_SAMPLES = 30
     const val HOLD_S = 5
-    const val RETAIN_S = 600
+    const val RETAIN_S = 180
     const val STALE_S = 3
     const val GAP_RESET_S = 30
+    /** No samples for this long after coasting more than GAP_RESET_S: measured on a real ride, the reading is back within its noise by then. */
+    const val COAST_BLOCK_S = 60
     const val REPEAT_N = 10
     const val CHECKPOINT_S = 60
     const val MAX_CATCHUP_TICKS = 30

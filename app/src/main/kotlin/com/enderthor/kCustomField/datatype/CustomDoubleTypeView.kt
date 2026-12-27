@@ -156,10 +156,16 @@ fun thousandsSuffixFor(action: KarooAction): Char =
 // KGhost marca cada gap como medido o estimado (GPS perdido / fuera de ruta) en el campo
 // "estimated" del DataPoint. No podemos colorear solo el número, pero sí anteponer un "~"
 // para que sea evidente que el valor es una estimación, no una medición firme.
-fun estimateMarker(action: KarooAction, state: StreamState?): String =
-    if ((action == KarooAction.GHOST_GAP_TIME || action == KarooAction.GHOST_GAP_DIST) &&
-        (state as? StreamState.Streaming)?.dataPoint?.values?.get("estimated") == 1.0
-    ) "~" else ""
+// Coupling does the same for a value kept from up to 3 min ago (RETAINED): not of now.
+fun estimateMarker(action: KarooAction, state: StreamState?): String {
+    val values = (state as? StreamState.Streaming)?.dataPoint?.values ?: return ""
+    val estimate = when (action) {
+        KarooAction.GHOST_GAP_TIME, KarooAction.GHOST_GAP_DIST -> values["estimated"] == 1.0
+        KarooAction.COUPLING -> values[COUPLING_STATE_FIELD] == com.enderthor.kCustomField.datatype.coupling.DisplayState.RETAINED.ordinal.toDouble()
+        else -> false
+    }
+    return if (estimate) "~" else ""
+}
 
 // KGhost: el gap llega en segundos (time) o metros (dist) CRUDOS y CON SIGNO (+ delante, − detrás).
 // Sin formatear no se distingue la unidad. Lo normalizamos para que se lea de un vistazo:

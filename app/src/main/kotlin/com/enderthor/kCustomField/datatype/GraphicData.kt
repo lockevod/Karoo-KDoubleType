@@ -129,25 +129,6 @@ fun cellValue(a: KarooAction, raw: Double?): Double? = when {
     else -> raw
 }
 
-/** Colour of a secondary cell: its zone, the descent blue, or none. */
-enum class CellTint { NONE, ZONE, DESCENT }
-
-/**
- * [value] comes from [cellValue]. No colour without a value, nor for 0 W or 0 bpm (not pedalling / no reading is
- * not zone 1). A grade from -2 % down is a descent, which must not take the colour of a climb that steep.
- */
-fun cellTint(a: KarooAction, value: Double?): CellTint = when {
-    value == null -> CellTint.NONE
-    a.zone == "slopeZones" -> if (value <= -2.0) CellTint.DESCENT else CellTint.ZONE
-    a.zone == "powerZones" || a.zone == "heartRateZones" -> if (value > 0.0) CellTint.ZONE else CellTint.NONE
-    else -> CellTint.ZONE
-}
-
-/**
- * Descent blues (ARGB): normal, and steep (from -8 %). Only two, because a tag must stand out from both the white
- * day background and the black night one (>= 3:1 each), which leaves a narrow range of blues; the text on them
- * (onColor) is black on the first and white on the second, which also tells them apart.
- */
-val DESCENT_BLUES = intArrayOf(0xFF2386D9.toInt(), 0xFF0A5FB0.toInt())
-
-fun descentBlue(value: Double): Int = DESCENT_BLUES[if (value <= -8.0) 1 else 0]
+/** Whether a cell takes its zone's colour. [value] comes from [cellValue]. Not without a value, nor for 0 W or 0 bpm (not pedalling / no reading is not zone 1). */
+fun cellTinted(a: KarooAction, value: Double?): Boolean =
+    value != null && (value > 0.0 || (a.zone != "powerZones" && a.zone != "heartRateZones"))

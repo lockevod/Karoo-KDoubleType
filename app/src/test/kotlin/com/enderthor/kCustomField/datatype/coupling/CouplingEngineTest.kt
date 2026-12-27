@@ -74,15 +74,15 @@ class CouplingEngineTest {
 
     @Test fun warmUpFromIdle() {
         start()
-        ride(239, 200.0) // ticks 1..238
+        ride(209, 200.0) // ticks 1..208
         assertEquals(DisplayState.NO_VALUE, engine.snapshot.state)
-        assertEquals(59, engine.validSamples)
-        ride(1, 200.0) // tick 239: 60th valid sample (180..239)
+        assertEquals(29, engine.validSamples)
+        ride(1, 200.0) // tick 209: 30th valid sample (180..209)
         val f = CouplingFilter().apply { openFromIdle() }
         var sum = 0.0
-        for (k in 1..239) { f.stepData(200.0); if (k >= 180) sum += 142.0 / line.hrAt(f.pEf) - 1 }
+        for (k in 1..209) { f.stepData(200.0); if (k >= 180) sum += 142.0 / line.hrAt(f.pEf) - 1 }
         assertEquals(DisplayState.CURRENT_CAL, engine.snapshot.state)
-        assertEquals(percentOf(sum / 60), engine.snapshot.percent)
+        assertEquals(percentOf(sum / 30), engine.snapshot.percent)
         assertNull(engine.snapshot.band)
     }
 
@@ -122,13 +122,50 @@ class CouplingEngineTest {
         assertEquals(v + 1, engine.validSamples)
     }
 
+    /** Not pedalling: Idle, as the Karoo reports a power meter on the road, or 0 W, as the simulator does. */
+    private fun coast(seconds: Int, zeroWatts: Boolean) = repeat(seconds) {
+        val t = clock * 1000
+        if (zeroWatts) engine.onPower(0.0, t) else engine.onPower(null, t, idle = true)
+        engine.onHr(142.0, t); engine.advanceTo(t + 500)
+        nowMs = t + 500; clock++
+    }
+
+    private fun longCoast(zeroWatts: Boolean) {
+        start()
+        ride(301, 200.0)
+        val f = engine.filterValue
+        coast(61, zeroWatts) // tick 301 data, ticks 302..361 coasting
+        ride(1, 200.0) // tick 362 still coasting
+        assertEquals(f, engine.filterValue, 1.0)
+        val v = engine.validSamples
+        ride(60, 200.0) // ticks 363..422: pedalling again, blocked for 60 s
+        assertEquals(v, engine.validSamples)
+        assertTrue(engine.filterValue > f && engine.filterValue < 200.0) // went on from where it was: no reset (that gives 200.0)
+        ride(1, 200.0) // tick 423
+        assertEquals(v + 1, engine.validSamples)
+    }
+
+    private fun shortCoast(zeroWatts: Boolean) {
+        start()
+        ride(301, 200.0)
+        val f = engine.filterValue
+        coast(21, zeroWatts) // ticks 302..321 coasting
+        assertEquals(f, engine.filterValue, 1.0) // waits (tick 301 was still a step)
+        val v = engine.validSamples
+        ride(2, 200.0) // tick 322 coasting, tick 323 data: valid at once
+        assertEquals(v + 1, engine.validSamples)
+    }
+
+    @Test fun longCoastingAsIdleKeepsTheFilterAndBlocksSixtySeconds() = longCoast(zeroWatts = false)
+    @Test fun longCoastingAsZeroWattsKeepsTheFilterAndBlocksSixtySeconds() = longCoast(zeroWatts = true)
+    @Test fun shortCoastingAsIdleDoesNotBlock() = shortCoast(zeroWatts = false)
+    @Test fun shortCoastingAsZeroWattsDoesNotBlock() = shortCoast(zeroWatts = true)
+
     @Test fun autoPauseTwentySeconds() {
         start(fromIdle = false) // reset → P_ef exactly 200
         ride(300, 200.0)
         pause(20)
-        val f = CouplingFilter().apply { fill(200.0); pauseSteps(20) }
-        assertEquals(f.pEf, engine.filterValue, 0.0)
-        assertEquals(173.48, engine.filterValue, 0.005)
+        assertEquals(200.0, engine.filterValue, 0.0) // waits, as when coasting
         val v = engine.validSamples
         ride(1, 200.0)
         assertEquals(v + 1, engine.validSamples)
@@ -153,10 +190,10 @@ class CouplingEngineTest {
         engine.onRideState(RideKind.PAUSED, pauseAt)
         assertEquals(DisplayState.RETAINED, engine.snapshot.state)
         assertEquals(p, engine.snapshot.percent)
-        assertEquals(pauseAt + 600_000, engine.retainExpiryMono())
-        engine.onRetainTimer(pauseAt + 599_999)
+        assertEquals(pauseAt + 180_000, engine.retainExpiryMono())
+        engine.onRetainTimer(pauseAt + 179_999)
         assertEquals(DisplayState.RETAINED, engine.snapshot.state)
-        engine.onRetainTimer(pauseAt + 600_000)
+        engine.onRetainTimer(pauseAt + 180_000)
         assertEquals(DisplayState.NO_VALUE, engine.snapshot.state)
         assertNull(engine.snapshot.percent)
         assertNull(engine.retainExpiryMono())
@@ -167,9 +204,9 @@ class CouplingEngineTest {
         engine.onPower(200.0, 0); engine.onHr(142.0, 0)
         engine.advanceTo(10_500) // ticks 1..3 push 200 (outputs 0), 4..10 absent push nothing
         assertEquals(0.0, engine.filterValue, 0.0)
-        engine.onPower(0.0, 10_600); engine.onHr(142.0, 10_600)
+        engine.onPower(1.0, 10_600); engine.onHr(142.0, 10_600)
         engine.advanceTo(13_500) // ticks 11..13: the three 200 W leave the buffer
-        val f = CouplingFilter().apply { openFromIdle(); repeat(3) { stepData(200.0) }; repeat(3) { stepData(0.0) } }
+        val f = CouplingFilter().apply { openFromIdle(); repeat(3) { stepData(200.0) }; repeat(3) { stepData(1.0) } }
         assertTrue(f.pEf > 0)
         assertEquals(f.pEf, engine.filterValue, 0.0)
     }
@@ -184,15 +221,15 @@ class CouplingEngineTest {
         assertEquals(12L, engine.hardMarkTick)
     }
 
-    @Test fun hardBlockLasts75sFromLastExceed() {
+    @Test fun hardBlockLasts20sFromLastExceed() {
         start()
         ride(301, 200.0)
         ride(1, 2000.0) // tick 301 (reads 200)
         val v = engine.validSamples
-        ride(84, 200.0) // tick 302 reads 2000: exceed marks 302..311, blocked until 386
+        ride(29, 200.0) // tick 302 reads 2000: exceed marks 302..311, blocked until 331
         assertEquals(311L, engine.hardMarkTick)
         assertEquals(v, engine.validSamples)
-        ride(1, 200.0) // tick 386
+        ride(1, 200.0) // tick 331
         assertEquals(v + 1, engine.validSamples)
     }
 
@@ -200,7 +237,7 @@ class CouplingEngineTest {
         val acc = SummaryAccumulator().apply { repeat(400) { add(200.0 + it % 7, 140.0 + it % 5) } }
         val cp = Checkpoint(
             "old", true, "rp", line, "calibrating", acc.state(), 0.0, 0,
-            RideFtpStats().state(), 232, civil - 3_600_000, civil - 60_000, 1800,
+            RideFtpStats().state(), 232, civil - 3_180_000, civil - 60_000, 1800,
         )
         store.pending = cp
         engine.onStart(0)
@@ -306,7 +343,47 @@ class CouplingEngineTest {
         start(fromIdle = false)
         ride(300, 200.0)
         pause(120)
-        assertEquals(75.13, engine.filterValue, 0.005)
+        val v = engine.validSamples
+        ride(60, 200.0)
+        assertEquals(200.0, engine.filterValue, 0.0)
+        assertEquals(v, engine.validSamples) // over 30 s without pedalling: 60 s blocked
+        ride(1, 200.0)
+        assertEquals(v + 1, engine.validSamples)
+    }
+
+    // Each under 30 s, together over it: the pause must not hide the stop from the block.
+    @Test fun pauseBetweenShortCoastsBlocks() {
+        start(fromIdle = false)
+        ride(300, 200.0)
+        coast(10, zeroWatts = false)
+        pause(60)
+        val v = engine.validSamples
+        ride(30, 200.0)
+        assertEquals(200.0, engine.filterValue, 0.0)
+        assertEquals(v, engine.validSamples)
+    }
+
+    @Test fun longCoastDuringAResetStartsItsAverageAgain() {
+        start(fromIdle = false) // resetting
+        ride(20, 400.0)
+        coast(61, zeroWatts = false)
+        ride(31, 100.0) // one coasting tick, then 30 of 100 W
+        assertEquals(100.0, engine.filterValue, 0.0)
+    }
+
+    @Test fun coastingOverTwoMinutesResets() {
+        start(fromIdle = false)
+        ride(300, 200.0)
+        coast(122, zeroWatts = false)
+        ride(31, 100.0)
+        assertEquals(100.0, engine.filterValue, 0.0)
+    }
+
+    @Test fun almostZeroWattsIsCoasting() {
+        start(fromIdle = false)
+        ride(300, 200.0)
+        ride(21, 4.9E-324)
+        assertEquals(200.0, engine.filterValue, 1.0)
     }
 
     @Test fun shortPausesEachCoveringOneGridInstantGiveThreeSteps() {
@@ -319,7 +396,6 @@ class CouplingEngineTest {
             clock += 1
             engine.onPower(200.0, t0 + 1800); engine.onHr(142.0, t0 + 1800)
             engine.onRideState(RideKind.RECORDING, t0 + 1800)
-            f.pauseSteps(1)
             ride(1, 200.0)
             f.stepData(200.0)
         }
@@ -345,6 +421,40 @@ class CouplingEngineTest {
             ride(2, 200.0) // first of these still reads the bad event
             assertEquals(v + 1, engine.validSamples)
         }
+    }
+
+    // Max HR 185 in the profile: 190 is still a pulse, 191 and up is the strap misreading.
+    @Test fun hrAboveTheRidersMaximumInvalidatesSample() {
+        start()
+        ride(300, 200.0)
+        ride(1, 200.0, 213.0) // this tick still reads the previous (good) HR event
+        val v = engine.validSamples
+        ride(3, 200.0, 191.0)
+        assertEquals(v, engine.validSamples)
+        ride(3, 200.0, 190.0) // first of these still reads the bad event
+        assertEquals(v + 2, engine.validSamples)
+    }
+
+    @Test fun hrLimitFollowsAProfileCorrectedMidRide() {
+        start()
+        ride(300, 200.0)
+        ride(1, 200.0, 200.0)
+        val v = engine.validSamples
+        ride(3, 200.0, 200.0)
+        assertEquals(v, engine.validSamples) // above 185 + 5
+        engine.onProfile(profile.copy(maxHr = 200))
+        ride(3, 200.0, 200.0)
+        assertEquals(v + 3, engine.validSamples)
+    }
+
+    @Test fun aNewRideDoesNotShowThePreviousRidesValue() {
+        reachCurrent()
+        engine.onRideState(RideKind.IDLE, nowMs)
+        assertEquals(DisplayState.RETAINED, engine.snapshot.state)
+        engine.onRideState(RideKind.RECORDING, nowMs + 1000)
+        engine.onPower(200.0, nowMs + 1000); engine.onHr(142.0, nowMs + 1000)
+        assertTrue(engine.sessionOpen)
+        assertEquals(DisplayState.NO_VALUE, engine.snapshot.state)
     }
 
     /** Opens from IDLE and rides until the value is current (calibrating). */

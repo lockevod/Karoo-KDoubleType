@@ -2,7 +2,7 @@ package com.enderthor.kCustomField.datatype
 
 import android.content.Context
 import android.os.SystemClock
-import com.enderthor.kCustomField.extensions.slopeZones
+import com.enderthor.kCustomField.extensions.slopeColor
 import com.enderthor.kCustomField.extensions.getZone
 import androidx.core.content.ContextCompat
 import android.widget.RemoteViews
@@ -125,7 +125,7 @@ internal fun metricZoneColor(context: Context, action: KarooAction, value: Doubl
     val zone = when (action.zone) {
         "powerZones" -> getZone(profile.powerZones, value)
         "heartRateZones" -> getZone(profile.heartRateZones, value)
-        "slopeZones" -> getZone(slopeZones, (value * 10).roundToInt() / 10.0) // as shown, and as the header
+        "slopeZones" -> return slopeColor(context, value, zwift)
         // Before any power its 100 % is only a placeholder.
         "wprimeZones" -> return if (wPrimeStarted()) ContextCompat.getColor(context, wprimeBatteryColor(value)) else null
         "couplingZones" -> return couplingColorFromCode(right.toInt())
@@ -452,11 +452,7 @@ class CustomClimbProfileType(
             ProfileMode.LOADING -> context.getString(R.string.climb_profile_loading)
             else -> null
         }
-        // Grade on the official Karoo grade colours.
-        val gradeColor = frame.grade?.let { getZone(slopeZones, it) }?.let { z ->
-            if (general.ispalettezwift) ContextCompat.getColor(context, z.colorZwift)
-            else com.enderthor.kCustomField.extensions.graphicZoneColor(context, z)
-        }
+        val gradeColor = frame.grade?.let { slopeColor(context, it, general.ispalettezwift) }
         // Distance and climbing left: to the top on a climb, to the end off it.
         val stats = if (message != null) emptyList() else listOf(frame.overlay.dist, frame.overlay.elev)
         val texts = ProfileTexts(

@@ -50,12 +50,12 @@ fun wprimeBatteryColor(pct: Double): Int = when {
 fun currentSegment(marker: Float?, count: Int): Int? =
     if (marker == null || count <= 0) null else (marker * count).toInt().coerceIn(0, count - 1)
 
-/** Coupling value, compact to fit a third of the field: "+3%", "~+3%" while calibrating (estimate), "--" without a value. */
+/** Coupling value, compact to fit a third of the field: "3%", "~3%" while calibrating or for a value kept from up to 3 min ago (not exact), "--" without a value. */
 fun couplingText(s: CouplingSnapshot): String {
     val p = s.percent
     if (s.state == DisplayState.NO_VALUE || p == null) return "--"
     val v = "${formatCoupling(p.toDouble())}%"
-    return if (s.state == DisplayState.CURRENT_CAL) "~$v" else v
+    return if (s.state == DisplayState.CURRENT_CAL || s.state == DisplayState.RETAINED) "~$v" else v
 }
 
 /** Coupling band colour (drawn as a tag behind black text), only when personalised; null = plain text. The retained value is plain text too: grey was hard to read. */

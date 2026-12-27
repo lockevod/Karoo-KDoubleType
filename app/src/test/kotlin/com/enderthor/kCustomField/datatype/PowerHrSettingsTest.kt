@@ -5,6 +5,8 @@ import com.enderthor.kCustomField.extensions.jsonPersist
 import com.enderthor.kCustomField.extensions.mergePowerHr
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import com.enderthor.kCustomField.extensions.DESCENT_BLUES
+import com.enderthor.kCustomField.extensions.descentBlue
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -84,26 +86,27 @@ class PowerHrSettingsTest {
         assertEquals(PowerHrSettings(), off.withCellZones("HR", true))
     }
 
-    @Test fun `zero power or pulse has no colour and descents have their own`() {
-        fun tint(a: KarooAction, raw: Double?) = cellTint(a, cellValue(a, raw))
-        assertEquals(CellTint.NONE, tint(KarooAction.POWER3s, 0.0))
-        assertEquals(CellTint.NONE, tint(KarooAction.AVERAGE_POWER, 0.4)) // shown as 0
-        assertEquals(CellTint.NONE, tint(KarooAction.HR, null))
-        assertEquals(CellTint.NONE, tint(KarooAction.SLOPE, Double.NaN))
-        assertEquals(CellTint.ZONE, tint(KarooAction.AVERAGE_POWER, 0.6))
-        assertEquals(CellTint.ZONE, tint(KarooAction.WPRIME_BALANCE, 0.0))
-        assertEquals(CellTint.ZONE, tint(KarooAction.SLOPE, 9.0))
+    @Test fun `zero power or pulse has no colour`() {
+        fun tinted(a: KarooAction, raw: Double?) = cellTinted(a, cellValue(a, raw))
+        assertEquals(false, tinted(KarooAction.POWER3s, 0.0))
+        assertEquals(false, tinted(KarooAction.AVERAGE_POWER, 0.4)) // shown as 0
+        assertEquals(false, tinted(KarooAction.HR, null))
+        assertEquals(false, tinted(KarooAction.SLOPE, Double.NaN))
+        assertEquals(true, tinted(KarooAction.AVERAGE_POWER, 0.6))
+        assertEquals(true, tinted(KarooAction.WPRIME_BALANCE, 0.0))
+        assertEquals(true, tinted(KarooAction.SLOPE, -9.0))
         assertEquals(137.0, cellValue(KarooAction.AVERAGE_POWER, 137.4)!!, 0.0)
     }
 
-    // The colour changes exactly where the number shown does, ties included.
-    @Test fun `grade colour agrees with the grade shown`() {
-        for (raw in listOf(-1.94, -1.95, -1.96, -2.0, -7.94, -7.95, -8.0, -15.0, 0.05, 2.0)) {
+    // The colour changes exactly where the number shown does, ties included; down to -3 % a descent is as flat.
+    @Test fun `descent blue agrees with the grade shown`() {
+        for (raw in listOf(-1.0, -2.0, -3.0, -3.04, -3.05, -3.06, -7.94, -7.95, -8.0, -15.0, 0.0, 9.0)) {
             val shown = secondaryText(KarooAction.SLOPE, raw).toDouble()
-            val v = cellValue(KarooAction.SLOPE, raw)!!
-            assertEquals("tint at $raw", if (shown <= -2.0) CellTint.DESCENT else CellTint.ZONE, cellTint(KarooAction.SLOPE, v))
-            if (shown <= -2.0) assertEquals("blue at $raw", if (shown <= -8.0) 1 else 0, DESCENT_BLUES.indexOf(descentBlue(v)))
+            val blue = if (shown >= -3.0) null else DESCENT_BLUES[if (shown <= -8.0) 1 else 0]
+            assertEquals("blue at $raw", blue, descentBlue(raw))
+            assertEquals("cell blue at $raw", blue, descentBlue(cellValue(KarooAction.SLOPE, raw)!!))
         }
+        assertEquals(null, descentBlue(Double.NaN))
     }
 
     // A tag must be seen on the day (white) and night (black) backgrounds, and its text on it (FieldPainter.onColor's rule).
