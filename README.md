@@ -129,6 +129,8 @@ In the Power and HR fields the cell shows the full state:
 
 In other fields (Double, Triple, Rolling, Sextuple) it shows just the signed number (**3**, **-4**), and **--** when there is no value. The band colour appears only once it is personalised and zone colouring is on for that slot.
 
+How it is calculated, step by step: [docs/coupling.md](docs/coupling.md).
+
 Limitations: heat and deep fatigue also raise heart rate, so a high value is not always a fitness problem. A ride split by an app restart counts as two rides for learning.
 
 ## Special tab
