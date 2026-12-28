@@ -107,8 +107,8 @@ class KarooCustomFieldExtension : KarooExtension("kcustomfield", BuildConfig.VER
             CustomGraphicType(karooSystem, "gears-one", CustomGraphicType.Kind.GEARS, navigationState),
             BellActionDataType( "custom-bell"),
             // Children are looked up lazily (on view start), so referencing `types` here is safe.
-            CustomCarouselType(0, "carousel-one") { id -> types.firstOrNull { it.typeId == id } as? SinkView },
-            CustomCarouselType(1, "carousel-two") { id -> types.firstOrNull { it.typeId == id } as? SinkView },
+            CustomCarouselType(0, "carousel-one", routeTracker) { id -> types.firstOrNull { it.typeId == id } as? SinkView },
+            CustomCarouselType(1, "carousel-two", routeTracker) { id -> types.firstOrNull { it.typeId == id } as? SinkView },
         )
     }
 

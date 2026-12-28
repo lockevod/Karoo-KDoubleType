@@ -7,6 +7,8 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import com.enderthor.kCustomField.extensions.DESCENT_BLUES
 import com.enderthor.kCustomField.extensions.descentBlue
+import com.enderthor.kCustomField.extensions.climberColorRes
+import com.enderthor.kCustomField.R
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -107,6 +109,19 @@ class PowerHrSettingsTest {
             assertEquals("cell blue at $raw", blue, descentBlue(cellValue(KarooAction.SLOPE, raw)!!))
         }
         assertEquals(null, descentBlue(Double.NaN))
+    }
+
+    // Grades and colours read off the Karoo Climber's cells on a simulated ride (2026-12-28).
+    @Test fun `grades take the Climber's colours`() {
+        val seen = mapOf(
+            -0.7 to R.color.zone1, 1.9 to R.color.zone1, 2.4 to R.color.zone2, 4.9 to R.color.zone2, // ours: green on the flat
+            5.0 to R.color.zone3, 7.8 to R.color.zone3, 8.0 to R.color.zone5, 10.7 to R.color.zone5,
+            11.6 to R.color.zone6, 13.3 to R.color.zone6, 15.1 to R.color.zone7, 16.8 to R.color.zone7,
+        )
+        for ((grade, colour) in seen) assertEquals("at $grade", colour, climberColorRes(grade))
+        for (steep in listOf(19.95, 25.0, 99.5, 99.6, 100.0, Double.POSITIVE_INFINITY)) assertEquals("at $steep", R.color.zone8, climberColorRes(steep))
+        assertEquals(R.color.zone7, climberColorRes(19.94))
+        assertEquals(R.color.zone1, climberColorRes(Double.NaN))
     }
 
     // A tag must be seen on the day (white) and night (black) backgrounds, and its text on it (FieldPainter.onColor's rule).
