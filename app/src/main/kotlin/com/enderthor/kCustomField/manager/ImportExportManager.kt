@@ -122,7 +122,7 @@ object ImportExportManager {
         // El log de diagnóstico es del dispositivo, no de la config: un backup no lo enciende ni lo apaga.
         payload.generalSettings?.let {
             val cur = runCatching { ctx.streamGeneralSettings().first() }.getOrDefault(GeneralSettings())
-            saveGeneralSettings(ctx, it.copy(isfilelogging = cur.isfilelogging, islogupload = cur.islogupload))
+            saveGeneralSettings(ctx, it.copy(isfilelogging = cur.isfilelogging))
         }
         payload.doubleFieldSettings?.let { saveDoubleFieldSettings(ctx, it) }
         payload.sextupleFieldSettings?.let { saveSextupleFieldSettings(ctx, it) }

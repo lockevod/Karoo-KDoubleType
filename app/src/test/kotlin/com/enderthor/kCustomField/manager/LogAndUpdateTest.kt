@@ -1,6 +1,10 @@
 package com.enderthor.kCustomField.manager
 
+import com.enderthor.kCustomField.datatype.CarouselSettings
 import com.enderthor.kCustomField.datatype.GeneralSettings
+import com.enderthor.kCustomField.datatype.carouselMixesSizes
+import com.enderthor.kCustomField.datatype.defaultCarouselSettings
+import com.enderthor.kCustomField.datatype.filterCarouselViews
 import com.enderthor.kCustomField.extensions.jsonWithUnknownKeys
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -61,9 +65,17 @@ class LogAndUpdateTest {
         assertTrue("\r\n\r\n" + String(file, Charsets.ISO_8859_1) + "\r\n--B--\r\n" in text)
     }
 
-    @Test fun `having the log on from an older version does not allow sending it`() {
-        val s = jsonWithUnknownKeys.decodeFromString<GeneralSettings>("""{"isfilelogging":true}""")
-        assertTrue(s.isfilelogging); assertFalse(s.islogupload); assertTrue(s.isupdatecheck)
+    @Test fun `settings saved by 5_1_0 still decode, and the update notice is on without saving`() {
+        val s = jsonWithUnknownKeys.decodeFromString<GeneralSettings>("""{"isfilelogging":true,"islogupload":false}""")
+        assertTrue(s.isfilelogging); assertTrue(s.isupdatecheck)
+        assertTrue(GeneralSettings().isupdatecheck); assertFalse(GeneralSettings().isfilelogging)
+    }
+
+    @Test fun `carousel 1 comes with allowed views of one size`() {
+        val views = jsonWithUnknownKeys.decodeFromString<List<CarouselSettings>>(defaultCarouselSettings)[0].views
+        assertTrue(views.size >= 3)
+        assertEquals(views, filterCarouselViews(views))
+        assertFalse(carouselMixesSizes(views))
     }
 
     @Test fun `update only when the published code is higher`() {

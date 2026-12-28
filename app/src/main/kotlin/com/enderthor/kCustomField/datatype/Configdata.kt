@@ -376,10 +376,7 @@ data class GeneralSettings(
     val isdivider: Boolean = true,
     val bellBeepKey: KarooKey = KarooKey.BELL4,
     val distanceWithDecimals: Boolean = false,
-    val isfilelogging: Boolean = false,
-    // Set when the log is switched on from the screen that says it is also sent: who had it on from a
-    // version that only wrote the file has not agreed to that.
-    val islogupload: Boolean = false,
+    val isfilelogging: Boolean = false, // on = also sent to the developer (LogUploader)
     val isupdatecheck: Boolean = true,
 )
 //############################## CHECK
@@ -426,7 +423,11 @@ data class CarouselSettings(
     val isextratime: Boolean = false,
 )
 
-val defaultCarouselSettings = Json.encodeToString(listOf(CarouselSettings(0), CarouselSettings(1)))
+// Carousel 1 comes with views so that a new user sees what it does; all of them large (see carouselMixesSizes).
+val defaultCarouselSettings = Json.encodeToString(listOf(
+    CarouselSettings(0, listOf("climbprofile-one", "speed-one", "powerhr-one")),
+    CarouselSettings(1),
+))
 
 @Serializable
 data class ClimbProfileSettings(

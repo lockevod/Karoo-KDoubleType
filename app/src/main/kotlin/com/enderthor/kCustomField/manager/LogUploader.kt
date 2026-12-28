@@ -51,7 +51,7 @@ class LogUploader(private val karooSystem: KarooSystemService, private val conte
     suspend fun run() {
         if (!LogReporter.configured) return
         var hadRide = false
-        context.streamGeneralSettings().map { it.isfilelogging && it.islogupload }.distinctUntilChanged()
+        context.streamGeneralSettings().map { it.isfilelogging }.distinctUntilChanged()
             // null = off: also stops a send under way.
             .flatMapLatest { on -> if (on) karooSystem.streamRideState().map<RideState, Boolean?> { it !is RideState.Idle } else flowOf(null) }
             .distinctUntilChanged()
