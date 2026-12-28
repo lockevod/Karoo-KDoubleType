@@ -1513,7 +1513,6 @@ fun ConfGeneral() {
                      bellBeepKey = bellsong,
                      distanceWithDecimals = distanceWithDecimals,
                      isfilelogging = isfilelogging,
-                     islogupload = isfilelogging && LogReporter.configured, // the notice about sending is on this screen
                      isupdatecheck = isupdatecheck
                  )
 
