@@ -188,14 +188,27 @@ fun descentBlue(grade: Double): Int? {
 }
 
 /**
- * Colour of a grade in every field: green on the flat (below 2 %) and down to -3 %, as the Karoo (the pale cyan of
- * zone 1 read as a descent's blue), the zone colours for climbs, the descent blues below -3 %.
+ * Colour for each band of [slopeZones]. From 5 % as the Karoo Climber, read off a Karoo 3 (2026-12-28: grades and
+ * colours of its cells over a ride): yellow to 7.9, salmon to 10.9, orange to 13.9, red to 19.9, purple above; it has
+ * no amber (zone 4), and its red/purple limit was not seen: 20 % is ours. Below 5 % ours: green on the flat and pale
+ * green to 4.9 (the Climber has them the other way round, on a dark background: its pale green is lost on white).
+ */
+private val CLIMBER_COLORS = intArrayOf(
+    R.color.zone1, R.color.zone2, R.color.zone3, R.color.zone5, R.color.zone6, R.color.zone7, R.color.zone8,
+)
+
+/** Colour resource of a climb's grade. */
+internal fun climberColorRes(grade: Double): Int {
+    val band = slopeZones.indexOfFirst { shownSteepness(grade) <= it.max }
+    // Steeper than the last band (a spike in the data): still the steepest colour, not the flat one.
+    return CLIMBER_COLORS[if (grade < 0) 0 else if (band < 0) CLIMBER_COLORS.lastIndex else band]
+}
+
+/**
+ * Colour of a grade in every field: green on the flat (and down to -3 %, as good as flat), the Climber's colours on
+ * the climbs, the descent blues below -3 %; the Zwift palette when chosen.
  */
 fun slopeColor(context: android.content.Context, grade: Double, zwift: Boolean): Int = descentBlue(grade) ?: run {
     val zone = getZone(slopeZones, if (grade < 0) 0.0 else shownSteepness(grade)) ?: Zone.Zone1
-    androidx.core.content.ContextCompat.getColor(context, when {
-        zwift -> zone.colorZwift
-        zone == Zone.Zone1 -> R.color.zone1
-        else -> zone.colorResource
-    })
+    androidx.core.content.ContextCompat.getColor(context, if (zwift) zone.colorZwift else climberColorRes(grade))
 }

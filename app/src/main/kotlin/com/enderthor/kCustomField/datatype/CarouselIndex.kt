@@ -22,6 +22,9 @@ val CAROUSEL_ALLOWED_VIEWS: List<String> = listOf(
 )
 const val CAROUSEL_MAX_VIEWS = 4
 
+/** Views that use the rider's position on the route ([RouteTracker]). */
+val ROUTE_VIEWS = setOf("climbprofile-one", "speeddistance-one")
+
 /** Keeps order, drops ids that are not allowed (unknown, bell, carousels) and caps at [CAROUSEL_MAX_VIEWS]. */
 fun filterCarouselViews(ids: List<String>): List<String> =
     ids.filter { it in CAROUSEL_ALLOWED_VIEWS }.take(CAROUSEL_MAX_VIEWS)

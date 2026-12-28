@@ -17,7 +17,7 @@ internal data class StripCell(val icon: Int, val text: String, val color: Int?)
 /** What a frame shows around the graph. Stats and grade as "number unit". */
 internal data class ProfileTexts(
     val grade: String, val gradeColor: Int?, val stats: List<String>, val strip: List<StripCell>, val message: String?,
-    /** The stats are the Karoo's, with the rider off the route: drawn fainter. */
+    /** The stats are the Karoo's, with the rider off the route: "~" in front, as other estimates (a fainter ink could not be read on white). */
     val statsDim: Boolean = false,
 )
 
@@ -53,7 +53,8 @@ internal class ClimbProfileRenderer : FieldPainter() {
     /** From [left]: grade on its colour, then distance and climbing left, all at the largest size that fits the row. */
     private fun drawHeader(color: Canvas, ink: Canvas, t: ProfileTexts, left: Float, w: Float, h: Float) {
         if (h <= 0f) return
-        val items = listOf(t.grade) + t.stats
+        val stats = if (t.statsDim) t.stats.map { if (it.startsWith("--")) it else "~$it" } else t.stats
+        val items = listOf(t.grade) + stats
         val mid = h / 2f
         // Widths in ems. The grade counts as at least "10.0 %" so the size does not jump around 10 %.
         val ems = items.mapIndexed { i, s -> maxOf(value(null, s, 0f, 0f, 100f), if (i == 0) value(null, "10.0 %", 0f, 0f, 100f) else 0f) / 100f }
@@ -68,11 +69,11 @@ internal class ClimbProfileRenderer : FieldPainter() {
             color.drawRoundRect(pillStart, inset, pillEnd, h - inset, h * 0.16f, h * 0.16f, fill)
             value(color, t.grade, gradeX, mid, size, onColor(t.gradeColor))
         } else value(ink, t.grade, gradeX, mid, size)
-        if (t.stats.isEmpty()) return
-        val gap = (w - pillEnd - ems.drop(1).sum() * size) / t.stats.size
+        if (stats.isEmpty()) return
+        val gap = (w - pillEnd - ems.drop(1).sum() * size) / stats.size
         var x = pillEnd + gap / 2f
-        for ((i, s) in t.stats.withIndex()) {
-            value(ink, s, x, mid, size, if (t.statsDim) DIM_INK else Color.BLACK)
+        for ((i, s) in stats.withIndex()) {
+            value(ink, s, x, mid, size)
             x += ems[i + 1] * size + gap
         }
     }
@@ -232,7 +233,6 @@ internal class ClimbProfileRenderer : FieldPainter() {
 
     private companion object {
         const val PILL_PAD = 0.12f  // ems
-        const val DIM_INK = 0x8C000000.toInt() // 55 % of the text colour, day or night
         const val STAT_GAP = 0.3f
         const val ICON = 0.72f
         const val ICON_GAP = 0.14f

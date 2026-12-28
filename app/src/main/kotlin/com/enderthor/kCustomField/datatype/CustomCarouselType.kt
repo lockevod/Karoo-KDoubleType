@@ -150,6 +150,7 @@ internal class ChildSlot(
 class CustomCarouselType(
     private val carouselIndex: Int,
     datatype: String,
+    private val tracker: RouteTracker,
     private val resolveChild: (String) -> SinkView?,
 ) : DataTypeImpl("kcustomfield", datatype) {
 
@@ -205,6 +206,8 @@ class CustomCarouselType(
             .map { viewsOf(it) }
             .distinctUntilChanged()
             .onEach { CarouselState.setCount(carouselIndex, it.size) }
+            // A view that draws the ridden part may first be shown late in the ride: track from the start, as when it is a field.
+            .onEach { if (!config.preview && it.any(ROUTE_VIEWS::contains)) tracker.start() }
 
         // Child switching: one child at a time, restarted only when the shown view id changes.
         scope.launch {
